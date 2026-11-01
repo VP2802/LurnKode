@@ -274,7 +274,7 @@ export function QuizBuilderDialog({
                 <label className="text-xs font-semibold text-foreground">
                   Tiêu đề bài trắc nghiệm <span className="text-destructive">*</span>
                 </label>
-                <input
+                <input autoComplete="off"
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -325,7 +325,7 @@ export function QuizBuilderDialog({
                     <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                     Thời gian làm bài (Phút)
                   </label>
-                  <input
+                  <input autoComplete="off"
                     type="number"
                     min={0}
                     value={timeLimit}
@@ -340,7 +340,7 @@ export function QuizBuilderDialog({
                     <Award className="h-3.5 w-3.5 text-muted-foreground" />
                     Điểm đạt yêu cầu (%)
                   </label>
-                  <input
+                  <input autoComplete="off"
                     type="number"
                     min={1}
                     max={100}
@@ -356,7 +356,7 @@ export function QuizBuilderDialog({
                     <Layers className="h-3.5 w-3.5 text-muted-foreground" />
                     Số lần làm tối đa
                   </label>
-                  <input
+                  <input autoComplete="off"
                     type="number"
                     min={0}
                     value={maxAttempts}
@@ -431,7 +431,7 @@ export function QuizBuilderDialog({
 
                         <div className="flex items-center gap-1.5">
                           <label className="text-[11px] text-muted-foreground">Điểm:</label>
-                          <input
+                          <input autoComplete="off"
                             type="number"
                             step="0.5"
                             min="0.5"
@@ -498,7 +498,7 @@ export function QuizBuilderDialog({
                               }`}
                             >
                               {/* Checkbox / Radio to mark correct */}
-                              <input
+                              <input autoComplete="off"
                                 type={q.type === "single_choice" ? "radio" : "checkbox"}
                                 name={`correct-${q.id}`}
                                 checked={opt.is_correct}
@@ -511,7 +511,7 @@ export function QuizBuilderDialog({
                                 {letter}.
                               </span>
 
-                              <input
+                              <input autoComplete="off"
                                 type="text"
                                 value={opt.text}
                                 onChange={(e) => {
@@ -549,7 +549,7 @@ export function QuizBuilderDialog({
                       <label className="text-xs font-medium text-muted-foreground">
                         Giải thích chi tiết (Hiển thị cho học viên sau khi chấm bài)
                       </label>
-                      <input
+                      <input autoComplete="off"
                         type="text"
                         value={q.explanation || ""}
                         onChange={(e) =>

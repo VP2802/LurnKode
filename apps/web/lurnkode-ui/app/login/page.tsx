@@ -98,7 +98,7 @@ export default function LoginPage() {
         )}
 
         {/* Standard Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
           <div className="space-y-1.5">
             <label
               htmlFor="email"
@@ -111,6 +111,7 @@ export default function LoginPage() {
               id="email"
               type="email"
               required
+              autoComplete="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
@@ -130,6 +131,7 @@ export default function LoginPage() {
               id="password"
               type="password"
               required
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••••"

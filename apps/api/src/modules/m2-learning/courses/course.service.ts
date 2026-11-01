@@ -83,8 +83,31 @@ export const CourseService = {
     return course;
   },
 
-  async listPublishedCourses(page = 1, limit = 20, search?: string) {
-    const where = and(eq(courses.status, 'published'), search ? ilike(courses.title, `%${search}%`) : undefined);
+  async listPublishedCourses(
+    page = 1,
+    limit = 20,
+    search?: string,
+    instructorId?: string,
+    statusFilter?: 'published' | 'draft' | 'all'
+  ) {
+    const conditions = [];
+    if (statusFilter === 'draft') {
+      conditions.push(eq(courses.status, 'draft'));
+    } else if (statusFilter === 'all') {
+      // no status filter
+    } else {
+      conditions.push(eq(courses.status, 'published'));
+    }
+
+    if (search) {
+      conditions.push(ilike(courses.title, `%${search}%`));
+    }
+
+    if (instructorId) {
+      conditions.push(eq(courses.instructorId, instructorId));
+    }
+
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
     const [row] = await db.select({ total: count() }).from(courses).where(where);
     const total = Number(row?.total ?? 0);
     const items = await db

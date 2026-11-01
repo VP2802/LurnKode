@@ -75,6 +75,7 @@ export interface BackendCourse {
   status: CourseStatus;
   createdAt: string;
   instructorName?: string | null;
+  instructorEmail?: string | null;
   instructor?: {
     id: string;
     fullName: string;

@@ -15,6 +15,8 @@ export const ListCoursesQuerySchema = t.Object({
   page: t.Optional(t.Numeric({ default: 1, minimum: 1 })),
   limit: t.Optional(t.Numeric({ default: 20, minimum: 1, maximum: 100 })),
   search: t.Optional(t.String()),
+  instructorId: t.Optional(t.String()),
+  status: t.Optional(t.String()),
 });
 
 export const UpdateCourseBodySchema = t.Object({

@@ -109,7 +109,7 @@ export function QuizSubmissionsDialog({
         <div className="px-6 py-3 border-b bg-background/50 flex items-center justify-between gap-3">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <input
+            <input autoComplete="off"
               type="text"
               placeholder="Tìm theo tên học viên hoặc email..."
               value={searchLearner}

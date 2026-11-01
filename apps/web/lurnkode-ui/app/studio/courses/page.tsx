@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -57,13 +57,30 @@ export default function StudioCoursesPage() {
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [notification, setNotification] = useState<string | null>(null);
 
-  // Load live courses from backend API
-  useEffect(() => {
+  // Load live courses from backend API scoped to the authenticated instructor
+  const loadCourses = useCallback(() => {
+    if (!user) return;
+
     coursesApi
-      .listPublished({ limit: 100 })
+      .listPublished({
+        limit: 100,
+        instructorId: user.role === "Admin" ? undefined : user.id,
+        status: "all",
+      })
       .then((backendCourses) => {
-        if (backendCourses && backendCourses.length > 0) {
-          const liveStudioCourses: StudioCourse[] = backendCourses.map((c) => ({
+        if (backendCourses) {
+          // Strictly ensure an instructor ONLY views courses they are assigned to
+          const myCourses =
+            user.role === "Admin"
+              ? backendCourses
+              : backendCourses.filter(
+                  (c) =>
+                    c.instructorId === user.id ||
+                    (c.instructorEmail && c.instructorEmail === user.email) ||
+                    (c.instructor?.email && c.instructor.email === user.email)
+                );
+
+          const liveStudioCourses: StudioCourse[] = myCourses.map((c) => ({
             id: c.id,
             title: c.title,
             description: c.description || "",
@@ -76,8 +93,14 @@ export default function StudioCoursesPage() {
           setCourses(liveStudioCourses);
         }
       })
-      .catch(() => {});
-  }, []);
+      .catch((err) => {
+        console.error("Failed to load studio courses", err);
+      });
+  }, [user]);
+
+  useEffect(() => {
+    loadCourses();
+  }, [loadCourses]);
 
   // Extract unique categories
   const categories = useMemo(() => {
@@ -209,26 +232,7 @@ export default function StudioCoursesPage() {
   };
 
   const handleSavedCourse = (savedCourse: Course) => {
-    coursesApi
-      .listPublished({ limit: 100 })
-      .then((backendCourses) => {
-        if (backendCourses && backendCourses.length > 0) {
-          const liveStudioCourses: StudioCourse[] = backendCourses.map((c) => ({
-            id: c.id,
-            title: c.title,
-            description: c.description || "",
-            status: (c.status === "published" ? "Published" : "Draft") as StudioCourseStatus,
-            enrolledCount: 0,
-            updatedAt: "Just now",
-            category: "Software Engineering",
-            createdAt: c.createdAt,
-          }));
-          setCourses(liveStudioCourses);
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to reload courses after save", err);
-      });
+    loadCourses();
 
     setNotification(
       `Course "${savedCourse.title}" has been successfully ${
@@ -378,6 +382,7 @@ export default function StudioCoursesPage() {
             </div>
             <input
               type="text"
+              autoComplete="off"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search courses by title, description, or status..."

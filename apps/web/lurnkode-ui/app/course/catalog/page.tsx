@@ -410,6 +410,7 @@ export default function CourseCatalogPage() {
             </div>
             <input
               type="text"
+              autoComplete="off"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search by title, topic, or instructor..."

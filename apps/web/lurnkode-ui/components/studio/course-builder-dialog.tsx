@@ -563,7 +563,7 @@ function CourseBuilderModalContent({
                 <label className="text-xs font-semibold text-foreground">
                   Course Title <span className="text-destructive">*</span>
                 </label>
-                <input
+                <input autoComplete="off"
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -588,7 +588,7 @@ function CourseBuilderModalContent({
                       </option>
                     ))}
                   </select>
-                  <input
+                  <input autoComplete="off"
                     type="text"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
@@ -708,7 +708,7 @@ function CourseBuilderModalContent({
                         <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-primary-foreground text-xs font-bold shrink-0">
                           {chIdx + 1}
                         </span>
-                        <input
+                        <input autoComplete="off"
                           type="text"
                           value={ch.title}
                           onChange={(e) =>
@@ -752,7 +752,7 @@ function CourseBuilderModalContent({
                             <span className="font-mono text-muted-foreground font-semibold">
                               {chIdx + 1}.{lesIdx + 1}
                             </span>
-                            <input
+                            <input autoComplete="off"
                               type="text"
                               value={les.title}
                               onChange={(e) =>
@@ -909,7 +909,7 @@ function CourseBuilderModalContent({
                                 </option>
                               </select>
 
-                              <input
+                              <input autoComplete="off"
                                 type="text"
                                 value={mat.title}
                                 onChange={(e) =>
@@ -968,7 +968,7 @@ function CourseBuilderModalContent({
                                 className="w-full rounded-md border bg-background p-2.5 text-xs text-foreground font-mono focus:outline-none focus:ring-1 focus:ring-primary"
                               />
                             ) : (
-                              <input
+                              <input autoComplete="off"
                                 type="text"
                                 value={mat.content}
                                 onChange={(e) =>

@@ -11,7 +11,13 @@ export const coursesApi = {
   /**
    * Danh sách khóa học đã xuất bản (public, có tìm kiếm và phân trang)
    */
-  async listPublished(query?: { page?: number; limit?: number; search?: string }): Promise<BackendCourse[]> {
+  async listPublished(query?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    instructorId?: string;
+    status?: string;
+  }): Promise<BackendCourse[]> {
     return apiClient<BackendCourse[]>("/api/v1/courses", { query });
   },
 
