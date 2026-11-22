@@ -49,7 +49,7 @@ export default function RegisterPage() {
         email: email.trim().toLowerCase(),
         password,
       });
-      router.push("/course/catalog");
+      router.replace("/course/catalog");
     } catch (err: unknown) {
       const msg =
         err instanceof Error
@@ -122,7 +122,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="fullName"
+              name="name"
               type="text"
+              autoComplete="name"
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -141,7 +143,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -160,7 +164,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="password"
+              name="password"
               type="password"
+              autoComplete="new-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -179,7 +185,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="confirmPassword"
+              name="confirmPassword"
               type="password"
+              autoComplete="new-password"
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -202,7 +210,7 @@ export default function RegisterPage() {
         <div className="mt-6 border-t border-border pt-4 text-center text-xs text-muted-foreground">
           Already have an account?{" "}
           <Link
-            href="/login"
+            href="/auth/login"
             className="font-semibold text-primary underline underline-offset-4 hover:opacity-90"
           >
             Sign in

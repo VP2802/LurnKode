@@ -5,8 +5,6 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {
@@ -15,9 +13,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  output: "standalone",
   async redirects() {
     return [
+      {
+        source: "/",
+        destination: "/auth/login",
+        permanent: false,
+      },
       {
         source: "/courses",
         destination: "/course/catalog",
