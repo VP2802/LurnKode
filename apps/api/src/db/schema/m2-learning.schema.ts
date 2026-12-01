@@ -20,6 +20,19 @@ import { instructors, learners } from './m1-users.schema';
 export const courseStatusEnum = pgEnum('course_status', ['draft', 'published']);
 export const materialTypeEnum = pgEnum('material_type', ['video', 'markdown', 'slide']);
 
+//Add categories
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: varchar("name", { length: 100 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("uq_categories_name").on(table.name),
+  ]
+);
+
 // 2. CORE CURRICULUM TABLES (Course -> Chapter -> Lesson -> Material)
 export const courses = pgTable(
   'courses',
@@ -32,10 +45,14 @@ export const courses = pgTable(
     description: text('description'),
     status: courseStatusEnum('status').default('draft').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    categoryId: uuid("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
   },
   (table) => [
     index('idx_courses_instructor_id').on(table.instructorId),
     index('idx_courses_status').on(table.status),
+    index("idx_courses_category_id").on(table.categoryId),
   ]
 );
 
