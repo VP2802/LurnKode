@@ -36,7 +36,7 @@ export const courseRoutes = new Elysia({ prefix: '/api/v1' })
     async ({ query }) => {
       // TODO: Gọi CourseService.listPublishedCourses(query.page, query.limit, query.search)
       // và trả về bằng hàm paginated(items, page, limit, total)
-      const result = await CourseService.listPublishedCourses(query.page, query.limit, query.search);
+      const result = await CourseService.listPublishedCourses(query.page, query.limit, query.search, query.categoryId);
       return paginated(result.items, result.page, result.limit, result.total);
     },
     { query: ListCoursesQuerySchema }

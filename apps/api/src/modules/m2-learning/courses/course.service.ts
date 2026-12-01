@@ -3,11 +3,12 @@ import {
   users,
   instructors,
   courses,
+  categories,
   chapters,
   lessons,
   materials,
 } from '../../../db/schema';
-import { eq, and, ilike, sql, asc, count } from 'drizzle-orm';
+import { eq, and, ilike, sql, asc, count, desc } from 'drizzle-orm';
 import { Errors } from '../../../utils/errors';
 import type { AuthUser } from '../../../middlewares/auth.middleware';
 
@@ -72,19 +73,31 @@ export const CourseService = {
   // ==========================================
   // COURSES CRUD
   // ==========================================
-  async createCourse(user: AuthUser, data: { title: string; description?: string }) {
+  async assertCategoryExists(categoryId?: string) {
+    if (!categoryId) return;
+    const [row] = await db.select({ id: categories.id }).from(categories).where(eq(categories.id, categoryId));
+    if (!row) throw Errors.NotFound('Category');
+  },
+  
+  async createCourse(user: AuthUser, data: { title: string; description?: string, categoryId?: string }) {
     // TODO:
     // 1. Gọi await this.ensureInstructorExists(user.id)
     // 2. Insert vào bảng courses với instructorId = user.id, status = 'draft'
     // 3. Return bản ghi vừa tạo (.returning())
     await this.ensureInstructorExists(user.id);
+    await this.assertCategoryExists(data.categoryId);
     const [course] = await db.insert(courses).values({instructorId: user.id, 
-    title: data.title, description: data.description, status: 'draft'}).returning();
+    title: data.title, description: data.description, categoryId: data.categoryId,
+    status: 'draft'}).returning();
     return course;
   },
 
-  async listPublishedCourses(page = 1, limit = 20, search?: string) {
-    const where = and(eq(courses.status, 'published'), search ? ilike(courses.title, `%${search}%`) : undefined);
+  async listPublishedCourses(page = 1, limit = 20, search?: string, categoryId?: string) {
+    const where = and(
+      eq(courses.status, 'published'),
+      search ? ilike(courses.title, `%${search}%`) : undefined,
+      categoryId ? eq(courses.categoryId, categoryId) : undefined,
+    );
     const [row] = await db.select({ total: count() }).from(courses).where(where);
     const total = Number(row?.total ?? 0);
     const items = await db
@@ -95,12 +108,15 @@ export const CourseService = {
         description: courses.description,
         status: courses.status,
         createdAt: courses.createdAt,
+        categoryId: courses.categoryId,
+        categoryName: categories.name,
         instructorName: users.fullName,
-        instructorEmail: users.email,
       })
       .from(courses)
       .leftJoin(users, eq(courses.instructorId, users.id))
+      .leftJoin(categories, eq(courses.categoryId, categories.id))
       .where(where)
+      .orderBy(desc(courses.createdAt))
       .limit(limit)
       .offset((page - 1) * limit);
     return { items, total, page, limit };
@@ -117,11 +133,13 @@ export const CourseService = {
         description: courses.description,
         status: courses.status,
         createdAt: courses.createdAt,
+        categoryId: courses.categoryId,
+        categoryName: categories.name,
         instructorName: users.fullName,
-        instructorEmail: users.email,
       })
       .from(courses)
-      .leftJoin(users, eq(courses.instructorId, users.id));
+      .leftJoin(users, eq(courses.instructorId, users.id))
+      .leftJoin(categories, eq(courses.categoryId, categories.id));
     const [row] = ownershipFilter
       ? await countQuery.where(ownershipFilter)
       : await countQuery;
@@ -142,10 +160,20 @@ export const CourseService = {
     if (details.status !== 'published' && !canManage) {
       throw Errors.NotFound('Course');
     }
+
     const [instUser] = await db
-      .select({ fullName: users.fullName, email: users.email })
+      .select({ fullName: users.fullName })
       .from(users)
       .where(eq(users.id, details.instructorId));
+
+    let categoryName: string | null = null;
+    if (details.categoryId) {
+      const [category] = await db
+        .select({ name: categories.name })
+        .from(categories)
+        .where(eq(categories.id, details.categoryId));
+      categoryName = category?.name ?? null;
+    }
     return {
       ...details,
       chapters: canManage ? details.chapters : details.chapters.map((chapter) => ({
@@ -153,20 +181,21 @@ export const CourseService = {
         lessons: chapter.lessons.map(({ materials: _materials, ...lesson }) => lesson),
       })),
       instructorName: instUser?.fullName || 'Instructor',
-      instructorEmail: instUser?.email,
+      categoryName,
     };
   },
 
   async updateCourse(
     courseId: string,
     user: AuthUser,
-    data: { title?: string; description?: string; status?: 'draft' | 'published' }
+    data: { title?: string; description?: string; status?: 'draft' | 'published'; categoryId?: string | null; }
   ) {
     // TODO:
     // 1. Gọi await this.verifyCourseOwnership(courseId, user)
     // 2. Update bảng courses theo courseId và return bản ghi mới
     await this.verifyCourseOwnership(courseId, user);
-    const [updated] = await db.update(courses).set({title: data.title, description: data.description, status: data.status})
+    await this.assertCategoryExists(data.categoryId ?? undefined);
+    const [updated] = await db.update(courses).set({title: data.title, description: data.description, status: data.status, categoryId: data.categoryId,})
     .where(eq(courses.id, courseId)).returning();
     return updated;
   },
