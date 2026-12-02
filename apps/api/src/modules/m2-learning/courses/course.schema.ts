@@ -9,19 +9,24 @@ export const IdParamSchema = t.Object({
 export const CreateCourseBodySchema = t.Object({
   title: t.String({ minLength: 1, maxLength: 255 }),
   description: t.Optional(t.String()),
+  categoryId: t.Optional(t.String({ format: "uuid" })),
+  prerequisites: t.Optional(t.String()),
 });
 
 export const ListCoursesQuerySchema = t.Object({
   page: t.Optional(t.Numeric({ default: 1, minimum: 1 })),
   limit: t.Optional(t.Numeric({ default: 20, minimum: 1, maximum: 100 })),
   search: t.Optional(t.String()),
+  categoryId: t.Optional(t.String({ format: "uuid" })),
 });
 
 export const UpdateCourseBodySchema = t.Object({
-  // TODO: Định nghĩa các trường optional: title (string), description (string), status ('draft' | 'published' dùng t.Union([t.Literal('draft'), t.Literal('published')]))
+  // TODO: Định nghĩa các trường optional: title (string), description (string), status ('draft' | 'published'), Bo sung categories
   title: t.Optional(t.String({minLength: 1, maxLength: 255})),
   description: t.Optional(t.String()),
   status: t.Optional(t.Union([t.Literal('draft'), t.Literal('published')])),
+  categoryId: t.Optional(t.Union([t.String({ format: "uuid" }), t.Null()])),
+  prerequisites: t.Optional(t.Union([t.String(), t.Null()])),
   },
   { minProperties: 1 }
 );
