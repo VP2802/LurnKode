@@ -102,12 +102,18 @@ export const EnrollmentService = {
           : 0;
         const progress = totalLessons > 0 ? Math.round((unlockedRank / totalLessons) * 100) : 0;
         const isCompleted = totalLessons > 0 && unlockedRank >= totalLessons;
+        const nextLessonId =
+          totalLessons > 0
+            ? ordered[Math.min(unlockedRank, totalLessons - 1)]?.lessons.id ?? null
+            : null;
+
         return {
           ...item,
           totalLessons,
           completedLessons: unlockedRank,
           progress,
           status: isCompleted ? ('completed' as const) : ('in_progress' as const),
+          nextLessonId,
         };
       })
     );

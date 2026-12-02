@@ -612,4 +612,70 @@ describe('M1 + M2 Full Integration — Curriculum, Sequential Learning, Interact
     const detail2 = await json(await send('GET', `/api/v1/courses/${course2.id}`, inst1Headers));
     expect(detail2.data.categoryId).toBeNull();
   });
+  it('my/enrollments returns nextLessonId for continue-learning flow', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    const course = (await json(await send('POST', '/api/v1/courses', inst1Headers, { title: 'Continue check' }))).data;
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const ch = (await json(await send('POST', `/api/v1/courses/${course.id}/chapters`, inst1Headers, { title: 'C1' }))).data;
+    const l1 = (await json(await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'L1' }))).data;
+    const l2 = (await json(await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'L2' }))).data;
+    await send('POST', `/api/v1/courses/${course.id}/enroll`, learnerHeaders);
+
+    const mine = async () =>
+      (await json(await send('GET', '/api/v1/my/enrollments', learnerHeaders))).data.find((e: any) => e.courseId === course.id);
+
+    // Chưa học bài nào -> trỏ bài 1
+    expect((await mine()).nextLessonId).toBe(l1.id);
+
+    // Xong bài 1 -> trỏ bài 2
+    await send('POST', `/api/v1/lessons/${l1.id}/complete`, learnerHeaders);
+    expect((await mine()).nextLessonId).toBe(l2.id);
+
+    // Xong bài cuối -> giữ ở bài cuối
+    await send('POST', `/api/v1/lessons/${l2.id}/complete`, learnerHeaders);
+    expect((await mine()).nextLessonId).toBe(l2.id);
+  });
+
+  it('Enrolled learners receive a notification when a new lesson is added to a published course', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    const course = (await json(await send('POST', '/api/v1/courses', inst1Headers, { title: 'Notify check' }))).data;
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const ch = (await json(await send('POST', `/api/v1/courses/${course.id}/chapters`, inst1Headers, { title: 'C1' }))).data;
+    const enroll = (await json(await send('POST', `/api/v1/courses/${course.id}/enroll`, learnerHeaders))).data;
+
+    await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'Brand New Lesson' });
+
+    const rows = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, enroll.learnerId));
+    expect(rows.some((n) => n.textMsg.includes('Brand New Lesson'))).toBe(true);
+  });
+
+  it('Admin learning stats endpoint enforces Admin role and returns aggregated counts', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>) =>
+      app.handle(new Request(`http://localhost${path}`, { method, headers }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    expect((await send('GET', '/api/v1/admin/stats/learning', learnerHeaders)).status).toBe(403);
+    expect((await send('GET', '/api/v1/admin/stats/learning', inst1Headers)).status).toBe(403);
+
+    const res = await send('GET', '/api/v1/admin/stats/learning', adminHeaders);
+    expect(res.status).toBe(200);
+    const data = (await json(res)).data;
+    expect(typeof data.totalCourses).toBe('number');
+    expect(typeof data.totalEnrollments).toBe('number');
+    expect(typeof data.completionRate).toBe('number');
+    expect(Array.isArray(data.courses)).toBe(true);
+  });
 });

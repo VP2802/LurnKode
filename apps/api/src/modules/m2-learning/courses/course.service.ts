@@ -7,6 +7,8 @@ import {
   chapters,
   lessons,
   materials,
+  enrollments,
+  notifications,
 } from '../../../db/schema';
 import { eq, and, ilike, sql, asc, count, desc } from 'drizzle-orm';
 import { Errors } from '../../../utils/errors';
@@ -77,6 +79,24 @@ export const CourseService = {
     if (!categoryId) return;
     const [row] = await db.select({ id: categories.id }).from(categories).where(eq(categories.id, categoryId));
     if (!row) throw Errors.NotFound('Category');
+  },
+
+  /**
+   * Helper nội bộ: Gửi thông báo cho toàn bộ học viên đã đăng ký khóa học
+   */
+  async notifyEnrolledLearners(courseId: string, title: string, textMsg: string) {
+    const enrolled = await db
+      .select({ learnerId: enrollments.learnerId })
+      .from(enrollments)
+      .where(eq(enrollments.courseId, courseId));
+    if (enrolled.length === 0) return;
+    await db.insert(notifications).values(
+      enrolled.map((row) => ({
+        userId: row.learnerId,
+        title,
+        textMsg,
+      }))
+    );
   },
   
   async createCourse(user: AuthUser, data: { title: string; description?: string, categoryId?: string }) {
@@ -193,10 +213,18 @@ export const CourseService = {
     // TODO:
     // 1. Gọi await this.verifyCourseOwnership(courseId, user)
     // 2. Update bảng courses theo courseId và return bản ghi mới
-    await this.verifyCourseOwnership(courseId, user);
+    const existing = await this.verifyCourseOwnership(courseId, user);
     await this.assertCategoryExists(data.categoryId ?? undefined);
     const [updated] = await db.update(courses).set({title: data.title, description: data.description, status: data.status, categoryId: data.categoryId,})
     .where(eq(courses.id, courseId)).returning();
+    if (!updated) throw Errors.NotFound('Course');
+    if (existing.status !== 'published' && updated.status === 'published') {
+      await this.notifyEnrolledLearners(
+        updated.id,
+        `Khóa học đã xuất bản: ${updated.title}`,
+        `Khóa học "${updated.title}" hiện đã sẵn sàng để tiếp tục học.`
+      );
+    }
     return updated;
   },
 
@@ -304,7 +332,7 @@ export const CourseService = {
     // 4. Insert vào bảng lessons và return
     const [chapter] = await db.select().from(chapters).where(eq(chapters.id, chapterId));
     if (chapter === undefined) throw Errors.NotFound('Chapter');
-    await this.verifyCourseOwnership(chapter.courseId, user);
+    const course = await this.verifyCourseOwnership(chapter.courseId, user);
 
     let index = data.orderIndex;
     if (index === undefined || index === null){
@@ -316,6 +344,13 @@ export const CourseService = {
     }
     try {
       const [lesson] = await db.insert(lessons).values({chapterId: chapterId, title: data.title, orderIndex: index}).returning();
+      if (lesson && course.status === 'published') {
+        await this.notifyEnrolledLearners(
+          course.id,
+          `Bài học mới trong ${course.title}`,
+          `Giảng viên vừa thêm bài học "${lesson.title}".`
+        );
+      }
       return lesson;
     }
     catch (err: any){
