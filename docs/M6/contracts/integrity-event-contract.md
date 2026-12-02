@@ -57,9 +57,16 @@ Proposal alignment: suspicious activity should be logged for instructor review r
 
 The suspicious-pattern event is optional and should remain disabled until M1/M3 define the rule, false-positive handling, privacy, and review workflow. It is not required for the first PoC.
 
-## 4. Proposed delivery mechanism
+## 4. Delivery & Query Mechanisms
 
-Suggested endpoint: `POST /internal/v1/integrity-events` on M1, or an M1-approved equivalent. The name is not approved; M1 owns the receiving route and central audit taxonomy.
+### Pull API (Implemented in M6 v1.0)
+M6 persists every technical observation in `judge_events` and exposes a read-only internal endpoint for M1/Ops/M3 inspection:
+
+- `GET /internal/v1/judge-submissions/:id/events` (`Authorization: Bearer <read-scoped-token>`)
+- `GET /internal/v1/ops/summary` (`Authorization: Bearer <read-scoped-token>`) — exposes dead-letter callback and queue counts.
+
+### Push Delivery to M1 (Proposed / Future)
+Suggested endpoint: `POST /internal/v1/integrity-events` on M1, or an M1-approved equivalent. The name is not approved yet; M1 owns the receiving route and central audit taxonomy.
 
 - Use service-to-service authentication configured by M1.
 - Persist events/outbox rows before delivery.

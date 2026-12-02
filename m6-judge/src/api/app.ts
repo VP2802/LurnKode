@@ -51,6 +51,14 @@ export function createApp(deps: AppDeps) {
 
   return new Elysia()
     .get("/health", () => ({ status: "ok" }))
+    .get("/ready", async () => {
+      try {
+        const ok = await deps.store.ping();
+        return ok ? json(200, { status: "ready" }) : json(503, { status: "not_ready" });
+      } catch {
+        return json(503, { status: "not_ready" });
+      }
+    })
     .post(
       "/internal/v1/judge-submissions",
       async ({ request }) => {
@@ -128,6 +136,33 @@ export function createApp(deps: AppDeps) {
       try {
         const s = await deps.store.getStatus(params.id);
         return s ? json(200, s, { "x-trace-id": traceId }) : fail(404, "NOT_FOUND", "Submission not found.", traceId);
+      } catch {
+        return fail(503, "DEPENDENCY_UNAVAILABLE", "A required dependency is unavailable.", traceId, true);
+      }
+    })
+    .get("/internal/v1/judge-submissions/:id/events", async ({ request, params }) => {
+      const traceId = crypto.randomUUID();
+      const caller = authenticate(request);
+      if (!caller) return fail(401, "UNAUTHENTICATED_SERVICE", "Missing or invalid service credentials.", traceId);
+      if (!caller.scopes.includes("read")) return fail(403, "SERVICE_NOT_ALLOWED", "Not allowed.", traceId);
+      if (!UUID.test(params.id)) return fail(400, "INVALID_REQUEST", "id must be a UUID.", traceId);
+      try {
+        const events = await deps.store.getEventsBySubmission(params.id);
+        return events
+          ? json(200, { contractVersion: "1.0", judgeSubmissionId: params.id, events }, { "x-trace-id": traceId })
+          : fail(404, "NOT_FOUND", "Submission not found.", traceId);
+      } catch {
+        return fail(503, "DEPENDENCY_UNAVAILABLE", "A required dependency is unavailable.", traceId, true);
+      }
+    })
+    .get("/internal/v1/ops/summary", async ({ request }) => {
+      const traceId = crypto.randomUUID();
+      const caller = authenticate(request);
+      if (!caller) return fail(401, "UNAUTHENTICATED_SERVICE", "Missing or invalid service credentials.", traceId);
+      if (!caller.scopes.includes("read")) return fail(403, "SERVICE_NOT_ALLOWED", "Not allowed.", traceId);
+      try {
+        const summary = await deps.store.getOpsSummary();
+        return json(200, { contractVersion: "1.0", ...summary }, { "x-trace-id": traceId });
       } catch {
         return fail(503, "DEPENDENCY_UNAVAILABLE", "A required dependency is unavailable.", traceId, true);
       }

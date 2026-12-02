@@ -168,14 +168,45 @@ Once M6 has returned `202`, M6 is responsible for tracking the accepted submissi
 - Store a source/payload hash for audit/correlation if useful; do not treat a hash as a replacement for access controls.
 - Define retention/deletion of payload snapshots with the team before production use.
 
-## 8. Open decisions for M3/M1
+## 8. Readiness, Integrity Events & Ops Observability Endpoints
 
-1. Does M3 own a stable `clientSubmissionId` per submitted revision?
-2. Option A or Option B for transporting the judge package?
-3. Are `attemptId`, `assessmentItemId`, and revision fields correct for the M3 domain model?
-4. Which output comparison rule(s) are supported, and which one is the default?
-5. Is C++ compile failure represented as `CE`?
-6. Should memory limit exceedance produce `MLE`, or map to an existing verdict while emitting a technical event?
-7. What maximum source size/test count/package size is appropriate for the MVP?
-8. How are service credentials and internal routing handled by M1?
-9. What is the retention policy for source code and judge-package snapshots?
+In addition to `GET /health` (liveness probe), M6 exposes:
+
+### `GET /ready` (No auth)
+Checks PostgreSQL connectivity (`SELECT 1`).
+* `200 OK`: `{ "status": "ready" }`
+* `503 Service Unavailable`: `{ "status": "not_ready" }`
+
+### `GET /internal/v1/judge-submissions/:id/events` (`Authorization: Bearer <token>`, scope `read`)
+Returns technical integrity events recorded for a submission (e.g. `timeout_enforced`, `memory_limit_exceeded`, `output_limit_exceeded`, `worker_failure`). Never exposes source code or hidden test data.
+* `200 OK`:
+  ```json
+  {
+    "contractVersion": "1.0",
+    "judgeSubmissionId": "11111111-1111-4111-8111-111111111111",
+    "events": [
+      {
+        "id": 1,
+        "type": "memory_limit_exceeded",
+        "metadata": { "testCaseId": "tc_2" },
+        "occurredAt": "2026-12-02T10:00:00.000Z"
+      }
+    ]
+  }
+  ```
+* `400` malformed UUID, `401` unauthenticated, `403` missing `read` scope, `404` submission not found, `503` dependency unavailable.
+
+### `GET /internal/v1/ops/summary` (`Authorization: Bearer <token>`, scope `read`)
+Returns aggregate submission and outbox counts for operational monitoring (including dead-letter callback backlog):
+* `200 OK`:
+  ```json
+  {
+    "contractVersion": "1.0",
+    "submissions": { "queued": 0, "running": 0, "completed": 12, "failed": 0 },
+    "outbox": { "enqueuePending": 0, "callbackPending": 0, "callbackDead": 0 }
+  }
+  ```
+
+## 9. Decision status for M3/M1
+
+See [review-checklist-for-m1-m3.md](../review-checklist-for-m1-m3.md) for the current alignment status of `M3-01`..`M3-11` and `M1-01`..`M1-09` (all core v1.0 contract items between M3 and M6 are aligned and covered by automated contract tests; snapshot retention policy `M3-10` remains open pre-production).

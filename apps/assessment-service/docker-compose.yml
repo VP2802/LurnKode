@@ -19,12 +19,10 @@ services:
       - M2_COURSE_SERVICE_URL=http://api:8000
       - M2_REQUEST_TIMEOUT_MS=2000
       - M2_INTERNAL_SERVICE_KEY=lurnkode_internal_secret_key_m4
-      # M6 judge (m6-judge/). Leave unset to grade with scripts/fake-judge.ts instead.
-      # M6's judge-api must be on lurnkode-network, with CALLBACK_URL pointing at
-      # http://assessment-service:4003/internal/v1/judge-results.
-      # - JUDGE_API_URL=http://judge-api:4000
-      # - JUDGE_API_TOKEN=dev-m3-token
-      # - JUDGE_CALLBACK_TOKEN=dev-callback-token
+      # M6 judge (m6-judge/). Defaults connect to M6 on lurnkode-network; set JUDGE_API_URL="" to use scripts/fake-judge.ts.
+      - JUDGE_API_URL=${JUDGE_API_URL:-http://judge-api:4000}
+      - JUDGE_API_TOKEN=${JUDGE_API_TOKEN:-dev-m3-token}
+      - JUDGE_CALLBACK_TOKEN=${JUDGE_CALLBACK_TOKEN:-dev-callback-token}
     depends_on:
       - postgres-assessment
       - redis-assessment
