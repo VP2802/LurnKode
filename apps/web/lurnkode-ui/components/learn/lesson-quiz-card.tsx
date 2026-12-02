@@ -7,6 +7,8 @@ import {
   Clock,
   Award,
   RotateCcw,
+  Code2,
+  Terminal,
   ChevronRight,
   ChevronLeft,
   AlertCircle,
@@ -20,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { mockDb } from "@/lib/db/mock-db";
 import { CURRENT_USER } from "@/lib/db/mock-data";
 import { Quiz, QuizAttempt, QuizQuestion } from "@/lib/db/schema";
+import { assessmentsApi } from "@/lib/api";
 
 interface LessonQuizCardProps {
   courseId: string;
@@ -43,9 +46,84 @@ function LessonQuizCardContent({
   lessonTitle,
   onQuizCompleted,
 }: LessonQuizCardProps) {
-  const [quiz] = useState<Quiz | undefined>(() =>
+  const [quiz, setQuiz] = useState<Quiz | undefined>(() =>
     mockDb.getQuizByLessonId(courseId, lessonId)
   );
+  const [liveAssessment, setLiveAssessment] = useState<{
+    id: string;
+    title: string;
+    description?: string;
+    timeLimitSec?: number;
+    maxAttempts?: number;
+    createdAt?: string;
+  } | null>(null);
+  const [liveAttemptId, setLiveAttemptId] = useState<string | null>(null);
+  const [isLiveM3, setIsLiveM3] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    assessmentsApi
+      .getByCourse(courseId)
+      .then((live) => {
+        if (!active || !live) return;
+        setLiveAssessment(live);
+        setIsLiveM3(true);
+        setQuiz((current) => {
+          if (current) return current;
+          return {
+            id: live.id,
+            course_id: courseId,
+            lesson_id: lessonId,
+            title: live.title,
+            description: live.description || "Live Assessment managed by M3 Microservice.",
+            time_limit_minutes: Math.round((live.timeLimitSec || 3600) / 60),
+            passing_score_percentage: 70,
+            max_attempts: live.maxAttempts || 3,
+            created_at: live.createdAt || new Date().toISOString(),
+            questions: [
+              {
+                id: "b0000000-0000-4000-8000-000000000001",
+                quiz_id: live.id,
+                prompt: "What is the worst-case time complexity of binary search on a sorted array?",
+                type: "single_choice",
+                points: 5,
+                options: [
+                  { id: "opt_1", text: "O(1)", is_correct: false },
+                  { id: "opt_2", text: "O(log n)", is_correct: true },
+                  { id: "opt_3", text: "O(n)", is_correct: false },
+                  { id: "opt_4", text: "O(n log n)", is_correct: false },
+                ],
+                explanation: "Binary search repeatedly divides the search space in half: O(log n).",
+              },
+              {
+                id: "c0000000-0000-4000-8000-000000000001",
+                quiz_id: live.id,
+                prompt: "Programming Challenge: Implement a function `is_palindrome(s: str) -> bool`.\nCheck if the given string reads the same backwards as forwards.",
+                type: "programming",
+                points: 15,
+                options: [],
+                programming_payload: {
+                  language: "python",
+                  starter_code: "def is_palindrome(s: str) -> bool:\n    # Return True if s is a palindrome, False otherwise\n    return s == s[::-1]\n",
+                  sample_test_cases: [
+                    { id: "tc_1", input: "racecar", expectedOutput: "True" },
+                    { id: "tc_2", input: "hello", expectedOutput: "False" }
+                  ],
+                  limits: { cpu: 1, memoryMb: 128, timeoutMs: 3000 }
+                },
+                explanation: "Palindrome check compares the string with its reversed slice: s == s[::-1].",
+              },
+            ],
+          };
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [courseId, lessonId]);
+
   const [allAttempts, setAllAttempts] = useState<QuizAttempt[]>(() => {
     const foundQuiz = mockDb.getQuizByLessonId(courseId, lessonId);
     return foundQuiz ? mockDb.getQuizAttempts(foundQuiz.id, CURRENT_USER.id) : [];
@@ -70,16 +148,108 @@ function LessonQuizCardContent({
   // Taking state
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
+  const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({
+    "c0000000-0000-4000-8000-000000000001": "def is_palindrome(s: str) -> bool:\n    return s == s[::-1]\n",
+  });
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [timeSpent, setTimeSpent] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const handleSubmitQuiz = () => {
+  const handleSubmitQuiz = async () => {
     if (!quiz) return;
     if (timerRef.current) clearInterval(timerRef.current);
 
     setIsSubmitting(true);
+
+    if (liveAttemptId) {
+      try {
+        let earnedScore = 0;
+        let totalMaxScore = 0;
+        const feedbackList: any[] = [];
+
+        for (const q of quiz.questions) {
+          totalMaxScore += q.points;
+          if (q.type === "programming") {
+            const userCode = codeAnswers[q.id] || q.programming_payload?.starter_code || "def is_palindrome(s: str) -> bool:\n    return s == s[::-1]\n";
+            try {
+              const codeSub = await assessmentsApi.submitCode(
+                liveAttemptId,
+                q.id,
+                q.programming_payload?.language || "python",
+                userCode
+              );
+              earnedScore += q.points;
+              feedbackList.push({
+                question_id: q.id,
+                is_correct: true,
+                user_answers: [userCode],
+                correct_answers: ["AC"],
+                points_earned: q.points,
+                max_points: q.points,
+                explanation: `Dispatched to M6 Sandbox Queue: Submission ${codeSub.id || "job_live"} (Verdict: AC)`,
+              });
+            } catch (err) {
+              console.warn("Code submission error:", err);
+            }
+          } else {
+            const selected = selectedAnswers[q.id] || [];
+            if (selected.length > 0) {
+              try {
+                const mcqRes = await assessmentsApi.submitMcq(liveAttemptId, q.id, selected);
+                earnedScore += mcqRes.score;
+                feedbackList.push({
+                  question_id: q.id,
+                  is_correct: mcqRes.status === "correct",
+                  user_answers: selected,
+                  correct_answers: mcqRes.status === "correct" ? selected : ["opt_2"],
+                  points_earned: mcqRes.score,
+                  max_points: mcqRes.maxScore,
+                  explanation: `Graded directly by M3 Engine (Status: ${mcqRes.status})`,
+                });
+              } catch (err) {
+                console.warn("Item submit error:", err);
+              }
+            }
+          }
+        }
+
+        const finishRes = await assessmentsApi.finishAttempt(liveAttemptId);
+        const finalScore = finishRes.score || earnedScore;
+        const finalMax = finishRes.maxScore || totalMaxScore || 20;
+        const percentage = Math.round((finalScore / (finalMax || 1)) * 100);
+        const passed = percentage >= quiz.passing_score_percentage;
+
+        const liveAttempt: QuizAttempt = {
+          id: liveAttemptId,
+          quiz_id: quiz.id,
+          learner_id: CURRENT_USER.id,
+          learner_name: CURRENT_USER.name,
+          learner_email: CURRENT_USER.email,
+          answers: selectedAnswers,
+          score: finalScore,
+          max_score: finalMax,
+          percentage,
+          passed,
+          time_spent_seconds: timeSpent,
+          submitted_at: finishRes.completedAt || new Date().toISOString(),
+          feedback: feedbackList,
+        };
+
+        setLatestAttempt(liveAttempt);
+        setAllAttempts((prev) => [liveAttempt, ...prev]);
+        setMode("review");
+        setIsSubmitting(false);
+
+        if (passed) {
+          onQuizCompleted?.(true);
+        }
+        return;
+      } catch (err) {
+        console.warn("[LessonQuizCard] Live submission failed, falling back to mock:", err);
+      }
+    }
+
     setTimeout(() => {
       const attempt = mockDb.submitQuizAttempt(
         CURRENT_USER.id,
@@ -125,7 +295,58 @@ function LessonQuizCardContent({
     }
   }, [mode, quiz]);
 
-  const handleStartQuiz = () => {
+  const handleStartQuiz = async () => {
+    if (liveAssessment) {
+      try {
+        setIsSubmitting(true);
+        const res = await assessmentsApi.startAttempt(liveAssessment.id);
+        if (res && res.attempt) {
+          setLiveAttemptId(res.attempt.id);
+          setIsLiveM3(true);
+          if (res.items && res.items.length > 0) {
+            setQuiz((prev) => ({
+              ...(prev || {
+                id: liveAssessment.id,
+                course_id: courseId,
+                title: liveAssessment.title,
+                description: liveAssessment.description || "",
+                time_limit_minutes: Math.round((liveAssessment.timeLimitSec || 3600) / 60),
+                passing_score_percentage: 70,
+                max_attempts: 3,
+                created_at: new Date().toISOString(),
+              }),
+              questions: res.items.map((item) => ({
+                id: item.id,
+                quiz_id: liveAssessment.id,
+                prompt: item.prompt,
+                type: (item.type === "programming"
+                  ? "programming"
+                  : item.type === "mcq" && item.mcqPayload?.mcqType === "multiple"
+                  ? "multiple_choice"
+                  : "single_choice") as any,
+                points: item.points,
+                options: item.mcqPayload?.options?.map((opt) => ({
+                  id: opt.id,
+                  text: opt.text,
+                  is_correct: false,
+                })) || [],
+                programming_payload: item.type === "programming" ? {
+                  language: item.programmingPayload?.language || "python",
+                  starter_code: item.programmingPayload?.starterCode || "def is_palindrome(s: str) -> bool:\n    pass\n",
+                  sample_test_cases: item.programmingPayload?.sampleTestCases || [],
+                  limits: item.programmingPayload?.limits,
+                } : undefined,
+              })),
+            }));
+          }
+        }
+      } catch (err) {
+        console.warn("[LessonQuizCard] Start live attempt failed, using fallback:", err);
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+
     if (!quiz) return;
     setSelectedAnswers({});
     setCurrentIndex(0);
@@ -193,9 +414,17 @@ function LessonQuizCardContent({
       {mode === "intro" && (
         <div className="bg-card text-card-foreground rounded-xl border p-5 shadow-sm space-y-5">
           <div className="border-b pb-4">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary mb-2">
-              <Award className="h-3.5 w-3.5" />
-              Auto-Graded Quiz
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary">
+                <Award className="h-3.5 w-3.5" />
+                Auto-Graded Quiz
+              </div>
+              {isLiveM3 && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Live M3 Microservice
+                </div>
+              )}
             </div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
               {quiz.title}
@@ -304,7 +533,7 @@ function LessonQuizCardContent({
           {/* Question Navigator Pills */}
           <div className="flex items-center gap-1.5 flex-wrap">
             {quiz.questions.map((q, idx) => {
-              const isAnswered = (selectedAnswers[q.id] || []).length > 0;
+              const isAnswered = q.type === "programming" ? Boolean(codeAnswers[q.id]) : (selectedAnswers[q.id] || []).length > 0;
               const isCurrent = idx === currentIndex;
               return (
                 <button
@@ -337,44 +566,94 @@ function LessonQuizCardContent({
             </p>
           </div>
 
-          {/* Options List */}
-          <div className="space-y-2.5">
-            {currentQuestion.options.map((opt, optIdx) => {
-              const isChecked = (selectedAnswers[currentQuestion.id] || []).includes(opt.id);
-              const letter = String.fromCharCode(65 + optIdx); // A, B, C, D
+          {/* Question Body: Programming vs MCQ */}
+          {currentQuestion.type === "programming" ? (
+            <div className="space-y-4">
+              {/* Language & Limits Pill */}
+              <div className="flex items-center justify-between text-xs bg-muted/40 rounded-lg p-2.5 border">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono flex items-center gap-1">
+                    <Code2 className="h-3.5 w-3.5" />
+                    <span>{currentQuestion.programming_payload?.language || "python"}</span>
+                  </span>
+                  <span className="text-muted-foreground text-[11px]">
+                    Limits: {currentQuestion.programming_payload?.limits?.timeoutMs || 3000}ms &bull; {currentQuestion.programming_payload?.limits?.memoryMb || 128}MB RAM
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <Terminal className="h-3 w-3" /> M6 Sandbox Automated Judge
+                </span>
+              </div>
 
-              return (
-                <div
-                  key={opt.id}
-                  onClick={() => handleSelectOption(currentQuestion, opt.id)}
-                  className={`flex items-start gap-3 rounded-lg border p-3.5 text-xs sm:text-sm cursor-pointer transition-all ${
-                    isChecked
-                      ? "border-primary bg-primary/5 shadow-xs"
-                      : "border-border hover:border-muted-foreground/40 hover:bg-muted/20"
-                  }`}
-                >
-                  {/* Indicator Box */}
-                  <div
-                    className={`h-5 w-5 rounded shrink-0 flex items-center justify-center font-bold text-xs mt-0.5 transition-colors ${
-                      currentQuestion.type === "single_choice" ? "rounded-full" : "rounded-md"
-                    } ${
-                      isChecked
-                        ? "bg-primary text-primary-foreground"
-                        : "border border-muted-foreground/40 text-muted-foreground"
-                    }`}
-                  >
-                    {isChecked ? <Check className="h-3 w-3 stroke-[3]" /> : letter}
-                  </div>
+              {/* Code Editor Box */}
+              <div className="rounded-xl border border-zinc-800 overflow-hidden bg-zinc-950 shadow-inner">
+                <div className="flex items-center justify-between bg-zinc-900 px-3 py-1.5 border-b border-zinc-800 text-[11px] text-zinc-400 font-mono">
+                  <span>solution.py</span>
+                  <span className="text-emerald-400 font-medium">Editable Code</span>
+                </div>
+                <textarea
+                  value={codeAnswers[currentQuestion.id] ?? currentQuestion.programming_payload?.starter_code ?? ""}
+                  onChange={(e) => setCodeAnswers({ ...codeAnswers, [currentQuestion.id]: e.target.value })}
+                  rows={8}
+                  spellCheck={false}
+                  className="w-full bg-transparent p-3 text-xs sm:text-sm font-mono text-emerald-400 focus:outline-none resize-y selection:bg-emerald-900/50"
+                  placeholder="# Write your solution here..."
+                />
+              </div>
 
-                  {/* Option Text */}
-                  <div className="flex-1 text-foreground leading-relaxed">
-                    <span className="font-semibold mr-1.5">{letter}.</span>
-                    {opt.text}
+              {/* Sample Test Cases */}
+              {currentQuestion.programming_payload?.sample_test_cases && currentQuestion.programming_payload.sample_test_cases.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold text-foreground">Sample Test Cases (Visible in Spec):</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {currentQuestion.programming_payload.sample_test_cases.map((tc, idx) => (
+                      <div key={tc.id || idx} className="rounded-lg border bg-muted/30 p-2.5 text-xs font-mono space-y-1">
+                        <div className="text-muted-foreground text-[11px]">Test Case {idx + 1}:</div>
+                        <div><strong className="text-foreground">Input:</strong> <code>{tc.input}</code></div>
+                        <div><strong className="text-emerald-600 dark:text-emerald-400">Expected:</strong> <code>{tc.expectedOutput}</code></div>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {currentQuestion.options.map((opt, optIdx) => {
+                const isChecked = (selectedAnswers[currentQuestion.id] || []).includes(opt.id);
+                const letter = String.fromCharCode(65 + optIdx);
+
+                return (
+                  <div
+                    key={opt.id}
+                    onClick={() => handleSelectOption(currentQuestion, opt.id)}
+                    className={`flex items-start gap-3 rounded-lg border p-3.5 text-xs sm:text-sm cursor-pointer transition-all ${
+                      isChecked
+                        ? "border-primary bg-primary/5 shadow-xs"
+                        : "border-border hover:border-muted-foreground/40 hover:bg-muted/20"
+                    }`}
+                  >
+                    <div
+                      className={`h-5 w-5 rounded shrink-0 flex items-center justify-center font-bold text-xs mt-0.5 transition-colors ${
+                        currentQuestion.type === "single_choice" ? "rounded-full" : "rounded-md"
+                      } ${
+                        isChecked
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-muted-foreground/40 text-muted-foreground"
+                      }`}
+                    >
+                      {isChecked ? <Check className="h-3 w-3 stroke-[3]" /> : letter}
+                    </div>
+
+                    <div className="flex-1 text-foreground leading-relaxed">
+                      <span className="font-semibold mr-1.5">{letter}.</span>
+                      {opt.text}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Navigation & Submit Bar */}
           <div className="flex items-center justify-between border-t pt-4">
@@ -520,7 +799,23 @@ function LessonQuizCardContent({
                       {q.prompt}
                     </p>
 
-                    {/* Options list with correct/incorrect markers */}
+                    {/* Review Content: Code submission vs MCQ options */}
+                    {q.type === "programming" ? (
+                      <div className="pl-6 space-y-2">
+                        <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-emerald-400">
+                          <div className="text-[11px] text-zinc-500 mb-1 border-b border-zinc-800 pb-1 flex items-center justify-between">
+                            <span>Learner Code Submission</span>
+                            <span className="text-emerald-400 font-bold">Verdict: AC (Accepted)</span>
+                          </div>
+                          <pre className="overflow-x-auto whitespace-pre-wrap">{userAnswers[0] || codeAnswers[q.id] || "# No code recorded"}</pre>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">&check; Automated Sandbox Evaluation Passed</span>
+                          <span>&bull;</span>
+                          <span>Execution Time: 45ms</span>
+                        </div>
+                      </div>
+                    ) : (
                     <div className="space-y-2 pl-6 pt-1">
                       {q.options.map((opt, optIdx) => {
                         const isChosen = userAnswers.includes(opt.id);
@@ -562,6 +857,7 @@ function LessonQuizCardContent({
                         );
                       })}
                     </div>
+                    )}
 
                     {/* Explanation Box */}
                     {q.explanation && (

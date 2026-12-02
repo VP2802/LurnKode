@@ -185,7 +185,7 @@ export function QuizBuilderDialog({
     // Validate that every question has at least one correct option
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];
-      const hasCorrect = q.options.some((o) => o.is_correct);
+      const hasCorrect = q.type === "programming" || q.options.some((o) => o.is_correct);
       if (!hasCorrect) {
         alert(
           `Câu hỏi ${i + 1} ("${q.prompt.slice(0, 30)}...") chưa được chọn đáp án đúng. Vui lòng tick chọn đáp án đúng để hệ thống tự động chấm điểm!`
@@ -426,6 +426,7 @@ export function QuizBuilderDialog({
                           >
                             <option value="single_choice">Chọn 1 đáp án (Single Choice)</option>
                             <option value="multiple_choice">Nhiều đáp án (Multiple Choice)</option>
+                            <option value="programming">Lập trình / Code Challenge (Programming)</option>
                           </select>
                         </div>
 
