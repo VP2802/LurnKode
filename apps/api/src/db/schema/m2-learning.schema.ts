@@ -19,6 +19,8 @@ import { instructors, learners } from './m1-users.schema';
 // 1. ENUMS
 export const courseStatusEnum = pgEnum('course_status', ['draft', 'published']);
 export const materialTypeEnum = pgEnum('material_type', ['video', 'markdown', 'slide']);
+export const reportTargetTypeEnum = pgEnum('report_target_type', ['course', 'lesson', 'discussion']);
+export const reportStatusEnum = pgEnum('report_status', ['pending', 'resolved', 'dismissed']);
 
 //Add categories
 export const categories = pgTable(
@@ -43,6 +45,7 @@ export const courses = pgTable(
       .references(() => instructors.id),
     title: varchar('title', { length: 255 }).notNull(),
     description: text('description'),
+    prerequisites: text('prerequisites'),
     status: courseStatusEnum('status').default('draft').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     categoryId: uuid("category_id").references(() => categories.id, {
@@ -172,6 +175,29 @@ export const notifications = pgTable(
   },
   (table) => [
     index('idx_notifications_user_id').on(table.userId),
+  ]
+);
+
+export const contentReports = pgTable(
+  'content_reports',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reporterId: uuid('reporter_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    targetType: reportTargetTypeEnum('target_type').notNull(),
+    targetId: uuid('target_id').notNull(),
+    reason: text('reason').notNull(),
+    status: reportStatusEnum('status').default('pending').notNull(),
+    resolutionNote: text('resolution_note'),
+    resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_content_reports_status').on(table.status),
+    index('idx_content_reports_target').on(table.targetType, table.targetId),
+    index('idx_content_reports_reporter_id').on(table.reporterId),
   ]
 );
 

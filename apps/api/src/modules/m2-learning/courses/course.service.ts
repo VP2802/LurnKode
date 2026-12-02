@@ -99,7 +99,7 @@ export const CourseService = {
     );
   },
   
-  async createCourse(user: AuthUser, data: { title: string; description?: string, categoryId?: string }) {
+  async createCourse(user: AuthUser, data: { title: string; description?: string, categoryId?: string, prerequisites?: string, }) {
     // TODO:
     // 1. Gọi await this.ensureInstructorExists(user.id)
     // 2. Insert vào bảng courses với instructorId = user.id, status = 'draft'
@@ -107,8 +107,8 @@ export const CourseService = {
     await this.ensureInstructorExists(user.id);
     await this.assertCategoryExists(data.categoryId);
     const [course] = await db.insert(courses).values({instructorId: user.id, 
-    title: data.title, description: data.description, categoryId: data.categoryId,
-    status: 'draft'}).returning();
+    title: data.title, description: data.description, prerequisites: data.prerequisites,
+    categoryId: data.categoryId, status: 'draft'}).returning();
     return course;
   },
 
@@ -208,21 +208,24 @@ export const CourseService = {
   async updateCourse(
     courseId: string,
     user: AuthUser,
-    data: { title?: string; description?: string; status?: 'draft' | 'published'; categoryId?: string | null; }
+    data: { title?: string; description?: string; status?: 'draft' | 'published'; categoryId?: string | null; prerequisites?: string | null; }
   ) {
     // TODO:
     // 1. Gọi await this.verifyCourseOwnership(courseId, user)
     // 2. Update bảng courses theo courseId và return bản ghi mới
     const existing = await this.verifyCourseOwnership(courseId, user);
     await this.assertCategoryExists(data.categoryId ?? undefined);
-    const [updated] = await db.update(courses).set({title: data.title, description: data.description, status: data.status, categoryId: data.categoryId,})
+    const [updated] = await db.update(courses).set({
+      title: data.title, description: data.description, 
+      status: data.status, categoryId: data.categoryId, prerequisites: data.prerequisites,
+    })
     .where(eq(courses.id, courseId)).returning();
     if (!updated) throw Errors.NotFound('Course');
     if (existing.status !== 'published' && updated.status === 'published') {
       await this.notifyEnrolledLearners(
         updated.id,
-        `Khóa học đã xuất bản: ${updated.title}`,
-        `Khóa học "${updated.title}" hiện đã sẵn sàng để tiếp tục học.`
+        `Course published: ${updated.title}`,
+        `The course "${updated.title}" is now published and ready to learn.`
       );
     }
     return updated;
@@ -347,8 +350,8 @@ export const CourseService = {
       if (lesson && course.status === 'published') {
         await this.notifyEnrolledLearners(
           course.id,
-          `Bài học mới trong ${course.title}`,
-          `Giảng viên vừa thêm bài học "${lesson.title}".`
+          `New lesson in ${course.title}`,
+          `The instructor has added a new lesson: "${lesson.title}".`
         );
       }
       return lesson;

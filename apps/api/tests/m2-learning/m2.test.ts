@@ -678,4 +678,116 @@ describe('M1 + M2 Full Integration — Curriculum, Sequential Learning, Interact
     expect(typeof data.completionRate).toBe('number');
     expect(Array.isArray(data.courses)).toBe(true);
   });
+  it('Courses support prerequisites on creation, detail fetch, update, and clearing', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    // Tạo khóa học kèm prerequisites
+    const createdRes = await send('POST', '/api/v1/courses', inst1Headers, {
+      title: 'Advanced Algorithms',
+      prerequisites: 'Basic data structures and C++',
+    });
+    expect(createdRes.status).toBe(201);
+    const course = (await json(createdRes)).data;
+    expect(course.prerequisites).toBe('Basic data structures and C++');
+
+    // Xuất bản và kiểm tra API công khai trả về đúng prerequisites
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const detail = await json(await app.handle(new Request(`http://localhost/api/v1/courses/${course.id}`)));
+    expect(detail.data.prerequisites).toBe('Basic data structures and C++');
+
+    // Cập nhật prerequisites mới
+    const updatedRes = await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, {
+      prerequisites: 'Discrete Mathematics and Big-O notation',
+    });
+    expect(updatedRes.status).toBe(200);
+    expect((await json(updatedRes)).data.prerequisites).toBe('Discrete Mathematics and Big-O notation');
+
+    // Xóa prerequisites (set về null)
+    const clearedRes = await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, {
+      prerequisites: null,
+    });
+    expect(clearedRes.status).toBe(200);
+    expect((await json(clearedRes)).data.prerequisites).toBeNull();
+  });
+
+  it('Content reports: users can report valid targets and admins can list and resolve reports', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    // Chuẩn bị dữ liệu khóa học & bài học để báo cáo
+    const course = (await json(await send('POST', '/api/v1/courses', inst1Headers, { title: 'Reportable Course' }))).data;
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const ch = (await json(await send('POST', `/api/v1/courses/${course.id}/chapters`, inst1Headers, { title: 'Ch 1' }))).data;
+    const lesson = (await json(await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'Broken Lesson' }))).data;
+
+    // 1. Từ chối lý do rỗng (400) và đối tượng không tồn tại (404)
+    const emptyReasonRes = await send('POST', '/api/v1/reports', learnerHeaders, {
+      targetType: 'lesson',
+      targetId: lesson.id,
+      reason: '   ',
+    });
+    expect(emptyReasonRes.status).toBe(400);
+    expect((await json(emptyReasonRes)).error.code).toBe('EMPTY_REPORT_REASON');
+
+    const missingTargetRes = await send('POST', '/api/v1/reports', learnerHeaders, {
+      targetType: 'course',
+      targetId: randomUUID(),
+      reason: 'Spam course',
+    });
+    expect(missingTargetRes.status).toBe(404);
+
+    // 2. Học viên gửi báo cáo hợp lệ -> 201, status = pending
+    const createReportRes = await send('POST', '/api/v1/reports', learnerHeaders, {
+      targetType: 'lesson',
+      targetId: lesson.id,
+      reason: 'Video playback link is broken',
+    });
+    expect(createReportRes.status).toBe(201);
+    const report = (await json(createReportRes)).data;
+    expect(report.status).toBe('pending');
+    expect(report.targetType).toBe('lesson');
+    expect(report.targetId).toBe(lesson.id);
+
+    // 3. Chặn quyền truy cập endpoint quản trị đối với Learner và Instructor (403)
+    expect((await send('GET', '/api/v1/admin/reports', learnerHeaders)).status).toBe(403);
+    expect((await send('GET', '/api/v1/admin/reports', inst1Headers)).status).toBe(403);
+    expect((await send('PATCH', `/api/v1/admin/reports/${report.id}`, learnerHeaders, { status: 'resolved' })).status).toBe(403);
+
+    // 4. Admin xem danh sách pending -> thấy báo cáo vừa tạo
+    const pendingList = await json(await send('GET', '/api/v1/admin/reports?status=pending', adminHeaders));
+    const foundPending = pendingList.data.find((r: any) => r.id === report.id);
+    expect(foundPending).toBeDefined();
+    expect(foundPending.reporterName).toBeDefined();
+
+    // 5. Admin xử lý báo cáo -> chuyển sang resolved và lưu ghi chú
+    const resolveRes = await send('PATCH', `/api/v1/admin/reports/${report.id}`, adminHeaders, {
+      status: 'resolved',
+      resolutionNote: 'Instructor has been notified to replace the video URL.',
+    });
+    expect(resolveRes.status).toBe(200);
+    const resolvedReport = (await json(resolveRes)).data;
+    expect(resolvedReport.status).toBe('resolved');
+    expect(resolvedReport.resolutionNote).toBe('Instructor has been notified to replace the video URL.');
+    expect(resolvedReport.resolvedBy).toBeTruthy();
+
+    // 6. Lọc theo status=resolved thấy báo cáo, status=pending không còn nữa
+    const resolvedList = await json(await send('GET', '/api/v1/admin/reports?status=resolved', adminHeaders));
+    expect(resolvedList.data.some((r: any) => r.id === report.id)).toBe(true);
+
+    const pendingAfter = await json(await send('GET', '/api/v1/admin/reports?status=pending', adminHeaders));
+    expect(pendingAfter.data.some((r: any) => r.id === report.id)).toBe(false);
+
+    // 7. Xử lý report ID không tồn tại -> 404
+    const notFoundRes = await send('PATCH', `/api/v1/admin/reports/${randomUUID()}`, adminHeaders, {
+      status: 'dismissed',
+    });
+    expect(notFoundRes.status).toBe(404);
+  });
 });

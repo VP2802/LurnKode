@@ -10,6 +10,7 @@ export const CreateCourseBodySchema = t.Object({
   title: t.String({ minLength: 1, maxLength: 255 }),
   description: t.Optional(t.String()),
   categoryId: t.Optional(t.String({ format: "uuid" })),
+  prerequisites: t.Optional(t.String()),
 });
 
 export const ListCoursesQuerySchema = t.Object({
@@ -25,6 +26,7 @@ export const UpdateCourseBodySchema = t.Object({
   description: t.Optional(t.String()),
   status: t.Optional(t.Union([t.Literal('draft'), t.Literal('published')])),
   categoryId: t.Optional(t.Union([t.String({ format: "uuid" }), t.Null()])),
+  prerequisites: t.Optional(t.Union([t.String(), t.Null()])),
   },
   { minProperties: 1 }
 );
