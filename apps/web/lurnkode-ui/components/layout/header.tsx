@@ -14,6 +14,7 @@ import { UserMenu } from "./user-menu";
 import { NotificationBell } from "./notification-bell";
 import { useAuth } from "@/lib/auth-context";
 import { coursesApi } from "@/lib/api";
+import { NotificationBell } from "./notification-bell";
 
 export function Header() {
   const pathname = usePathname();

@@ -24,7 +24,12 @@ import { Course } from "@/lib/db/schema";
 import { coursesApi } from "@/lib/api";
 
 type StatusFilter = "all" | StudioCourseStatus;
-type SortOption = "updated_desc" | "enrolled_desc" | "enrolled_asc" | "title_asc" | "title_desc";
+type SortOption =
+  | "updated_desc"
+  | "enrolled_desc"
+  | "enrolled_asc"
+  | "title_asc"
+  | "title_desc";
 
 export default function StudioCoursesPage() {
   const router = useRouter();
@@ -34,7 +39,7 @@ export default function StudioCoursesPage() {
   useEffect(() => {
     if (isAuthLoading) return;
     if (!user) {
-      router.replace("/login");
+      router.replace("/auth/login");
       return;
     }
     if (user.role === "Learner") {
@@ -43,6 +48,8 @@ export default function StudioCoursesPage() {
   }, [user, isAuthLoading, router]);
 
   const [courses, setCourses] = useState<StudioCourse[]>([]);
+  const [isCoursesLoading, setIsCoursesLoading] = useState(true);
+  const [coursesError, setCoursesError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -57,54 +64,46 @@ export default function StudioCoursesPage() {
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [notification, setNotification] = useState<string | null>(null);
 
-  // Load live courses from backend API scoped to the authenticated instructor
-  const loadCourses = useCallback(() => {
-    if (!user) return;
-
-    coursesApi
-      .listPublished({
-        limit: 100,
-        instructorId: user.role === "Admin" ? undefined : user.id,
-        status: "all",
-      })
-      .then((backendCourses) => {
-        if (backendCourses) {
-          // Strictly ensure an instructor ONLY views courses they are assigned to
-          const myCourses =
-            user.role === "Admin"
-              ? backendCourses
-              : backendCourses.filter(
-                  (c) =>
-                    c.instructorId === user.id ||
-                    (c.instructorEmail && c.instructorEmail === user.email) ||
-                    (c.instructor?.email && c.instructor.email === user.email)
-                );
-
-          const liveStudioCourses: StudioCourse[] = myCourses.map((c) => ({
-            id: c.id,
-            title: c.title,
-            description: c.description || "",
-            status: (c.status === "published" ? "Published" : "Draft") as StudioCourseStatus,
-            enrolledCount: 0,
-            updatedAt: "Just now",
-            category: "Software Engineering",
-            createdAt: c.createdAt,
-          }));
-          setCourses(liveStudioCourses);
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to load studio courses", err);
-      });
-  }, [user]);
+  const refreshCourses = async () => {
+    setIsCoursesLoading(true);
+    setCoursesError(null);
+    try {
+      const backendCourses = await coursesApi.listMine();
+      setCourses(
+        backendCourses.map((c) => ({
+          id: c.id,
+          title: c.title,
+          description: c.description || "",
+          status: (c.status === "published"
+            ? "Published"
+            : "Draft") as StudioCourseStatus,
+          enrolledCount: 0,
+          updatedAt: c.createdAt,
+          createdAt: c.createdAt,
+        })),
+      );
+    } catch {
+      setCourses([]);
+      setCoursesError(
+        "Unable to load your courses. Check your connection and try again.",
+      );
+    } finally {
+      setIsCoursesLoading(false);
+    }
+  };
 
   useEffect(() => {
-    loadCourses();
-  }, [loadCourses]);
+    if (!isAuthLoading && user && user.role !== "Learner") {
+      const timer = setTimeout(() => void refreshCourses(), 0);
+      return () => clearTimeout(timer);
+    }
+  }, [isAuthLoading, user]);
 
   // Extract unique categories
   const categories = useMemo(() => {
-    const set = new Set(courses.map((c) => c.category).filter(Boolean) as string[]);
+    const set = new Set(
+      courses.map((c) => c.category).filter(Boolean) as string[],
+    );
     return Array.from(set).sort();
   }, [courses]);
 
@@ -130,7 +129,7 @@ export default function StudioCoursesPage() {
           course.title.toLowerCase().includes(query) ||
           course.description.toLowerCase().includes(query) ||
           course.status.toLowerCase().includes(query) ||
-          (course.category && course.category.toLowerCase().includes(query))
+          (course.category && course.category.toLowerCase().includes(query)),
       );
     }
 
@@ -159,7 +158,9 @@ export default function StudioCoursesPage() {
         return a.enrolledCount - b.enrolledCount;
       }
       if (a.createdAt && b.createdAt) {
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return (
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
       }
       return 0;
     });
@@ -216,6 +217,17 @@ export default function StudioCoursesPage() {
     categoryFilter !== "all" ||
     sortBy !== "updated_desc";
 
+  if (isAuthLoading || !user || user.role === "Learner") {
+    return (
+      <div
+        role="status"
+        className="mx-auto max-w-7xl p-8 text-center text-sm text-muted-foreground"
+      >
+        Checking instructor access…
+      </div>
+    );
+  }
+
   const handleEdit = (courseId: string) => {
     setEditingCourseId(courseId);
     setIsBuilderOpen(true);
@@ -232,12 +244,12 @@ export default function StudioCoursesPage() {
   };
 
   const handleSavedCourse = (savedCourse: Course) => {
-    loadCourses();
+    void refreshCourses();
 
     setNotification(
       `Course "${savedCourse.title}" has been successfully ${
         savedCourse.status === "published" ? "published" : "saved as draft"
-      }!`
+      }!`,
     );
     setTimeout(() => setNotification(null), 5000);
   };
@@ -251,7 +263,8 @@ export default function StudioCoursesPage() {
             Instructor Studio
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Manage your courses, draft curriculums, and track student enrollments.
+            Manage your courses, draft curriculums, and track student
+            enrollments.
           </p>
         </div>
 
@@ -447,7 +460,9 @@ export default function StudioCoursesPage() {
         {/* Active Filter Chips */}
         {isFiltered && (
           <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-2.5 text-xs">
-            <span className="font-medium text-muted-foreground">Active filters:</span>
+            <span className="font-medium text-muted-foreground">
+              Active filters:
+            </span>
 
             {searchQuery && (
               <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 text-foreground">
@@ -516,14 +531,40 @@ export default function StudioCoursesPage() {
       </div>
 
       {/* Courses Grid */}
-      {paginatedCourses.length === 0 ? (
+      {isCoursesLoading ? (
+        <div
+          role="status"
+          className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground"
+        >
+          Loading your courses…
+        </div>
+      ) : coursesError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-card p-8 text-center"
+        >
+          <p className="text-sm text-muted-foreground">{coursesError}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-4"
+            onClick={() => void refreshCourses()}
+          >
+            Retry
+          </Button>
+        </div>
+      ) : paginatedCourses.length === 0 ? (
         <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40 p-8 text-center">
           <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground mb-3">
             <Search className="size-6" />
           </div>
-          <h2 className="text-base font-semibold text-foreground">No courses found</h2>
+          <h2 className="text-base font-semibold text-foreground">
+            No courses found
+          </h2>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            No courses match your active search and filter criteria. Try adjusting your query or clear the filters.
+            No courses match your active search and filter criteria. Try
+            adjusting your query or clear the filters.
           </p>
           <div className="mt-4 flex items-center gap-2">
             {isFiltered && (

@@ -15,9 +15,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  output: "standalone",
+  /* output: "standalone", */
   async redirects() {
     return [
+      {
+        source: "/",
+        destination: "/auth/login",
+        permanent: false,
+      },
       {
         source: "/courses",
         destination: "/course/catalog",
