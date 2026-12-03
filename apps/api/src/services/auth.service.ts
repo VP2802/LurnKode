@@ -1,6 +1,7 @@
 import { UserRole, type AccessTokenClaims, type AuthPrincipal } from "../types";
 import * as userRepository from "../repositories/user.repository";
-import { createSession, type SessionCredentials } from "./session.service";
+import * as sessionService from "./session.service";
+import type { SessionCredentials } from "./session.service";
 import type { TokenService } from "./token.service";
 import { HttpError } from "../utils/http-error";
 
@@ -47,7 +48,7 @@ export async function registerLearner(input: RegistrationInput, tokens: TokenSer
   }
   const user = await userRepository.findPublicById(created.id);
   if (!user) throw new Error("Newly registered user could not be loaded");
-  return { user, tokens: await createSession(created.id, tokens) };
+  return { user, tokens: await sessionService.createSession(created.id, tokens) };
 }
 
 export async function authenticateCredentials(input: LoginInput, tokens: TokenService): Promise<{
@@ -60,10 +61,13 @@ export async function authenticateCredentials(input: LoginInput, tokens: TokenSe
   }
   const publicUser = await userRepository.findPublicById(user.id);
   if (!publicUser) throw new HttpError(401, "UNAUTHORIZED", "Email or password is incorrect");
-  return { user: publicUser, tokens: await createSession(user.id, tokens) };
+  return { user: publicUser, tokens: await sessionService.createSession(user.id, tokens) };
 }
 
-export function getIdentityFromPrincipal(principal: AuthPrincipal): Pick<AuthPrincipal, "userId" | "role" | "issuer" | "audience" | "tokenId"> {
+export function getIdentityFromPrincipal(principal: AuthPrincipal | null | undefined): Pick<AuthPrincipal, "userId" | "role" | "issuer" | "audience" | "tokenId"> {
+  if (!principal || !principal.userId) {
+    throw new HttpError(401, "UNAUTHORIZED", "Authentication is required");
+  }
   return {
     userId: principal.userId,
     role: principal.role,

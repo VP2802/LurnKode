@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RefreshSession } from "../db";
 import * as sessionRepository from "../repositories/session.repository";
-import { findById } from "../repositories/user.repository";
+import * as userRepository from "../repositories/user.repository";
 import type { TokenService } from "./token.service";
 import { createOpaqueRefreshToken, hashRefreshToken } from "./token.service";
 import { HttpError } from "../utils/http-error";
@@ -15,7 +15,7 @@ export interface SessionCredentials {
 }
 
 export async function createSession(userId: string, tokens: TokenService, familyId = randomUUID()): Promise<SessionCredentials> {
-  const user = await findById(userId);
+  const user = await userRepository.findById(userId);
   if (!user || user.status !== "active") {
     throw new HttpError(401, "UNAUTHORIZED", "Authentication failed");
   }
@@ -49,7 +49,7 @@ export async function rotateSession(rawRefreshToken: string, tokens: TokenServic
     throw new HttpError(401, "UNAUTHORIZED", "Refresh credential is invalid");
   }
 
-  const user = await findById(record.userId);
+  const user = await userRepository.findById(record.userId);
   if (!user || user.status !== "active") {
     await sessionRepository.revokeFamily(record.familyId, "account_unavailable");
     throw new HttpError(401, "UNAUTHORIZED", "Refresh credential is invalid");

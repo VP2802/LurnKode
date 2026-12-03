@@ -15,8 +15,10 @@ export const env = {
   NODE_ENV: required("NODE_ENV", "development"),
   DATABASE_URL: required("DATABASE_URL"),
   INTERNAL_SERVICE_KEY: process.env.INTERNAL_SERVICE_KEY?.trim() ?? "",
-  ALLOWED_ORIGINS: required("ALLOWED_ORIGINS", "http://localhost:3000")
+  ALLOWED_ORIGINS: required("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:3001")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
+  M3_ASSESSMENT_SERVICE_URL: process.env.M3_ASSESSMENT_SERVICE_URL?.trim().replace(/\/+$/, "") || "http://localhost:4003",
+  M4_RAG_SERVICE_URL: process.env.M4_RAG_SERVICE_URL?.trim().replace(/\/+$/, "") || "http://localhost:4004",
 };
