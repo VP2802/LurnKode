@@ -1,7 +1,17 @@
-import type { EmbeddingProvider, EmbeddingPurpose } from "../../services/ports/embeddingProvider.ts";
-import { InvalidOutput } from "../../domain/errors.ts";
+import {
+  requestProviderJson,
+  type ProviderPolicy,
+} from "../http/providerRequest.ts";
+import type { RequestOptions } from "../../services/ports/requestOptions.ts";
+import type {
+  EmbeddingProvider,
+  EmbeddingPurpose,
+} from "../../services/ports/embeddingProvider.ts";
 import { embeddingConfig } from "../../config.ts";
-import { parseEmbeddingResponse, validateEmbeddingInput } from "./validation.ts";
+import {
+  parseEmbeddingResponse,
+  validateEmbeddingInput,
+} from "./validation.ts";
 
 export { validateVectors } from "./validation.ts";
 
@@ -11,62 +21,63 @@ export class GeminiEmbeddingAdapter implements EmbeddingProvider {
   constructor(
     private readonly apiKey: string,
     private readonly request: EmbeddingTransport = fetch,
+    private readonly policy: ProviderPolicy = {},
   ) {
     if (!apiKey.trim()) throw new Error("GEMINI_API_KEY is required");
   }
 
-  async embed(texts: readonly string[], purpose: EmbeddingPurpose = "document"): Promise<number[][]> {
+  async embed(
+    texts: readonly string[],
+    purpose: EmbeddingPurpose = "document",
+    options: RequestOptions = {},
+  ): Promise<number[][]> {
     validateEmbeddingInput(texts, purpose);
 
     const vectors: number[][] = [];
     for (const text of texts) {
-      const payload = await this.requestEmbedding(text, purpose);
+      const payload = await this.requestEmbedding(text, purpose, options);
       vectors.push(parseEmbeddingResponse(payload, embeddingConfig.dimension));
     }
     return vectors;
   }
 
-  private async requestEmbedding(text: string, purpose: EmbeddingPurpose): Promise<unknown> {
-    const content = purpose === "query"
-      ? `task: search result | query: ${text}`
-      : `title: none | text: ${text}`;
-    const signal = AbortSignal.timeout(embeddingConfig.timeoutMs);
-    let response: Response;
-    try {
-      response = await this.request(
-        `https://generativelanguage.googleapis.com/v1beta/models/${embeddingConfig.model}:embedContent`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
-          redirect: "error",
-          signal,
-          body: JSON.stringify({
-            content: { parts: [{ text: content }] },
-            embedContentConfig: {
-              outputDimensionality: embeddingConfig.dimension,
-              autoTruncate: false,
-            },
-          }),
+  private async requestEmbedding(
+    text: string,
+    purpose: EmbeddingPurpose,
+    options: RequestOptions,
+  ): Promise<unknown> {
+    const content =
+      purpose === "query"
+        ? `task: search result | query: ${text}`
+        : `title: none | text: ${text}`;
+    return requestProviderJson({
+      url: `https://generativelanguage.googleapis.com/v1beta/models/${embeddingConfig.model}:embedContent`,
+      timeoutMs: embeddingConfig.timeoutMs,
+      maxAttempts: this.policy.maxAttempts,
+      signal: options.signal,
+      request: this.request,
+      init: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": this.apiKey,
         },
-      );
-    } catch {
-      throw new Error(signal.aborted ? "Gemini embedding request timed out" : "Gemini embedding request failed");
-    }
-
-    if (!response.ok) {
-      throw new Error(`Gemini embedding request failed (HTTP ${response.status})`);
-    }
-
-    try {
-      return await response.json();
-    } catch {
-      if (signal.aborted) throw new Error("Gemini embedding request timed out");
-      throw new InvalidOutput("Gemini embedding response must be valid JSON");
-    }
+        body: JSON.stringify({
+          content: { parts: [{ text: content }] },
+          embedContentConfig: {
+            outputDimensionality: embeddingConfig.dimension,
+            autoTruncate: false,
+          },
+        }),
+      },
+    });
   }
 }
 
-export function createEmbeddingAdapter(apiKey = process.env.GEMINI_API_KEY): GeminiEmbeddingAdapter {
+export function createEmbeddingAdapter(
+  apiKey = process.env.GEMINI_API_KEY,
+  policy: ProviderPolicy = {},
+): GeminiEmbeddingAdapter {
   if (!apiKey?.trim()) throw new Error("GEMINI_API_KEY is required");
-  return new GeminiEmbeddingAdapter(apiKey);
+  return new GeminiEmbeddingAdapter(apiKey, fetch, policy);
 }

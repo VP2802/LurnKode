@@ -1,4 +1,7 @@
-import type { DocumentParser, ParserInput } from "../../services/ports/documentParser.ts";
+import type {
+  DocumentParser,
+  ParserInput,
+} from "../../services/ports/documentParser.ts";
 import type { ParsedDocument } from "../../domain/document.ts";
 import { ParserNotImplemented } from "../../domain/errors.ts";
 export class PptxParser implements DocumentParser {

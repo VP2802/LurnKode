@@ -1,7 +1,10 @@
 import type { EmbeddingPurpose } from "../../services/ports/embeddingProvider.ts";
 import { InvalidInput, InvalidOutput } from "../../domain/errors.ts";
 
-export function validateEmbeddingInput(texts: readonly string[], purpose: EmbeddingPurpose): void {
+export function validateEmbeddingInput(
+  texts: readonly string[],
+  purpose: EmbeddingPurpose,
+): void {
   if (purpose !== "document" && purpose !== "query") {
     throw new InvalidInput("Embedding purpose must be document or query");
   }
@@ -12,19 +15,31 @@ export function validateEmbeddingInput(texts: readonly string[], purpose: Embedd
   }
 }
 
-export function parseEmbeddingResponse(payload: unknown, dimension: number): number[] {
+export function parseEmbeddingResponse(
+  payload: unknown,
+  dimension: number,
+): number[] {
   if (!payload || typeof payload !== "object" || !("embedding" in payload)) {
     throw new InvalidOutput("Gemini response is missing embedding");
   }
   const embedding = payload.embedding;
-  if (!embedding || typeof embedding !== "object" || !("values" in embedding) || !Array.isArray(embedding.values)) {
+  if (
+    !embedding ||
+    typeof embedding !== "object" ||
+    !("values" in embedding) ||
+    !Array.isArray(embedding.values)
+  ) {
     throw new InvalidOutput("Gemini response is missing embedding values");
   }
   validateVectors([embedding.values], 1, dimension);
   return embedding.values;
 }
 
-export function validateVectors(vectors: readonly (readonly number[])[], expectedCount: number, dimension: number): void {
+export function validateVectors(
+  vectors: readonly (readonly number[])[],
+  expectedCount: number,
+  dimension: number,
+): void {
   if (!Number.isSafeInteger(expectedCount) || expectedCount < 0)
     throw new InvalidInput("expectedCount must be a non-negative integer");
 
@@ -56,7 +71,7 @@ export function validateVectors(vectors: readonly (readonly number[])[], expecte
     for (let j = 0; j < vector.length; j++) {
       if (!Number.isFinite(vector[j])) {
         throw new InvalidOutput(
-          `Vector ${i}, component ${j} must be a finite number`
+          `Vector ${i}, component ${j} must be a finite number`,
         );
       }
     }

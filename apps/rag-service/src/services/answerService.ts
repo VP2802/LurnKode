@@ -1,12 +1,31 @@
+import { throwIfCancelled } from "./cancellation.ts";
+import type { ConversationTurn } from "./ports/llmProvider.ts";
 import type { RetrievalInput, RetrievedChunk } from "../domain/retrieval.ts";
 import type { Citation } from "../domain/citation.ts";
 import type { AnswerStatus } from "../domain/conversation.ts";
-import type { LLMProvider } from "./ports/llmProvider.ts";
+import type { LLMProvider, GeneratedAnswer } from "./ports/llmProvider.ts";
 import type { RetrievalService } from "./ports/serviceContracts.ts";
 import { InvalidInput, InvalidOutput } from "../domain/errors.ts";
 import { validateExternalId, validateText } from "./validation.ts";
 
-export const OUT_OF_SCOPE_ANSWER = "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.";
+export const OUT_OF_SCOPE_ANSWER =
+  "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.";
+
+export interface AnswerInput extends RetrievalInput {
+  history?: readonly ConversationTurn[];
+  retrievalQuestion?: string;
+  onDiagnostic?: (event: AnswerDiagnostic) => void;
+}
+
+export interface AnswerDiagnostic {
+  outcome:
+    | "answered"
+    | "no_hits"
+    | "model_refusal"
+    | "invalid_evidence"
+    | "invalid_output";
+  candidate?: GeneratedAnswer;
+}
 
 export interface CourseAnswer {
   courseId: string;
@@ -20,36 +39,112 @@ export interface AnswerDependencies {
   generator: LLMProvider;
 }
 export function createAnswerService(ports: AnswerDependencies) {
-  return { answer: (input: RetrievalInput) => answerCourseQuestion(input, ports) };
+  return {
+    answer: (input: AnswerInput) => answerCourseQuestion(input, ports),
+  };
 }
-export async function answerCourseQuestion(input: RetrievalInput, ports: AnswerDependencies): Promise<CourseAnswer> {
+export async function answerCourseQuestion(
+  input: AnswerInput,
+  ports: AnswerDependencies,
+): Promise<CourseAnswer> {
   const courseId = validateExternalId(input.courseId);
-  const result = await ports.retrieval.retrieve(input);
-  if (result.courseId !== courseId || !Array.isArray(result.hits) || result.hits.some(hit => hit.courseId !== courseId)) {
+  throwIfCancelled(input.signal);
+  const question = validateText(input.question, "question").trim();
+  const result = await ports.retrieval.retrieve({
+    ...input,
+    question: input.retrievalQuestion ?? question,
+  });
+  throwIfCancelled(input.signal);
+  if (
+    result.courseId !== courseId ||
+    !Array.isArray(result.hits) ||
+    result.hits.some((hit) => hit.courseId !== courseId)
+  ) {
     throw new InvalidOutput("Answer retrieval violates course scope");
   }
-  const refusal: CourseAnswer = { courseId, question: result.question, status: "out_of_scope", answer: OUT_OF_SCOPE_ANSWER, citations: [] };
-  if (result.hits.length === 0) return refusal;
-  const generated = await ports.generator.generate({ question: result.question, contexts: result.hits });
-  if (generated.status === "out_of_scope") return refusal;
-  if (generated.status !== "answered" || typeof generated.answer !== "string" || !generated.answer.trim() ||
-      generated.answer.includes("\0") || generated.answer.length > 12000) {
+  const refusal: CourseAnswer = {
+    courseId,
+    question,
+    status: "out_of_scope",
+    answer: OUT_OF_SCOPE_ANSWER,
+    citations: [],
+  };
+  const refuse = (
+    outcome: AnswerDiagnostic["outcome"],
+    candidate?: GeneratedAnswer,
+  ) => {
+    input.onDiagnostic?.({ outcome, ...(candidate ? { candidate } : {}) });
+    return refusal;
+  };
+  if (result.hits.length === 0) return refuse("no_hits");
+  const generated = await ports.generator.generate(
+    { question, contexts: result.hits, history: input.history },
+    { signal: input.signal },
+  );
+  throwIfCancelled(input.signal);
+  if (generated.status === "out_of_scope")
+    return refuse("model_refusal", generated);
+  if (
+    generated.status !== "answered" ||
+    typeof generated.answer !== "string" ||
+    !generated.answer.trim() ||
+    generated.answer.includes("\0") ||
+    generated.answer.length > 12000
+  ) {
+    input.onDiagnostic?.({ outcome: "invalid_output", candidate: generated });
     throw new InvalidOutput("Invalid generated answer");
   }
   const citations = verifiedCitations(result.hits, generated.citedChunkIds);
-  if (!citations || !Array.isArray(generated.evidence) || generated.evidence.length !== citations.length) return refusal;
+  if (
+    !citations ||
+    !Array.isArray(generated.evidence) ||
+    generated.evidence.length === 0 ||
+    generated.evidence.length > 100 ||
+    generated.evidence.some(
+      (item) => !item || !citations.some((c) => c.chunkId === item.chunkId),
+    )
+  )
+    return refuse("invalid_evidence", generated);
   for (const citation of citations) {
-    const evidence = generated.evidence.filter(item => item.chunkId === citation.chunkId);
-    const source = result.hits.find(hit => hit.id === citation.chunkId)!;
-    if (evidence.length !== 1 || typeof evidence[0].quote !== "string" || !evidence[0].quote.trim() ||
-        evidence[0].quote.length > 1000 || !source.text.includes(evidence[0].quote)) return refusal;
-    citation.snippet = evidence[0].quote;
+    const evidence = generated.evidence.filter(
+      (item) => item.chunkId === citation.chunkId,
+    );
+    const source = result.hits.find((hit) => hit.id === citation.chunkId)!;
+    if (
+      evidence.length === 0 ||
+      evidence.some(
+        (item) =>
+          typeof item.quote !== "string" ||
+          !item.quote.trim() ||
+          item.quote.length > 1000 ||
+          !source.text.includes(item.quote),
+      )
+    )
+      return refuse("invalid_evidence", generated);
+    const quotes = [...new Set(evidence.map((item) => item.quote))];
+    citation.snippet = quotes[0];
+    if (quotes.length > 1) citation.quotes = quotes;
   }
-  return { courseId, question: result.question, status: "answered", answer: generated.answer.trim(), citations };
+  input.onDiagnostic?.({ outcome: "answered", candidate: generated });
+  return {
+    courseId,
+    question,
+    status: "answered",
+    answer: generated.answer.trim(),
+    citations,
+  };
 }
-export function verifiedCitations(hits: readonly RetrievedChunk[], claimedIds: readonly string[]): Citation[] | null {
-  if (!Array.isArray(claimedIds) || claimedIds.length === 0 || claimedIds.some(id => typeof id !== "string")) return null;
-  const byId = new Map(hits.map(hit => [hit.id, hit]));
+export function verifiedCitations(
+  hits: readonly RetrievedChunk[],
+  claimedIds: readonly string[],
+): Citation[] | null {
+  if (
+    !Array.isArray(claimedIds) ||
+    claimedIds.length === 0 ||
+    claimedIds.some((id) => typeof id !== "string")
+  )
+    return null;
+  const byId = new Map(hits.map((hit) => [hit.id, hit]));
   const citations: Citation[] = [];
   for (const id of new Set(claimedIds)) {
     const hit = byId.get(id);

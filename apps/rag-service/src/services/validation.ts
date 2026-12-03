@@ -4,7 +4,11 @@ import type { RetrievalQuery } from "../domain/retrieval.ts";
 import { InvalidInput } from "../domain/errors.ts";
 
 export function validateSourceGeneration(generation: number): void {
-  if (!Number.isSafeInteger(generation) || generation < 0 || generation >= Number.MAX_SAFE_INTEGER) {
+  if (
+    !Number.isSafeInteger(generation) ||
+    generation < 0 ||
+    generation >= Number.MAX_SAFE_INTEGER
+  ) {
     throw new InvalidInput("Invalid source generation");
   }
 }
@@ -19,59 +23,120 @@ export function validateSearchQuery(
   return { courseId, vector, topK: query.topK, minScore: query.minScore };
 }
 
-export function validateRetrievalOptions(options: { topK: number; minScore: number }): void {
-  if (!Number.isSafeInteger(options.topK) || options.topK < 1 || options.topK > 100) {
+export function validateRetrievalOptions(options: {
+  topK: number;
+  minScore: number;
+}): void {
+  if (
+    !Number.isSafeInteger(options.topK) ||
+    options.topK < 1 ||
+    options.topK > 100
+  ) {
     throw new InvalidInput("topK must be between 1 and 100");
   }
-  if (!Number.isFinite(options.minScore) || options.minScore < -1 || options.minScore > 1) {
+  if (
+    !Number.isFinite(options.minScore) ||
+    options.minScore < -1 ||
+    options.minScore > 1
+  ) {
     throw new InvalidInput("minScore must be between -1 and 1");
   }
 }
 
 export function validateExternalId(value: string): string {
-  if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
-    throw new InvalidInput("External IDs must be UUIDs in the local draft schema");
+  if (
+    typeof value !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value,
+    )
+  ) {
+    throw new InvalidInput(
+      "External IDs must be UUIDs in the local draft schema",
+    );
   }
   return value.toLowerCase();
 }
 
-export function validateText(value: string, label: string, allowEmpty = false): string {
-  if (typeof value !== "string" || value.includes("\0") || (!allowEmpty && !value.trim())) {
+export function validateText(
+  value: string,
+  label: string,
+  allowEmpty = false,
+): string {
+  if (
+    typeof value !== "string" ||
+    value.includes("\0") ||
+    (!allowEmpty && !value.trim())
+  ) {
     throw new InvalidInput(`${label} must be valid nonempty text`);
   }
   return value;
 }
 
-export function validateAndNormalizeVector(value: readonly number[], dimension: number): number[] {
-  if (!Array.isArray(value) || value.length !== dimension) throw new InvalidInput("Vector dimension mismatch");
+export function validateAndNormalizeVector(
+  value: readonly number[],
+  dimension: number,
+): number[] {
+  if (!Array.isArray(value) || value.length !== dimension)
+    throw new InvalidInput("Vector dimension mismatch");
   const result: number[] = [];
   for (const component of value) {
     if (typeof component !== "number" || !Number.isFinite(component)) {
-      throw new InvalidInput("Vector components must be finite float32 numbers");
+      throw new InvalidInput(
+        "Vector components must be finite float32 numbers",
+      );
     }
     const single = Math.fround(component);
-    if (!Number.isFinite(single)) throw new InvalidInput("Vector components must be finite float32 numbers");
+    if (!Number.isFinite(single))
+      throw new InvalidInput(
+        "Vector components must be finite float32 numbers",
+      );
     result.push(single);
   }
-  if (!result.some(component => component !== 0)) throw new InvalidInput("Cosine search requires a nonzero vector");
+  if (!result.some((component) => component !== 0))
+    throw new InvalidInput("Cosine search requires a nonzero vector");
   return result;
 }
 
-function validateSourceLocation(value: SourceLocation | undefined): SourceLocation | undefined {
+function validateSourceLocation(
+  value: SourceLocation | undefined,
+): SourceLocation | undefined {
   if (value === undefined) return undefined;
-  if (!value || typeof value !== "object") throw new InvalidInput("Invalid source location");
+  if (!value || typeof value !== "object")
+    throw new InvalidInput("Invalid source location");
   const keys = Object.keys(value);
-  if (keys.length === 1 && "page" in value && Number.isSafeInteger(value.page) && value.page >= 1) return { page: value.page };
-  if (keys.length === 1 && "slide" in value && Number.isSafeInteger(value.slide) && value.slide >= 1) return { slide: value.slide };
-  if (keys.length === 2 && "startSeconds" in value && "endSeconds" in value &&
-      Number.isFinite(value.startSeconds) && Number.isFinite(value.endSeconds) &&
-      value.startSeconds >= 0 && value.endSeconds > value.startSeconds) {
+  if (
+    keys.length === 1 &&
+    "page" in value &&
+    Number.isSafeInteger(value.page) &&
+    value.page >= 1
+  )
+    return { page: value.page };
+  if (
+    keys.length === 1 &&
+    "slide" in value &&
+    Number.isSafeInteger(value.slide) &&
+    value.slide >= 1
+  )
+    return { slide: value.slide };
+  if (
+    keys.length === 2 &&
+    "startSeconds" in value &&
+    "endSeconds" in value &&
+    Number.isFinite(value.startSeconds) &&
+    Number.isFinite(value.endSeconds) &&
+    value.startSeconds >= 0 &&
+    value.endSeconds > value.startSeconds
+  ) {
     return { startSeconds: value.startSeconds, endSeconds: value.endSeconds };
   }
   throw new InvalidInput("Invalid source location");
 }
 
-function validateChunkOffsets(startOffset: number, endOffset: number, textLength: number): void {
+function validateChunkOffsets(
+  startOffset: number,
+  endOffset: number,
+  textLength: number,
+): void {
   if (
     !Number.isSafeInteger(startOffset) ||
     !Number.isSafeInteger(endOffset) ||
@@ -89,10 +154,14 @@ function validateAndSnapshotChunk(
   versionKey: string,
   dimension: number,
 ): IndexedChunk {
-  if (!chunk || typeof chunk !== "object") throw new InvalidInput("Invalid chunk");
+  if (!chunk || typeof chunk !== "object")
+    throw new InvalidInput("Invalid chunk");
 
   const id = validateText(chunk.id, "chunk ID");
-  if (validateExternalId(chunk.materialId) !== materialId || chunk.versionKey !== versionKey) {
+  if (
+    validateExternalId(chunk.materialId) !== materialId ||
+    chunk.versionKey !== versionKey
+  ) {
     throw new InvalidInput("Chunk source/version mismatch");
   }
 
@@ -115,7 +184,10 @@ function validateAndSnapshotChunk(
     headingPath: validateText(chunk.headingPath, "heading path", true),
     startOffset: chunk.startOffset,
     endOffset: chunk.endOffset,
-    fileName: chunk.fileName === null ? null : validateText(chunk.fileName, "file name"),
+    fileName:
+      chunk.fileName === null
+        ? null
+        : validateText(chunk.fileName, "file name"),
     materialTitle: validateText(chunk.materialTitle, "material title"),
     embedding: validateAndNormalizeVector(chunk.embedding, dimension),
     ...(location === undefined ? {} : { location }),
@@ -133,8 +205,13 @@ export function validateAndSnapshotChunks(
   }
 
   const ids = new Set<string>();
-  const snapshots = chunks.map(chunk => {
-    const snapshot = validateAndSnapshotChunk(chunk, materialId, versionKey, dimension);
+  const snapshots = chunks.map((chunk) => {
+    const snapshot = validateAndSnapshotChunk(
+      chunk,
+      materialId,
+      versionKey,
+      dimension,
+    );
     if (ids.has(snapshot.id)) throw new InvalidInput("Duplicate chunk ID");
     ids.add(snapshot.id);
     return snapshot;
@@ -149,7 +226,9 @@ export function validateAndSnapshotChunks(
       chunk.chapterId !== firstChunk.chapterId ||
       chunk.lessonId !== firstChunk.lessonId
     ) {
-      throw new InvalidInput("Chunks must share source hierarchy and contiguous ordinals");
+      throw new InvalidInput(
+        "Chunks must share source hierarchy and contiguous ordinals",
+      );
     }
   }
 

@@ -58,15 +58,33 @@ export function ragConfigFromEnv(): RagConfig {
   };
   config.topK = number("RAG_TOP_K", config.topK);
   config.minScore = number("RAG_MIN_SCORE", config.minScore);
-  config.processing.maxBytes = number("RAG_MAX_BYTES", config.processing.maxBytes);
-  config.processing.chunk.limitWords = number("RAG_CHUNK_WORDS", config.processing.chunk.limitWords);
-  config.processing.chunk.overlapWords = number("RAG_OVERLAP_WORDS", config.processing.chunk.overlapWords);
+  config.processing.maxBytes = number(
+    "RAG_MAX_BYTES",
+    config.processing.maxBytes,
+  );
+  config.processing.chunk.limitWords = number(
+    "RAG_CHUNK_WORDS",
+    config.processing.chunk.limitWords,
+  );
+  config.processing.chunk.overlapWords = number(
+    "RAG_OVERLAP_WORDS",
+    config.processing.chunk.overlapWords,
+  );
   const { limitWords, overlapWords } = config.processing.chunk;
-  if (!Number.isSafeInteger(config.topK) || config.topK < 1 || config.topK > 100 ||
-      config.minScore < -1 || config.minScore > 1 ||
-      !Number.isSafeInteger(config.processing.maxBytes) || config.processing.maxBytes < 1 ||
-      !Number.isSafeInteger(limitWords) || limitWords < 1 ||
-      !Number.isSafeInteger(overlapWords) || overlapWords < 0 || overlapWords >= limitWords) {
+  if (
+    !Number.isSafeInteger(config.topK) ||
+    config.topK < 1 ||
+    config.topK > 100 ||
+    config.minScore < -1 ||
+    config.minScore > 1 ||
+    !Number.isSafeInteger(config.processing.maxBytes) ||
+    config.processing.maxBytes < 1 ||
+    !Number.isSafeInteger(limitWords) ||
+    limitWords < 1 ||
+    !Number.isSafeInteger(overlapWords) ||
+    overlapWords < 0 ||
+    overlapWords >= limitWords
+  ) {
     throw new Error("Invalid RAG retrieval or processing configuration");
   }
   return config;

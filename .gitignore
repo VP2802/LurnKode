@@ -78,10 +78,3 @@ Thumbs.db
 *~
 tmp/
 temp/
-
-# Tài liệu M4 chỉ giữ local
-/docs/architecture/m4-*.md
-/docs/contracts/m4-*.md
-/docs/plans/m4-*.md
-/apps/rag-service/**/*.md
-/apps/rag-service/docs/
