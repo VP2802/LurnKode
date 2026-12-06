@@ -3,6 +3,18 @@ import type { SourceLocation } from "../domain/document.ts";
 import type { RetrievalQuery } from "../domain/retrieval.ts";
 import { InvalidInput } from "../domain/errors.ts";
 
+export const MAX_QUESTION_CHARACTERS = 4000;
+
+export function validateQuestion(value: string): string {
+  const question = validateText(value, "question").trim();
+  if (question.length > MAX_QUESTION_CHARACTERS) {
+    throw new InvalidInput(
+      `Question must not exceed ${MAX_QUESTION_CHARACTERS} characters`,
+    );
+  }
+  return question;
+}
+
 export function validateSourceGeneration(generation: number): void {
   if (
     !Number.isSafeInteger(generation) ||

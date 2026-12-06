@@ -20,5 +20,6 @@ export interface VectorStore {
     expectedGeneration?: number,
   ): Promise<void>;
   getChunkById(chunkId: string): Promise<IndexedChunk | null>;
+  courseOverview?(courseId: string, limit: number): Promise<IndexedChunk[]>;
   search(query: RetrievalQuery): Promise<SearchHit[]>;
 }

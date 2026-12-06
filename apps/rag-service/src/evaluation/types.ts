@@ -20,6 +20,7 @@ export interface EvaluationDataset {
   cases: EvaluationCase[];
 }
 export interface Observation {
+  retrievalMode?: "overview";
   caseId: string;
   hits: RetrievedChunk[];
   answer?: CourseAnswer;

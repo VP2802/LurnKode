@@ -45,7 +45,8 @@ Dùng `bun start --port 8005` để đổi cổng, `bun dev` để chạy watch.
 
 ```text
 src/
-  index.ts                    entrypoint HTTP, gọi bootstrap chung
+  server.ts                   HTTP LMS, JWT M1 và PostgreSQL (4004)
+  index.ts                    HTTP standalone, SQLite (8004)
   cli/                        điều phối CLI, options, help
   http/                       app/routes/server local và schema/error dùng chung
   standalone/                 ghép runtime local, RAG facade và hội thoại local
@@ -62,26 +63,25 @@ src/
     chunkers/                 thuật toán chia tài liệu
     parsers/                  text/Markdown và adapter định dạng để mở rộng
   evaluation/                 dataset, metrics, runner, report và artifacts
-  integrations/lms/           phần nối M1/M2 và PostgreSQL để sau
+  integrations/lms/           adapter M1/M2 và PostgreSQL
     http/                     app/routes, bearer auth và schema riêng LMS
 scripts/
   standalone.ts               wrapper CLI mỏng
   retrievalAudit.ts           đo retrieval riêng
-  integration/                công cụ tích hợp LMS cũ
+  integration/                CLI ingest, query, answer và eval với LMS
 datasets/
   python-theory-mini/         mặc định: 8 bài lý thuyết, 12 câu tiếng Việt
   cs1qa-mini/                 bộ code cũ để chạy lại khi cần
 ```
 
-Đường đọc luồng HTTP: `index.ts → standalone/bootstrap.ts → standalone/runtime.ts`
-để ghép dependencies, sau đó `http/server.ts → http/app.ts → http/chatRoutes.ts`.
+Luồng HTTP standalone bắt đầu ở `index.ts`. Bootstrap trong `standalone/` khởi tạo các dependency rồi đăng ký route từ `http/chatRoutes.ts`.
 Route gọi `services/chatService.ts → answerService.ts → retrievalService.ts`.
 CLI bắt đầu từ `scripts/standalone.ts → cli/run.ts`; chế độ `--serve` cũng dùng
 bootstrap chung. `http/` nhận request vào; `infra/http/` gọi provider ra ngoài.
 
 Runtime không import code từ `scripts/`. CLI và API dùng cùng lõi hỏi đáp/chat;
 eval quan sát cùng retrieval và answer pipeline. Các interface được giữ để có
-thể thay storage hoặc nối LMS sau mà không viết lại nghiệp vụ.
+thể dùng cùng nghiệp vụ với PostgreSQL hoặc SQLite.
 
 ## Hỏi đáp và lịch sử
 
@@ -204,7 +204,7 @@ không cần biến này. Không tự gọi Gemini trong bộ test.
 
 Bản này là MVP local cho Markdown/code: index, retrieval, grounded answer,
 citation, lưu/đọc hội thoại, feedback và eval. Đã có chat nhiều lượt với lịch sử giới hạn. Chưa có UI hay PDF/PPTX/video. Đây chưa phải server nhiều người dùng để public.
-Luồng nối M1/M2 nằm riêng trong [INTEGRATION.md](INTEGRATION.md) và được để sau.
+Xem hướng dẫn chạy LMS, kiểm tra enrollment và test PostgreSQL trong [INTEGRATION.md](INTEGRATION.md).
 
 ## Retry, quota và hủy request
 
@@ -226,3 +226,7 @@ quả đã hoàn thành và đánh dấu phần còn lại skipped.
 Eval dùng đúng một attempt/provider request, giãn cách 6 giây giữa các case.
 `RAG_EVAL_INTERVAL_MS` đổi khoảng chờ (0–60000); giãn cách không bảo đảm tránh
 mọi giới hạn RPM/TPM. Không dùng retry chat cho benchmark để giữ chi phí giới hạn.
+
+## Shared benchmark quick start
+
+See [datasets/benchmark/README.md](datasets/benchmark/README.md) for the team workflow, Lite dataset and quota notes.

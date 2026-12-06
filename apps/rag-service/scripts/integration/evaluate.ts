@@ -12,7 +12,7 @@ import { performance } from "node:perf_hooks";
 import { parseArgs } from "node:util";
 import { parseDataset } from "../../src/evaluation/dataset.ts";
 import { buildReport, digest } from "../../src/evaluation/report.ts";
-import { rankedHits } from "../../src/evaluation/metrics.ts";
+import { answerContext } from "../../src/services/ranking.ts";
 import type {
   EvaluationRun,
   HumanReview,
@@ -212,6 +212,9 @@ async function main() {
         if (observations.length && interval) await Bun.sleep(interval);
         const start = performance.now();
         let hits: Observation["hits"] = [];
+        let retrievalMode: Observation["retrievalMode"];
+        let diagnostic: Observation["diagnostic"];
+        let retrievalCompleted = false;
         try {
           const result = await retrieval.retrieve({
             learnerId,
@@ -219,9 +222,11 @@ async function main() {
             question: item.question,
           });
           hits = result.hits;
-          const selected = rankedHits(hits, config.topK, config.minScore);
+          retrievalMode = result.retrievalMode;
+          retrievalCompleted = true;
+          const selected = answerContext(result, config.topK, config.minScore);
           const answer = await answerCourseQuestion(
-            { learnerId, courseId: item.courseId, question: item.question },
+            { learnerId, courseId: item.courseId, question: item.question, onDiagnostic: event => { diagnostic = event; } },
             {
               retrieval: {
                 retrieve: async () => ({ ...result, hits: selected }),
@@ -231,6 +236,8 @@ async function main() {
           );
           observations.push({
             caseId: item.id,
+            retrievalMode, retrievalCompleted, diagnostic,
+            generationCompleted: diagnostic?.candidate !== undefined,
             hits,
             answer,
             durationMs: performance.now() - start,
@@ -240,6 +247,8 @@ async function main() {
           // Never serialize transport errors: provider responses may contain sensitive details.
           observations.push({
             caseId: item.id,
+            retrievalMode, retrievalCompleted, diagnostic,
+            generationCompleted: diagnostic?.candidate !== undefined,
             hits,
             error:
               "Dependency or pipeline failure; not an out_of_scope prediction",

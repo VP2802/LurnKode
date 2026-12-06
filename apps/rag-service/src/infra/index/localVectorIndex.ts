@@ -30,6 +30,11 @@ export class LocalVectorIndex {
     const chunk = this.chunks.find((chunk) => chunk.id === id);
     return chunk ? structuredClone(chunk) : null;
   }
+  async courseOverview(courseId: string, limit: number) {
+    return this.chunks.filter(chunk => chunk.courseId === courseId)
+      .sort((a, b) => a.ordinal - b.ordinal || a.materialId.localeCompare(b.materialId))
+      .slice(0, limit).map(chunk => structuredClone(chunk));
+  }
   async search(query: RetrievalQuery): Promise<SearchHit[]> {
     const { courseId, vector, topK, minScore } = validateSearchQuery(
       query,

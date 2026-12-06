@@ -1,4 +1,4 @@
-import { rankedHits } from "../services/ranking.ts";
+import { rankedHits, answerContext } from "../services/ranking.ts";
 export { rankedHits };
 import type { RetrievedChunk } from "../domain/retrieval.ts";
 import type { EvaluationCase, Observation } from "./types.ts";
@@ -42,7 +42,10 @@ export function retrievalMetrics(
   hits: readonly RetrievedChunk[],
   topK: number,
 ) {
-  const ranked = rankedHits(hits, topK);
+  return metricsForContext(item, rankedHits(hits, topK));
+}
+
+export function metricsForContext(item: EvaluationCase, ranked: readonly RetrievedChunk[]) {
   const matches = (
     hit: RetrievedChunk,
     span: EvaluationCase["evidence"][number],
@@ -91,7 +94,7 @@ export function selectThreshold(
         return [
           {
             expected: item.expectedStatus,
-            actual: rankedHits(observation.hits, topK, threshold).length
+            actual: answerContext(observation, topK, threshold).length
               ? ("answered" as const)
               : ("out_of_scope" as const),
           },

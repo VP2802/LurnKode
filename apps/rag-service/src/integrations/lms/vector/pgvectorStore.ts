@@ -280,6 +280,33 @@ export class PgVectorStore implements VectorStore {
     return row ? toIndexedChunk(row) : null;
   }
 
+  private activeCourseFilter(courseId: string) {
+    const { ragChunks: chunks, ragSources: sources } = tables;
+    return and(
+      eq(chunks.courseId, courseId),
+      eq(sources.courseId, courseId),
+      eq(sources.status, "indexed"),
+      eq(chunks.versionKey, sources.activeVersion),
+      eq(sources.embeddingModel, this.profile.model),
+      eq(sources.embeddingDimension, this.profile.dimension),
+      eq(sources.embeddingFormat, this.profile.taskFormatVersion),
+      eq(chunks.embeddingModel, this.profile.model),
+      eq(chunks.embeddingFormat, this.profile.taskFormatVersion),
+    );
+  }
+
+  async courseOverview(courseId: string, limit: number) {
+    const { ragChunks: chunks, ragSources: sources } = tables;
+    const rows = await this.db
+      .select(getTableColumns(chunks))
+      .from(chunks)
+      .innerJoin(sources, eq(sources.materialId, chunks.materialId))
+      .where(this.activeCourseFilter(courseId))
+      .orderBy(asc(chunks.ordinal), asc(chunks.materialId))
+      .limit(limit);
+    return rows.map(toIndexedChunk);
+  }
+
   async search(query: RetrievalQuery): Promise<SearchHit[]> {
     const { courseId, vector, topK, minScore } = validateSearchQuery(
       query,
@@ -297,19 +324,7 @@ export class PgVectorStore implements VectorStore {
           .select({ ...getTableColumns(chunks), score: score.as("score") })
           .from(chunks)
           .innerJoin(sources, eq(sources.materialId, chunks.materialId))
-          .where(
-            and(
-              eq(chunks.courseId, courseId),
-              eq(sources.courseId, courseId),
-              eq(sources.status, "indexed"),
-              eq(chunks.versionKey, sources.activeVersion),
-              eq(sources.embeddingModel, this.profile.model),
-              eq(sources.embeddingDimension, this.profile.dimension),
-              eq(sources.embeddingFormat, this.profile.taskFormatVersion),
-              eq(chunks.embeddingModel, this.profile.model),
-              eq(chunks.embeddingFormat, this.profile.taskFormatVersion),
-            ),
-          )
+          .where(this.activeCourseFilter(courseId))
           .orderBy(asc(distance))
           .limit(topK),
       );

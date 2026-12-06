@@ -265,3 +265,16 @@ test("traces cannot credit a relevant chunk from a different course", () => {
   };
   expect(() => buildReport(dataset, run, [0.55])).toThrow();
 });
+
+test("overview traces keep the same evidence window as chat when scored", () => {
+  const overviewQuestion = { ...question, question: "Tổng hợp kiến thức môn học" };
+  const dataset: EvaluationDataset = {id:"overview", provenance:"authored", cases:[overviewQuestion]};
+  const sources = [hit("z","Other source",0),hit("a", question.evidence[0].quote,0)];
+  const run: EvaluationRun = {datasetId:dataset.id,datasetHash:digest(dataset),mode:"live",
+    createdAt:"2026-12-04",topK:1,answerThreshold:0.55,config:{},
+    observations:[{caseId:question.id,hits:sources,retrievalMode:"overview"}]};
+  const report = buildReport(dataset, run, [0.55]);
+  expect(report.calibrationResults.retrieval.evidenceRecallAtK).toBe(1);
+  expect(report.calibrationResults.retrieval.mrr).toBe(0.5);
+  expect(report.calibrationResults.currentRetrievalGate.falseRefusals).toBe(0);
+});

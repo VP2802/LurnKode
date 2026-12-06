@@ -1,5 +1,5 @@
 import type { RetrievalResult } from "../domain/retrieval.ts";
-import { rankedHits } from "../services/ranking.ts";
+import { answerContext } from "../services/ranking.ts";
 import { AccessDenied } from "../domain/errors.ts";
 import type { RagConfig } from "../config.ts";
 import type { EmbeddingProvider } from "../services/ports/embeddingProvider.ts";
@@ -72,7 +72,7 @@ export async function loadStandaloneRag(options: Options) {
         retrieval: {
           retrieve: async () => ({
             ...result,
-            hits: rankedHits(result.hits, config.topK, config.minScore),
+            hits: answerContext(result, config.topK, config.minScore),
           }),
         },
         generator,

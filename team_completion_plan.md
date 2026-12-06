@@ -1,6 +1,7 @@
 # Kế hoạch hoàn thiện dự án LurnKode cho từng thành viên (M1 → M6)
 
 > **Cơ sở lập kế hoạch**: Khảo sát trực tiếp mã nguồn, bộ test và tài liệu trên nhánh `develop` (`f8defc2`).  
+> **Cập nhật M4 ngày 04/12/2026.** Backend đã có trên nhánh `feature/rag-ai` tại `e9745b8`. Phần tổng quan khóa học và các thí nghiệm reranker đang ở workspace local. Các phân hệ khác dùng mốc khảo sát ban đầu.
 > **Mục tiêu**: Đưa toàn bộ 6 phân hệ đạt mức hoàn chỉnh để tích hợp End-to-End, đạt chuẩn kiểm thử (`tdd-workflow`) và đủ tài liệu nghiệm thu cuối kỳ.
 
 ```mermaid
@@ -25,7 +26,7 @@ flowchart TD
 | **M1** (`apps/api`) | 🟡 ~85% | 🟡 125 pass / **75 `todo`** | 🟡 Tương đối tốt | Hoàn thiện 75 test `todo`, chuẩn hóa `.env` test & routing gateway |
 | **M2** (`apps/api/m2-learning`) | 🟢 ~95% | 🟡 Có `m2.test.ts` (cần DB/.env) | 🟡 Có plan, thiếu API ref | Chạy xanh `m2.test.ts` trên CI + dọn file rỗng |
 | **M3** (`apps/assessment-service`) | 🟡 ~75% | 🟢 63/63 pass (in-memory) | 🟢 Khá đầy đủ | **`assessment.repository.ts` đang dùng `Map` in-memory**, chưa nối Postgres |
-| **M4** (`apps/rag-service`) | 🔴 ~50% | 🟡 18/18 unit/demo pass | 🔴 Đang bị `.gitignore` chặn | **`createRagApp()` trong `src/app.ts` vẫn `NotImplemented`**, chưa có HTTP API/Dockerfile |
+| **M4** (`apps/rag-service`) | HTTP, JWT M1, enrollment M2, PostgreSQL/pgvector và Docker đã tích hợp | 104/104 test trên bản backend, gồm E2E local | [API cho M5](docs/contracts/m4-rag-api.md) | Giảm từ chối nhầm và nối giao diện học viên |
 | **M5** (`apps/web/lurnkode-ui`) | 🟡 ~75% | 🔴 Chỉ có **1 file test** | 🟡 Thiếu UI guide | Chưa nối M4 AI Tutor UI, chưa nối M2 mới (categories/reports/stats), thiếu test UI |
 | **M6** (`m6-judge`) | 🟢 ~90% | 🟢 84/84 unit pass | 🟢 Rất tốt (ADR + Contracts) | Nối Docker `lurnkode-network` với M3 thật, đóng checklist M1/M3, chạy E2E & CI tổng |
 
@@ -56,7 +57,7 @@ flowchart TD
 #### 1. Tính năng (Features)
 * **Khớp hợp đồng nội bộ (Internal Contracts)**:
   * Với **M3**: Xác minh `GET /api/v1/my/enrollments` và `GET /api/v1/courses/:id` (course ownership) trả đúng schema mà `apps/assessment-service/src/clients/course.client.ts` mong đợi.
-  * Với **M4**: Xác minh endpoint lấy tài liệu đủ điều kiện RAG (`published`, `markdown`, `is_rag_source=true`) và kiểm tra quyền truy cập khóa học khớp với `apps/rag-service/src/infra/clients/*`.
+  * **Với M4**, đã kiểm tra export học liệu và enrollment trên stack local. Việc còn lại là gọi reindex bằng material ID khi sửa nội dung, tắt cờ RAG hoặc rút xuất bản. [Luồng M2–M4](docs/architecture/m4-rag.md)
 * **Dọn dẹp cấu trúc**: Kiểm tra và xử lý các file rỗng vừa merge vào (`infra/db/init.sql`, `packages/shared-types/package.json`, `packages/shared-types/src/index.ts`, `packages/shared-types/src/m2-learning.types.ts`) — điền nội dung thực tế hoặc xóa nếu không dùng.
 
 #### 2. Kiểm thử (Testing)
@@ -93,30 +94,25 @@ flowchart TD
 
 ### M4 — RAG AI Tutor (`apps/rag-service`)
 
-#### 1. Tính năng (Features)
-* **🔴 P0 — Hoàn thiện HTTP Server (`createRagApp`)**:
-  * Hiện tại [apps/rag-service/src/app.ts](file:///d:/LurnKode/apps/rag-service/src/app.ts) vẫn đang `throw new NotImplemented("createRagApp")`.
-  * Cần triển khai đầy đủ Elysia routes: `GET /health`, `POST /conversations`, `GET /conversations`, `POST /conversations/:id/messages`, `POST /messages/:id/feedback`, và internal endpoint `POST /internal/rag/reindex` (bảo vệ bằng `INTERNAL_SERVICE_KEY`).
-* **Xác thực & Phân quyền server-side**:
-  * Nối `IdentityVerifier` xác thực Bearer JWT từ M1 JWKS (tuyệt đối không tin `userId`/`role` từ body).
-  * Kiểm tra quyền truy cập khóa học (course enrollment/ownership qua M2) và quyền sở hữu conversation/message.
-* **Persistence cho Conversations/Messages/Feedback**:
-  * Triển khai repository lưu hội thoại, câu trả lời có citations, các ca từ chối `out_of_scope` và feedback helpful/unhelpful vào PostgreSQL.
-* **Đóng gói Docker & tích hợp stack**:
-  * Tạo `apps/rag-service/Dockerfile`, script init `pgvector` schema ([schema.local.sql](file:///d:/LurnKode/apps/rag-service/src/infra/vector/schema.local.sql)), và đưa `rag-service` vào root `docker-compose.yml` (hoặc compose riêng nối `lurnkode-network`), giữ production startup guard không cho chạy ở chế độ MOCK nếu thiếu provider thật.
+#### Đã tích hợp trên nhánh M4
 
-#### 2. Kiểm thử (Testing)
-* Bổ sung **Security & Regression Tests** (theo yêu cầu trong `AGENTS.md`):
-  * Cross-course isolation (tuyệt đối không rò rỉ chunk từ khóa học khác).
-  * Prompt injection & fabricated citation rejection (citation ID phải tồn tại trong retrieved chunks).
-  * Out-of-scope refusal (`out_of_scope`, 0 citations, có lưu refusal).
-  * Reindex / unpublish source version (deactivate chunk cũ cho retrieval nhưng giữ nguyên lịch sử citation đã dẫn).
-  * Auth/RBAC (401/403 khi thiếu token, sai chủ sở hữu conversation, hoặc dùng internal key để gọi route learner).
-* Chạy bộ **Evaluation** (groundedness / faithfulness / refusal accuracy) trên tập câu hỏi mẫu của khóa học thực tế và lưu kết quả.
+- M4 chạy bằng Docker ở cổng 4004. API xác minh JWT qua JWKS của M1, kiểm tra enrollment qua M2 và quyền sở hữu hội thoại/tin nhắn. PostgreSQL lưu câu trả lời, trích dẫn, lượt từ chối và feedback. Nhóm có thể chạy backend và nối giao diện theo [README M4](apps/rag-service/README.md) và [hợp đồng HTTP](docs/contracts/m4-rag-api.md).
+- Ngày 03/12, typecheck thành công và **104/104 test** qua trên bản backend với PostgreSQL thật và Docker. Phạm vi gồm cách ly khóa, từ chối citation bịa, giữ nguồn lịch sử sau reindex, và luồng Learner từ đăng ký khóa đến hỏi đáp và gửi feedback. [Checklist nghiệm thu](docs/plans/m4-rag-checklist.md)
 
-#### 3. Tài liệu (Docs)
-* Kiểm tra lại [.gitignore](file:///d:/LurnKode/.gitignore) (hiện đang ignore `/docs/architecture/m4-*.md`, `/docs/contracts/m4-*.md`, `/docs/plans/m4-*.md`, `/apps/rag-service/**/*.md`) để quyết định những tài liệu chính thức cần commit lên repo cho đợt nộp cuối kỳ.
-* Viết `apps/rag-service/README.md`, đặc tả API M4 (để M5 nối UI AI Tutor), và báo cáo kết quả đánh giá (eval report).
+#### Chất lượng trả lời và quyết định về reranker
+
+| Phép đo | Kết quả và quyết định |
+|---|---|
+| Gemini trên 12 học liệu CS1QA đã index trong M2 | Trong 10 câu test giữ riêng, top 5 có đủ bằng chứng cho 6/6 câu có đáp án. Tutor vẫn từ chối 3/6 câu này và từ chối đúng 4/4 câu ngoài phạm vi. Quyết định trả lời hoặc từ chối đúng **7/10**. [Báo cáo live](docs/reports/rag-ai-m2-database.md) |
+| Pilot local trên 7 khóa giả lập, 56 câu | Train bằng 96 cặp. Trên hai khóa test, TF-IDF và reranker cùng chọn đúng nguồn đầu tiên cho **7/8** câu Hệ điều hành và **8/8** câu Digital Images. [Kết quả pilot](apps/rag-service/datasets/course-transfer-pilot/result.json) |
+| Xếp lại đúng 5 đoạn M4 đã truy xuất, giữ riêng nguyên khóa để test | Train trên CS1QA, test Python Theory đạt **8/8** cho cả hai cách. Ở chiều ngược lại, vector đạt **9/12**, reranker đạt **8/12**. M4 tiếp tục dùng thứ hạng vector. Thí nghiệm này chỉ đo chọn nguồn. [Kết quả từng câu](docs/reports/m4-cross-course-reranker.json) |
+
+#### Việc tiếp theo
+
+1. **M4** đã tái hiện ba ca do Gemini chủ động từ chối. Hướng dẫn đọc mã mới khắc phục hai ca trên cùng ngữ cảnh, đưa quyết định đúng lên 9/10. Ca còn lại hỏi về tên hàm khác với tên trong học liệu. [Chi tiết từng ca](docs/reports/rag-ai-m2-database.md)
+2. **M4** đã sửa CLI và replay ở workspace để giữ danh sách nguồn tổng quan của web. Test hồi quy kiểm tra thứ tự và số đoạn khi top K nhỏ hơn số nguồn. Bước tiếp theo là chấm độ phủ ý trong câu trả lời trên khóa mới.
+3. **M4 và người phụ trách học liệu** lập đáp án chuẩn cho một khóa mới, giữ kín câu test và chấm độ đúng, độ bám nguồn, độ phủ ý khi tổng hợp. Dùng CS1QA làm bộ hồi quy. [Kế hoạch đánh giá](docs/plans/m4-evaluation-cycle.md)
+4. **M5** nối màn hình học với API M4 và chạy E2E từ giao diện cho cả câu có trích dẫn, câu ngoài phạm vi và thao tác feedback. **M2** kích hoạt reindex khi học liệu thay đổi.
 
 ---
 
@@ -124,7 +120,7 @@ flowchart TD
 
 #### 1. Tính năng (Features)
 * **Nối M4 AI Tutor UI**:
-  * Tạo `apps/web/lurnkode-ui/lib/api/rag.ts` gọi `rag-service`.
+  * Tạo `apps/web/lurnkode-ui/lib/api/rag.ts` gọi M4 qua proxy của M5, chuyển tiếp Bearer token của học viên. [Hợp đồng API đã có](docs/contracts/m4-rag-api.md)
   * Xây dựng khung chat AI Tutor trong trang học (`/learn/[courseId]/[lessonId]`) hiển thị câu trả lời, danh sách trích dẫn (citations có link/vị trí bài học), trạng thái từ chối ngoài phạm vi (`out_of_scope`), và nút feedback (👍/👎).
 * **Hoàn thiện luồng M3 ↔ M6 trên UI**:
   * Trong `lesson-quiz-card.tsx`, bổ sung polling (hoặc refresh trạng thái) khi bài nộp code trả về `202 Accepted` / `grading` cho đến khi M6 callback hoàn tất và hiển thị verdict (`AC`/`WA`/`TLE`/`CE`/`RTE`) + chi tiết public test cases.
@@ -176,5 +172,5 @@ flowchart TD
 
 | Chặng | Trọng tâm | Đầu ra bắt buộc (Definition of Done) |
 |---|---|---|
-| **Chặng 1 — Đóng các lỗ hổng P0** | M3 nối Postgres; M4 hoàn thiện `createRagApp` + auth; M6 tạo `docker-compose.integration.yml` nối M3 thật; M1 chốt env/gateway | Toàn bộ 4 backend (`api`, `assessment-service`, `rag-service`, `m6-judge`) chạy song song không đụng port và gọi được nhau trên `lurnkode-network` |
+| **Chặng 1 — Đóng các lỗ hổng P0** | M3 nối Postgres; tích hợp backend M4 đã kiểm thử từ `feature/rag-ai` vào `develop`; M6 tạo `docker-compose.integration.yml` nối M3 thật; M1 chốt env/gateway | Toàn bộ 4 backend (`api`, `assessment-service`, `rag-service`, `m6-judge`) chạy song song không đụng port và gọi được nhau trên `lurnkode-network` |
 | **Chặng 2 — Nối UI, Testing & Docs** | M5 nối M4 + M2 mới + polling M3/M6; M1 hoàn thiện 75 test `todo`; M5/M6 hoàn thiện E2E & CI tổng; Cả nhóm hoàn thiện Docs & báo cáo nghiệm thu | CI xanh 100% cho cả 6 phân hệ trên `develop`, merge lên `main`, có đầy đủ kịch bản & bằng chứng demo End-to-End |

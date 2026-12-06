@@ -46,3 +46,15 @@ test("failed or malformed exports never mean material withdrawal", async () => {
     await expect(client(payload, status).getMaterial(id)).rejects.toThrow();
   }
 });
+
+test("the legacy material client path reads the current M2 list export", async () => {
+  const { LmsMaterialClient: LegacyClient } = await import("../src/infra/clients/lmsMaterialClient.ts");
+  let path: string | undefined;
+  const legacy = new LegacyClient({ baseUrl: "http://m2:8000", internalKey: "secret" }, async (url) => {
+    path = new URL(url).pathname;
+    return Response.json({ success: true, data: [row] });
+  });
+  const material = await legacy.getMaterial(id);
+  expect(path).toBe("/internal/rag-materials");
+  expect(material?.textContent).toBe(row.textContent);
+});

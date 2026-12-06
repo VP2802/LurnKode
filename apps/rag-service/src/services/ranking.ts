@@ -17,3 +17,12 @@ export function rankedHits<T extends { id: string; score: number }>(
     })
     .slice(0, topK);
 }
+
+/** Overview sources arrive in material order and have no similarity score. */
+export function answerContext<T extends { id: string; score: number }>(
+  result: { hits: T[]; retrievalMode?: "overview" },
+  topK: number,
+  threshold = -1,
+): T[] {
+  return result.retrievalMode === "overview" ? result.hits : rankedHits(result.hits, topK, threshold);
+}

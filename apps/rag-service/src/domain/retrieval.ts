@@ -15,10 +15,13 @@ export interface RetrievalInput {
   learnerId: string;
   courseId: string;
   question: string;
+  /** Semantic search text, optionally enriched with the previous turn. */
+  retrievalQuestion?: string;
 }
 
 export type RetrievedChunk = Omit<SearchHit, "embedding">;
 export interface RetrievalResult {
+  retrievalMode?: "overview";
   courseId: string;
   question: string;
   hits: RetrievedChunk[];

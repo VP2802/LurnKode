@@ -4,7 +4,6 @@
 # Dependencies
 node_modules/
 /m6-judge/node_modules/
-bun.lockb
 
 # Environment files and secrets
 .env
@@ -78,3 +77,10 @@ Thumbs.db
 *~
 tmp/
 temp/
+
+# Python and local experiment caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/

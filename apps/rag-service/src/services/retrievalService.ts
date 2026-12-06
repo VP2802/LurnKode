@@ -1,4 +1,5 @@
 import { throwIfCancelled } from "./cancellation.ts";
+import { asksForCourseOverview, OVERVIEW_CHUNKS } from "./courseOverview.ts";
 import { rankedHits } from "./ranking.ts";
 import type { RagConfig } from "../config.ts";
 import type { RetrievalInput, RetrievalResult } from "../domain/retrieval.ts";
@@ -11,10 +12,10 @@ import {
   validateAndNormalizeVector,
   validateExternalId,
   validateRetrievalOptions,
-  validateText,
+  validateQuestion,
 } from "./validation.ts";
 
-export const MAX_QUESTION_CHARACTERS = 4000;
+export { MAX_QUESTION_CHARACTERS } from "./validation.ts";
 
 export function createRetrievalService(
   ports: RetrievalDependencies,
@@ -32,12 +33,7 @@ export async function retrieveChunks(
   throwIfCancelled(input.signal);
   const learnerId = validateExternalId(input.learnerId);
   const courseId = validateExternalId(input.courseId);
-  const question = validateText(input.question, "question").trim();
-  if (question.length > MAX_QUESTION_CHARACTERS) {
-    throw new InvalidInput(
-      `Question must not exceed ${MAX_QUESTION_CHARACTERS} characters`,
-    );
-  }
+  const question = validateQuestion(input.question);
   const { topK, minScore, embeddingDim } = config;
   validateRetrievalOptions({ topK, minScore });
   if (!Number.isSafeInteger(embeddingDim) || embeddingDim < 1) {
@@ -47,7 +43,21 @@ export async function retrieveChunks(
   if (!(await ports.access.canAskCourse(learnerId, courseId)))
     throw new AccessDenied();
 
-  const embeddings = await ports.embeddings.embed([question], "query", {
+  if (asksForCourseOverview(question) && ports.vectors.courseOverview) {
+    const chunks = await ports.vectors.courseOverview(courseId, OVERVIEW_CHUNKS);
+    if (chunks.some(chunk => chunk.courseId !== courseId))
+      throw new InvalidOutput("Overview violates course scope");
+    const hits = chunks.map(({ embedding, ...chunk }) => {
+      const text = chunk.text.slice(0, 2000);
+      return { ...chunk, text, endOffset: chunk.startOffset + text.length, score: 0 };
+    });
+    return { courseId, question, hits, retrievalMode: "overview" };
+  }
+
+  const searchText = input.retrievalQuestion === undefined
+    ? question
+    : validateQuestion(input.retrievalQuestion);
+  const embeddings = await ports.embeddings.embed([searchText], "query", {
     signal: input.signal,
   });
   if (!Array.isArray(embeddings) || embeddings.length !== 1) {

@@ -13,7 +13,6 @@ export const OUT_OF_SCOPE_ANSWER =
 
 export interface AnswerInput extends RetrievalInput {
   history?: readonly ConversationTurn[];
-  retrievalQuestion?: string;
   onDiagnostic?: (event: AnswerDiagnostic) => void;
 }
 
@@ -51,8 +50,11 @@ export async function answerCourseQuestion(
   throwIfCancelled(input.signal);
   const question = validateText(input.question, "question").trim();
   const result = await ports.retrieval.retrieve({
-    ...input,
-    question: input.retrievalQuestion ?? question,
+    learnerId: input.learnerId,
+    courseId,
+    question,
+    retrievalQuestion: input.retrievalQuestion,
+    signal: input.signal,
   });
   throwIfCancelled(input.signal);
   if (

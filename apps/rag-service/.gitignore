@@ -2,5 +2,9 @@ node_modules/
 .env
 .env.*
 !.env.example
-evaluation-results/
-standalone-data/
+!.env.*.example
+/evaluation-results/
+/standalone-data/
+/rag_offline_results.json
+__pycache__/
+*.pyc

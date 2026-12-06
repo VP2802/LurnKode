@@ -113,3 +113,31 @@ Chạy `cs1qa-mini20-v1` qua export M2 trên PostgreSQL 16.16, pgvector 0.8.7, 1
 | Citation đúng định danh, phiên bản và đoạn trích ở các câu đã trả lời | 3/3 |
 
 Đối chiếu nội dung 3 câu đã trả lời với mã nguồn được trích, cả ba mô tả đúng hành vi chính của `move_and_drop`, `calculate` và `merge`. Đây là rà soát của trợ lý trên 3 câu. Chưa có điểm faithfulness độc lập do giảng viên hoặc người chấm cung cấp. Bộ test là corpus công khai nạp vào một khóa M2 phục vụ kiểm thử. [Báo cáo máy](m4-cs1qa-eval.json)
+
+### Rà soát ba ca từ chối nhầm ngày 04/12/2026
+
+Trong trace `m2-cs1qa-20261202-213244`, cả ba đoạn chuẩn đều nằm trong top 5 và vượt ngưỡng 0,55 trước khi sinh câu trả lời.
+
+| Câu test | Chủ đề | Hạng đoạn có bằng chứng | Điểm cosine |
+|---|---|---:|---:|
+| cs1qa-test-000147 | Giải thích mã task 5 | 1 | 0,698 |
+| cs1qa-test-000214 | Vì sao phân biệt hai tình huống harvest | 2 | 0,728 |
+| cs1qa-test-000047 | Số 0 tăng khi đổi cơ số | 1 | 0,686 |
+
+Trace cũ chỉ lưu câu trả lời cuối. Có thể xác định việc từ chối xảy ra sau bước chọn nguồn; dữ liệu lưu lại chưa đủ để phân biệt model chủ động từ chối với trường hợp đoạn trích bị bộ kiểm tra loại. CLI tích hợp hiện ghi `diagnostic.outcome` cho mỗi ca, gồm `model_refusal`, `invalid_evidence` hoặc `no_hits`. Một lần gọi lại đo hành vi hiện tại và có thể cho kết quả khác lần trước.
+
+Đối với câu tổng quan, CLI và bước chấm replay sử dụng các đoạn theo thứ tự tài liệu mà web chuyển cho model. Điểm giữ chỗ 0 của các đoạn này không tham gia lọc cosine. Đối với câu tìm kiếm ngữ nghĩa, CLI vẫn áp dụng top K và ngưỡng. Replay 20 câu của trace trên tái tạo đúng báo cáo gốc.
+
+### Đọc mã và kiểm tra nguyên nhân từ chối ngày 05/12/2026
+
+Khi gửi lại đúng câu hỏi và các đoạn vượt ngưỡng từ trace cũ, Gemini 3.5 Flash Lite chủ động từ chối cả ba ca 000147, 000214 và 000047. Cả ba lần dừng trước bước kiểm tra citation. Đây là lý do quan sát được khi chạy lại. Trace tháng 12 ban đầu chỉ lưu trạng thái cuối.
+
+Thử nghiệm giữ top K = 5, cosine tối thiểu 0,55 và bộ kiểm tra trích nguyên văn. Prompt mới hướng dẫn lần theo thao tác và luồng điều khiển trong mã, làm rõ tên gọi khác biệt khi có căn cứ và chỉ giải thích ý định tác giả khi nguồn ghi rõ. Với 000147, Tutor mô tả đúng vòng zigzag. Với 000047, Tutor chỉ ra phép chia tạo số thực và gợi ý chia nguyên. Với 000214, Tutor vẫn từ chối câu hỏi về “harvest1” dù mã có hai hàm tên “harvest” và “harvest2”.
+
+| Bộ câu hỏi | Prompt trước | Prompt đọc mã |
+|---|---:|---:|
+| 10 câu test CS1QA, quyết định đúng trên ngữ cảnh đã lưu | 7/10 (lượt gốc) | 9/10, gồm 5/6 câu có đáp án và 4/4 câu thiếu nguồn |
+| 5 câu mới với ngữ cảnh cố định từ ba ca lỗi | 5/5 | 5/5 |
+| 5 câu mới về các tài liệu khác trong cùng khóa, truy xuất mới | 5/5 | 5/5 |
+
+Bộ cuối chạy bằng CLI M2 internal trên PostgreSQL và Gemini. Prompt đối chứng dùng lại đúng các đoạn đã lấy cho từng câu. Đoạn chuẩn đứng đầu ở cả ba câu có đáp án. Đọc lại các câu trả lời của bản mới cho thấy kết quả khớp mã nguồn (Fibonacci trả [0], robot quay đầu sau khi thả beeper, hàm kiểm tra tam giác trả 0). Hai câu hỏi về giá báo và tên giảng viên đều được từ chối. Mỗi biến thể chạy một lần mỗi câu; chưa có điểm chấm độc lập hoặc dữ liệu từ khóa mới. [Bộ câu hỏi](../../apps/rag-service/datasets/cs1qa-mini/code-reading-probes.json) · [Quyết định, câu trả lời, nguồn và trích dẫn](m4-code-reading-eval.json)

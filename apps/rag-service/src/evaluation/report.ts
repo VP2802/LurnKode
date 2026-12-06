@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
+import { answerContext } from "../services/ranking.ts";
 import { verifyCitations } from "./citations.ts";
 import {
   decisionMetrics,
-  rankedHits,
-  retrievalMetrics,
+  metricsForContext,
   selectThreshold,
 } from "./metrics.ts";
 import type { EvaluationDataset, EvaluationRun, HumanReview } from "./types.ts";
@@ -100,21 +100,20 @@ export function buildReport(
     const scored = retrieved
       .filter((c) => c.expectedStatus === "answered")
       .map((c) =>
-        retrievalMetrics(
+        metricsForContext(
           c,
-          rankedHits(byId.get(c.id)!.hits, run.topK, run.answerThreshold),
-          run.topK,
+          answerContext(byId.get(c.id)!, run.topK, run.answerThreshold),
         ),
       );
     const raw = retrieved
       .filter((c) => c.expectedStatus === "answered")
-      .map((c) => retrievalMetrics(c, byId.get(c.id)!.hits, run.topK));
+      .map((c) => metricsForContext(c, answerContext(byId.get(c.id)!, run.topK)));
     const generated = valid.filter((c) => byId.get(c.id)!.answer);
     const gate = (threshold: number) =>
       decisionMetrics(
         retrieved.map((c) => ({
           expected: c.expectedStatus,
-          actual: rankedHits(byId.get(c.id)!.hits, run.topK, threshold).length
+          actual: answerContext(byId.get(c.id)!, run.topK, threshold).length
             ? "answered"
             : "out_of_scope",
         })),
@@ -177,7 +176,7 @@ export function buildReport(
           Number(
             verifyCitations(
               byId.get(c.id)!.answer!,
-              rankedHits(byId.get(c.id)!.hits, run.topK, run.answerThreshold),
+              answerContext(byId.get(c.id)!, run.topK, run.answerThreshold),
             ),
           ),
         ),
@@ -187,7 +186,7 @@ export function buildReport(
           Number(
             verifyCitations(
               byId.get(c.id)!.answer!,
-              rankedHits(byId.get(c.id)!.hits, run.topK, run.answerThreshold),
+              answerContext(byId.get(c.id)!, run.topK, run.answerThreshold),
             ),
           ),
         ),

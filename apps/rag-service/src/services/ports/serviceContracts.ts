@@ -23,7 +23,7 @@ import type {
 export interface RetrievalDependencies {
   access: CourseAccessClient;
   embeddings: EmbeddingProvider;
-  vectors: Pick<VectorStore, "search">;
+  vectors: Pick<VectorStore, "search" | "courseOverview">;
 }
 export interface RetrievalService {
   retrieve(input: RetrievalInput): Promise<RetrievalResult>;
@@ -46,7 +46,7 @@ export interface IngestionService {
 export interface ChatDependencies {
   access: CourseAccessClient;
   embeddings: EmbeddingProvider;
-  vectors: Pick<VectorStore, "search" | "getChunkById">;
+  vectors: Pick<VectorStore, "search" | "getChunkById" | "courseOverview">;
   generator: LLMProvider;
   conversations: ConversationRepository;
 }

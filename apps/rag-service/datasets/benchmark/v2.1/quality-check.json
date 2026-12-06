@@ -1,0 +1,17 @@
+{
+  "documents": 155,
+  "cases": 200,
+  "standalone": 190,
+  "worked_example_replacements": 30,
+  "three_source_multi_hop": 30,
+  "words_min": 72,
+  "words_median": 91,
+  "words_max": 326,
+  "split_counts": {
+    "dev": 120,
+    "validation": 40,
+    "holdout": 40
+  },
+  "static_checks": "passed",
+  "live_run": false
+}

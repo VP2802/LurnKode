@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { connectPgvectorStore } from "../src/integrations/lms/vector/connection";
+import { PgVectorStore } from "../src/integrations/lms/vector/pgvectorStore.ts";
+import { embeddingConfig } from "../src/config.ts";
 import type { IndexedChunk } from "../src/domain/chunk";
 
 const url = process.env.RAG_TEST_DATABASE_URL;
@@ -22,10 +24,19 @@ test.skipIf(!url)("identical vectors stay in course; only the active revision is
   try {
     for (const row of [source,other]) await store.activateVersion(row.materialId,row.versionKey,[row],0);
     expect(await search()).toEqual([source.id]);
+    const overview = async () => (await store.courseOverview(source.courseId, 12)).map(hit => hit.id);
+    expect(await overview()).toEqual([source.id]);
+    const otherProfile = new PgVectorStore(connection.database, {
+      ...embeddingConfig,
+      taskFormatVersion: "other-format",
+    });
+    expect(await otherProfile.courseOverview(source.courseId, 12)).toEqual([]);
     await store.activateVersion(source.materialId,"v2",[updated],1);
     expect(await search()).toEqual([updated.id]);
+    expect(await overview()).toEqual([updated.id]);
     await store.deactivateMaterial(source.materialId,2);
     expect(await search()).toEqual([]);
+    expect(await overview()).toEqual([]);
     expect((await store.getChunkById(source.id))?.text).toBe("original");
   } finally { await connection.close(); }
 });

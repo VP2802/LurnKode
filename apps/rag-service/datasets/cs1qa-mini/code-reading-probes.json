@@ -1,0 +1,71 @@
+{
+  "id": "cs1qa-code-reading-probes-v1",
+  "provenance": "authored",
+  "cases": [
+    {
+      "id": "fib-bound",
+      "group": "fib-bound",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Hàm fibonacci trả danh sách nào khi upper_bound bằng 1?",
+      "referenceAnswer": "[0]",
+      "expectedStatus": "answered",
+      "evidence": [
+        {
+          "materialId": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185",
+          "quote": "if(upper_bound==1):\n        return [0]"
+        }
+      ]
+    },
+    {
+      "id": "delivery-turn",
+      "group": "delivery-turn",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Trong bài newspaper, robot thực hiện động tác nào ngay sau khi thả beeper?",
+      "referenceAnswer": "Gọi turn_around().",
+      "expectedStatus": "answered",
+      "evidence": [
+        {
+          "materialId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+          "quote": "hubo.drop_beeper()\nturn_around()"
+        }
+      ]
+    },
+    {
+      "id": "triangle-equality",
+      "group": "triangle-equality",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "What value does the supplied is_triangle return for (1, 2, 3)?",
+      "referenceAnswer": "0 because none of the strict comparisons is true.",
+      "expectedStatus": "answered",
+      "evidence": [
+        {
+          "materialId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3",
+          "quote": "return 0"
+        }
+      ]
+    },
+    {
+      "id": "delivery-price",
+      "group": "delivery-price",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Trong bài newspaper, khách hàng trả bao nhiêu tiền cho mỗi tờ báo?",
+      "referenceAnswer": "Thiếu dữ kiện về giá.",
+      "expectedStatus": "out_of_scope",
+      "evidence": []
+    },
+    {
+      "id": "fib-author",
+      "group": "fib-author",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Which lecturer wrote the supplied fibonacci implementation?",
+      "referenceAnswer": "The materials do not identify the lecturer.",
+      "expectedStatus": "out_of_scope",
+      "evidence": []
+    }
+  ]
+}

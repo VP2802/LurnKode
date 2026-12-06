@@ -91,6 +91,7 @@ export async function runEvaluation(
       };
     else {
       let hits: Observation["hits"] = [];
+      let retrievalMode: Observation["retrievalMode"];
       let retrievalCompleted = false;
       let diagnostic: AnswerDiagnostic | undefined;
       try {
@@ -106,6 +107,7 @@ export async function runEvaluation(
           options.signal,
         );
         hits = result.hits;
+        retrievalMode = result.retrievalMode;
         retrievalCompleted = true;
         const answer = await engine.answerRetrieved(
           result,
@@ -117,6 +119,7 @@ export async function runEvaluation(
         observation = {
           caseId: item.id,
           hits,
+          retrievalMode,
           answer,
           durationMs: performance.now() - start,
           retrievalCompleted,
@@ -129,6 +132,7 @@ export async function runEvaluation(
         observation = {
           caseId: item.id,
           hits,
+          retrievalMode,
           error:
             options.signal?.aborted || error instanceof RequestCancelled
               ? "Request cancelled"

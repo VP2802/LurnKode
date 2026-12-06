@@ -246,3 +246,29 @@ test("saved source quotes survive corpus replacement and cannot be accessed by a
     s.chat.getCitationSource(s.learner, s.assistant.id, "forged"),
   ).rejects.toBeInstanceOf(MissingResource);
 });
+
+test("specific follow-up after an overview embeds the conversation topic", async () => {
+  const s = setup();
+  const prior = "Give me an overview of this class.";
+  const question = "What does this Python loop return?";
+  s.ports.conversations.recentMessages = async () => [
+    { ...s.assistant, role: "user", content: prior },
+  ];
+  s.ports.vectors.courseOverview = async () => {
+    throw new Error("A specific question should use similarity search");
+  };
+  const embedded: string[] = [];
+  s.ports.embeddings.embed = async (texts) => {
+    embedded.push(...texts);
+    return [Array.from({ length: 768 }, () => 1)];
+  };
+
+  await s.chat.answerQuestion({
+    learnerId: s.learner,
+    conversationId: s.conversation.id,
+    question,
+  });
+  expect(embedded).toHaveLength(1);
+  expect(embedded[0]).toContain(prior);
+  expect(embedded[0]).toContain(question);
+});
