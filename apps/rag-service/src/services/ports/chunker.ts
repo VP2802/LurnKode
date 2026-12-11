@@ -7,5 +7,8 @@ export interface DocumentChunker {
   chunk(document: ParsedDocument): Promise<TextChunk[]>;
 }
 
-export type SectionChunker = (text: string, options: ChunkOptions) => TextChunk[];
+export type SectionChunker = (
+  text: string,
+  options: ChunkOptions,
+) => TextChunk[];
 export type ChunkerRegistry = Record<DocumentFormat, SectionChunker>;

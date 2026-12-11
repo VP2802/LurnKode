@@ -1,0 +1,290 @@
+{
+  "id": "cs1qa-mini20-v1",
+  "provenance": "mixed",
+  "cases": [
+    {
+      "id": "cs1qa-dev-000018",
+      "group": "lab-6-task-0",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000018; if it is unavailable, say there is insufficient evidence.\n\nIn task1, could you explain the reason you wrote line 3~4?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "When upper_bound is 1, return [0] rather than the initial [0, 1], because 1 is excluded by the upper bound.",
+      "evidence": [
+        {
+          "materialId": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185",
+          "quote": "if(upper_bound==1):\n        return [0]"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-dev-000073",
+      "group": "lab-1-task-0",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000073; if it is unavailable, say there is insufficient evidence.\n\nCould you briefly explain the turn_right function?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "turn_right performs three left turns, which has the same final orientation as one right turn.",
+      "evidence": [
+        {
+          "materialId": "f484a6c7-ad13-53e2-a3af-ed8de4ef7cb1",
+          "quote": "def turn_right():\n  for i in range(3):\n    hubo.turn_left()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-dev-000204",
+      "group": "lab-2-task-3",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000204; if it is unavailable, say there is insufficient evidence.\n\nCould you explain what the harvest_one_time function in Task 4 does?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "It repeatedly picks beepers at the current location while there is one; it does not move the robot.",
+      "evidence": [
+        {
+          "materialId": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3",
+          "quote": "def harvest_one_time():\n    if hubo.on_beeper():\n        while hubo.on_beeper():\n            hubo.pick_beeper()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-dev-000455",
+      "group": "lab-1-task-2",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000455; if it is unavailable, say there is insufficient evidence.\n\nCan you explain why beepers=1 is needed when creating hubo in Task 3?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "The program initializes one carried beeper and later calls hubo.drop_beeper() once, so it supplies the one beeper used by that operation.",
+      "evidence": [
+        {
+          "materialId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+          "quote": "hubo=Robot(beepers=1)"
+        },
+        {
+          "materialId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+          "quote": "hubo.drop_beeper()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-dev-000628",
+      "group": "lab-4-task-1",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000628; if it is unavailable, say there is insufficient evidence.\n\nShouldn't return show True or False in the result when the function is executed?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "return does not print. This function returns integer 1 or 0, not literal True/False; for (1,2,3) it returns 0. Assign the return value or print the function call to display it.",
+      "evidence": [
+        {
+          "materialId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3",
+          "quote": "is_triangle(1,2,3)"
+        },
+        {
+          "materialId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3",
+          "quote": "return 1"
+        },
+        {
+          "materialId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3",
+          "quote": "return 0"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-dev-001270",
+      "group": "lab-3-task-4",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-001270; if it is unavailable, say there is insufficient evidence.\n\nWhy does the for statement break once in the middle?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "The code uses two separate loops: distances 2*i+1 increase in the first, while 9-2*i decrease in the second. This simplifies the two halves; there is no break statement.",
+      "evidence": [
+        {
+          "materialId": "3187349c-4981-50c5-a049-ace40eae2ef0",
+          "quote": "move(2*i+1)"
+        },
+        {
+          "materialId": "3187349c-4981-50c5-a049-ace40eae2ef0",
+          "quote": "move(9-2*i)"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-test-000084",
+      "group": "lab-2-task-1",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000084; if it is unavailable, say there is insufficient evidence.\n\nTask 2 Could you briefly explain the role of the move_and_drop function?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "The function moves one cell and drops a beeper only if that new position has no beeper.",
+      "evidence": [
+        {
+          "materialId": "0ad21b37-d410-5da7-8230-95f571195a68",
+          "quote": "def move_and_drop():\n    hubo.move()\n    if not hubo.on_beeper():\n        hubo.drop_beeper()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-test-000147",
+      "group": "lab-2-task-4",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000147; if it is unavailable, say there is insufficient evidence.\n\nPlease also explain the task5 code.",
+      "expectedStatus": "answered",
+      "referenceAnswer": "move_straight advances while the front is clear. zig_zag combines turns and straight movements; the outer loop repeats it while the front is clear.",
+      "evidence": [
+        {
+          "materialId": "85eebe85-389e-5327-8404-ee02ae2447f4",
+          "quote": "def move_straight():\n    while hubo.front_is_clear():\n        hubo.move()"
+        },
+        {
+          "materialId": "85eebe85-389e-5327-8404-ee02ae2447f4",
+          "quote": "while hubo.front_is_clear():\n        zig_zag()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-test-000214",
+      "group": "lab-2-task-0",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000214; if it is unavailable, say there is insufficient evidence.\n\nCan you explain why task1 distinguishes harvest1 and 2?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "harvest checks a cell and then moves on each iteration. harvest2 calls harvest and then checks/picks at the final landing cell, which harvest alone does not check. The code picks, rather than drops, beepers.",
+      "evidence": [
+        {
+          "materialId": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0",
+          "quote": "def harvest2():\n    harvest()\n    if hubo.on_beeper():\n        hubo.pick_beeper()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-test-000346",
+      "group": "lab-4-task-0",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000346; if it is unavailable, say there is insufficient evidence.\n\nYep, briefly explain the operation of the calculate function in task 1!",
+      "expectedStatus": "answered",
+      "referenceAnswer": "calculate returns sum(list_a[i] * 10**i). The list is treated as digits or counts ordered from the least significant position.",
+      "evidence": [
+        {
+          "materialId": "0b948727-b856-5f95-9907-b420fb252dd0",
+          "quote": "def calculate(list_a):\n    k=0\n    for i in range(len(list_a)):\n        u=list_a[i]*10**i\n        k=k+u\n    return k"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-test-000047",
+      "group": "lab-7-task-0",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000047; if it is unavailable, say there is insufficient evidence.\n\n```\n        if n>0:\n            converted_number.append(T[r])\n```\nThe number of zeros keeps increasing in this part. Can you give me a hint on how to solve this?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "Use integer division n//radix for the quotient in base conversion; / produces a floating-point quotient that can stay positive and lead to repeated digits. Keep the remainder and termination logic consistent.",
+      "evidence": [
+        {
+          "materialId": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a",
+          "quote": "n=n/radix"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-test-000020",
+      "group": "lab-8-task-0",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000020; if it is unavailable, say there is insufficient evidence.\n\nCan you explain the function merge in task 1?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "merge opens output.txt for writing, iterates the input filenames, and copies each line to the output in order. It closes the input files and output. In this implementation output_filename is not used; the output path is hardcoded.",
+      "evidence": [
+        {
+          "materialId": "d259c8dc-9872-5972-8458-fe746a7b6f2f",
+          "quote": "fout = open('output.txt', 'w')"
+        },
+        {
+          "materialId": "d259c8dc-9872-5972-8458-fe746a7b6f2f",
+          "quote": "fout.write(line)"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-dev-000031",
+      "group": "lab-6-task-0",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000031; if it is unavailable, say there is insufficient evidence.\n\nWhy did you write while b <upper_bound: on line 6 in task1?",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "The requested snippet cs1qa-dev-000031 is not included in the indexed corpus. State insufficient evidence; do not substitute a different snippet or invent a citation.",
+      "evidence": []
+    },
+    {
+      "id": "cs1qa-dev-000157",
+      "group": "lab-1-task-1",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000157; if it is unavailable, say there is insufficient evidence.\n\ntask2 implemented runandjump function, you can simply explain this function",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "The requested snippet cs1qa-dev-000157 is not included in the indexed corpus. State insufficient evidence; do not substitute a different snippet or invent a citation.",
+      "evidence": []
+    },
+    {
+      "id": "cs1qa-dev-000623",
+      "group": "lab-4-task-4",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000623; if it is unavailable, say there is insufficient evidence.\n\nWhat is zigzag function in task5?",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "The requested snippet cs1qa-dev-000623 is not included in the indexed corpus. State insufficient evidence; do not substitute a different snippet or invent a citation.",
+      "evidence": []
+    },
+    {
+      "id": "cs1qa-dev-001381",
+      "group": "lab-3-task-1",
+      "split": "calibration",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-001381; if it is unavailable, say there is insufficient evidence.\n\nYes it is confirmed.\nPlease explain the move() function of task2",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "The requested snippet cs1qa-dev-001381 is not included in the indexed corpus. State insufficient evidence; do not substitute a different snippet or invent a citation.",
+      "evidence": []
+    },
+    {
+      "id": "cs1qa-test-000027",
+      "group": "lab-7-task-0",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000027; if it is unavailable, say there is insufficient evidence.\n\nwhat is the difference between dec_to_any_list and  dec_to_any_string other than the return should be list and str respectively\nalso are we to implement both of these in the main func or either one will do",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "The requested snippet cs1qa-test-000027 is not included in the indexed corpus. State insufficient evidence; do not substitute a different snippet or invent a citation.",
+      "evidence": []
+    },
+    {
+      "id": "cs1qa-test-000054",
+      "group": "lab-6-task-1",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000054; if it is unavailable, say there is insufficient evidence.\n\ndef jump_one_hurdle():\n    hubo.turn_left()\n    hubo.move()\n    for i in range(2):\n        turn_right()\n        hubo.move()\n    hubo.turn_left()\nJust explain this function in the hurdle!",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "The requested snippet cs1qa-test-000054 is not included in the indexed corpus. State insufficient evidence; do not substitute a different snippet or invent a citation.",
+      "evidence": []
+    },
+    {
+      "id": "cs1qa-test-000178",
+      "group": "lab-1-task-3",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000178; if it is unavailable, say there is insufficient evidence.\n\nThe path of task4 is a spiral. Why is it so woven?",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "The requested snippet cs1qa-test-000178 is not included in the indexed corpus. State insufficient evidence; do not substitute a different snippet or invent a citation.",
+      "evidence": []
+    },
+    {
+      "id": "cs1qa-test-000049",
+      "group": "lab-5-task-4",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000049; if it is unavailable, say there is insufficient evidence.\n\nCan you briefly explain how Task 5 was organized?",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "The requested snippet cs1qa-test-000049 is not included in the indexed corpus. State insufficient evidence; do not substitute a different snippet or invent a citation.",
+      "evidence": []
+    }
+  ]
+}

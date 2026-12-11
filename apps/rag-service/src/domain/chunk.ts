@@ -2,11 +2,11 @@ import type { SourceLocation } from "./document.ts";
 
 export interface TextChunk {
   text: string;
-  ordinal: number; 
+  ordinal: number;
   headingPath: string;
   startOffset: number;
   endOffset: number;
-  location?: SourceLocation; 
+  location?: SourceLocation;
 }
 export interface IndexedChunk extends TextChunk {
   id: string;

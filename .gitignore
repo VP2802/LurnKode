@@ -4,7 +4,6 @@
 # Dependencies
 node_modules/
 /m6-judge/node_modules/
-bun.lockb
 
 # Environment files and secrets
 .env
@@ -79,9 +78,9 @@ Thumbs.db
 tmp/
 temp/
 
-# Tài liệu M4 chỉ giữ local
-/docs/architecture/m4-*.md
-/docs/contracts/m4-*.md
-/docs/plans/m4-*.md
-/apps/rag-service/**/*.md
-/apps/rag-service/docs/
+# Python and local experiment caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/

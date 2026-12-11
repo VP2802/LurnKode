@@ -1,0 +1,275 @@
+[
+  {
+    "course": "sql",
+    "split": "train",
+    "lessons": [
+      {
+        "id": "sql-1",
+        "text": "WHERE lọc từng dòng trước khi nhóm. HAVING lọc kết quả sau khi tính tổng hoặc đếm cho từng nhóm.",
+        "questions": [
+          "Chỉ muốn xem phòng ban có hơn mười người thì lọc lúc nào?",
+          "Khác biệt giữa WHERE với HAVING khi đếm nhân viên là gì?"
+        ]
+      },
+      {
+        "id": "sql-2",
+        "text": "LEFT JOIN giữ mọi dòng bên trái. Nếu bảng phải không có dòng khớp thì các cột lấy từ bên phải mang giá trị NULL.",
+        "questions": [
+          "Sao khách chưa đặt hàng lại biến mất khi ghép hai bảng?",
+          "Muốn giữ cả sinh viên chưa đăng ký lớp thì ghép thế nào?"
+        ]
+      },
+      {
+        "id": "sql-3",
+        "text": "ROLLBACK hủy các thay đổi chưa commit trong giao dịch. COMMIT xác nhận các thay đổi cùng nhau.",
+        "questions": [
+          "Đã trừ tiền rồi mà bước cộng tiền thất bại thì làm sao hủy cả giao dịch?",
+          "Lệnh nào giúp quay lui các thao tác ghi chưa xác nhận?"
+        ]
+      },
+      {
+        "id": "sql-4",
+        "text": "ORDER BY sắp xếp các dòng. Với LIMIT, thêm khóa phân xử duy nhất khi nhiều dòng cùng điểm để danh sách có thứ tự ổn định.",
+        "questions": [
+          "Trang xếp hạng thay đổi vị trí giữa hai người bằng điểm, sửa sao?",
+          "Khi lấy mười dòng đầu cần làm gì để kết quả ổn định?"
+        ]
+      }
+    ],
+    "language": "vi"
+  },
+  {
+    "course": "git",
+    "split": "train",
+    "lessons": [
+      {
+        "id": "git-1",
+        "text": "git add đưa nội dung hiện tại vào staging area. git commit ghi snapshot từ staging area nên chỉnh sửa sau lần add cần được thêm lại.",
+        "questions": [
+          "Vì sao commit thiếu phần em vừa sửa dù trước đó đã add file?",
+          "Vùng staging ghi nhận bản nào của tập tin?"
+        ]
+      },
+      {
+        "id": "git-2",
+        "text": "git fetch tải lịch sử remote và cập nhật remote-tracking branch. Nó giữ nguyên các file trong working tree.",
+        "questions": [
+          "Muốn xem commit mới của nhóm mà giữ nguyên thư mục làm việc thì làm gì?",
+          "Tải lịch sử từ remote có lập tức thay đổi file đang sửa không?"
+        ]
+      },
+      {
+        "id": "git-3",
+        "text": "Khi merge conflict, Git để lại dấu phân cách trong file. Chọn nội dung đúng, bỏ dấu phân cách rồi git add để đánh dấu đã giải quyết.",
+        "questions": [
+          "Hai bạn sửa cùng dòng và em thấy dấu phân cách trong file, tiếp theo làm gì?",
+          "Làm sao báo cho Git biết đã xử lý xong xung đột?"
+        ]
+      },
+      {
+        "id": "git-4",
+        "text": "git revert tạo commit mới đảo ngược thay đổi của một commit cũ. Cách này giữ lịch sử đã chia sẻ với nhóm.",
+        "questions": [
+          "Đã push bản sai, cách nào hoàn tác mà đồng đội vẫn giữ được lịch sử?",
+          "Muốn đảo thay đổi cũ bằng một commit mới thì dùng gì?"
+        ]
+      }
+    ],
+    "language": "vi"
+  },
+  {
+    "course": "http",
+    "split": "validation",
+    "lessons": [
+      {
+        "id": "http-1",
+        "text": "ETag định danh phiên bản của tài nguyên. Client gửi If-None-Match; nếu phiên bản còn khớp, server có thể trả 304 không kèm body.",
+        "questions": [
+          "Ảnh cũ còn dùng được, trình duyệt kiểm tra bằng cách nào?",
+          "Tại sao server trả 304 và không gửi nội dung?"
+        ]
+      },
+      {
+        "id": "http-2",
+        "text": "Mã 401 cho biết yêu cầu thiếu thông tin xác thực hợp lệ. Mã 403 cho biết server hiểu yêu cầu nhưng từ chối cấp quyền.",
+        "questions": [
+          "Em đã đăng nhập mà vẫn bị cấm xem tài liệu, khác gì chưa đăng nhập?",
+          "Lỗi quyền truy cập và lỗi xác thực phân biệt như thế nào?"
+        ]
+      },
+      {
+        "id": "http-3",
+        "text": "Retry-After chỉ thời điểm hoặc khoảng thời gian nên chờ trước khi thử lại. Server có thể gửi header này cùng phản hồi 429 khi giới hạn tần suất.",
+        "questions": [
+          "Gọi quá nhanh rồi bị 429, biết chờ bao lâu ở đâu?",
+          "Có nên gửi lại ngay khi server giới hạn tần suất không?"
+        ]
+      },
+      {
+        "id": "http-4",
+        "text": "Content-Type mô tả định dạng body gửi đi. Accept cho server biết client muốn nhận kiểu nội dung nào.",
+        "questions": [
+          "Muốn nhận JSON thì khai báo ở header nào?",
+          "Kiểu dữ liệu của phần thân request được mô tả ở đâu?"
+        ]
+      }
+    ],
+    "language": "vi"
+  },
+  {
+    "course": "os",
+    "split": "test",
+    "lessons": [
+      {
+        "id": "os-1",
+        "text": "Chuyển ngữ cảnh lưu trạng thái thực thi của tác vụ hiện tại và khôi phục trạng thái tác vụ tiếp theo. Việc chuyển đổi tiêu tốn thời gian CPU.",
+        "questions": [
+          "Một lõi đang chạy A rồi chuyển qua B, làm sao lát nữa tiếp tục A đúng chỗ?",
+          "Tại sao chuyển tác vụ quá thường xuyên có thể chậm hơn?"
+        ]
+      },
+      {
+        "id": "os-2",
+        "text": "Bộ nhớ ảo chia không gian địa chỉ thành các trang. Khi tiến trình truy cập trang hợp lệ chưa có trong RAM, hệ điều hành xử lý page fault và nạp trang.",
+        "questions": [
+          "Chương trình đụng đến phần dữ liệu chưa nằm trong RAM thì chuyện gì xảy ra?",
+          "Page fault có luôn đồng nghĩa với địa chỉ truy cập sai không?"
+        ]
+      },
+      {
+        "id": "os-3",
+        "text": "Mutex cho phép một luồng giữ khóa để bảo vệ vùng găng. Luồng khác cần cùng khóa phải chờ, tránh ghi đè khi cập nhật dữ liệu chung.",
+        "questions": [
+          "Hai luồng cùng tăng biến đếm mà bị hụt số, bảo vệ thao tác này thế nào?",
+          "Muốn từng lần cập nhật dữ liệu chung diễn ra độc quyền thì dùng gì?"
+        ]
+      },
+      {
+        "id": "os-4",
+        "text": "Deadlock có thể xảy ra khi mỗi tác vụ giữ một tài nguyên và chờ tài nguyên do tác vụ khác giữ thành vòng. Một thứ tự lấy khóa chung giúp phá điều kiện chờ vòng.",
+        "questions": [
+          "Mỗi luồng giữ một khóa rồi đợi khóa của nhau mãi, chuyện gì vậy?",
+          "Tại sao bắt mọi luồng lấy tài nguyên cùng thứ tự lại giúp tránh treo?"
+        ]
+      }
+    ],
+    "language": "vi"
+  },
+  {
+    "course": "data-structures",
+    "language": "vi",
+    "split": "train",
+    "lessons": [
+      {
+        "id": "data-structures-1",
+        "text": "Ngăn xếp lấy phần tử được thêm gần nhất ra trước. Để hỗ trợ hoàn tác, trình soạn thảo đẩy mỗi thao tác vào ngăn xếp và lấy thao tác trên đỉnh khi người dùng bấm Undo.",
+        "questions": [
+          "Trình vẽ nên lưu nét bút như thế nào để mỗi lần hoàn tác sẽ xóa nét vừa vẽ?",
+          "Vì sao đỉnh ngăn xếp phù hợp để lưu lịch sử thao tác?"
+        ]
+      },
+      {
+        "id": "data-structures-2",
+        "text": "Hàng đợi FIFO thêm yêu cầu ở cuối và phục vụ từ đầu. Nếu các yêu cầu có cùng mức ưu tiên, phần tử đến sớm nhất được lấy ra trước.",
+        "questions": [
+          "Ba lệnh in có cùng ưu tiên đến liên tiếp, tổ chức dữ liệu thế nào để lệnh đầu tiên chạy trước?",
+          "Khi dùng FIFO thì yêu cầu mới được chèn vào phía nào?"
+        ]
+      },
+      {
+        "id": "data-structures-3",
+        "text": "Bảng băm ánh xạ khóa thành vị trí lưu trữ. Với phương pháp nối chuỗi, các khóa có cùng giá trị băm nằm trong một nhóm; khi tìm vẫn phải so sánh khóa thật trong nhóm đó.",
+        "questions": [
+          "Hai mã sinh viên rơi vào cùng một ô thì làm sao tra đúng hồ sơ?",
+          "Vì sao khi tra bảng băm có nối chuỗi vẫn phải so sánh khóa?"
+        ]
+      },
+      {
+        "id": "data-structures-4",
+        "text": "Danh sách liên kết đơn nối mỗi nút tới nút kế tiếp. Nếu đã có con trỏ tới một nút, có thể chèn ngay sau nó bằng cách sửa các liên kết mà không phải dời những phần tử phía sau.",
+        "questions": [
+          "Đã biết vị trí nút hiện tại, chèn thêm một nút phía sau cần thay đổi gì?",
+          "Cấu trúc nào cho phép thêm phần tử giữa dãy mà không dịch cả phần đuôi?"
+        ]
+      }
+    ]
+  },
+  {
+    "course": "software-testing",
+    "language": "vi",
+    "split": "train",
+    "lessons": [
+      {
+        "id": "software-testing-1",
+        "text": "Phân vùng tương đương chia miền đầu vào thành các nhóm được kỳ vọng xử lý giống nhau. Người kiểm thử chọn đại diện từ từng nhóm hợp lệ và không hợp lệ để giảm số ca phải chạy.",
+        "questions": [
+          "Không thể thử mọi giá trị đầu vào, em chọn mẫu thế nào để vẫn bao quát các nhóm xử lý?",
+          "Vì sao bộ test nên có đại diện cả cho nhóm dữ liệu không hợp lệ?"
+        ]
+      },
+      {
+        "id": "software-testing-2",
+        "text": "Phân tích giá trị biên tập trung vào điểm giới hạn và các giá trị ngay hai bên. Với tuổi hợp lệ từ 18 đến 60 tính cả hai đầu, các mốc hữu ích là 17, 18, 19, 59, 60 và 61.",
+        "questions": [
+          "Form chỉ nhận tuổi từ 18 đến 60. Chọn các ca nào để bắt lỗi dùng dấu nhỏ hơn thay vì nhỏ hơn hoặc bằng?",
+          "Muốn phát hiện lỗi lệch một đơn vị ở ngưỡng trên thì nên thử tuổi nào?"
+        ]
+      },
+      {
+        "id": "software-testing-3",
+        "text": "Kiểm thử hồi quy chạy lại hành vi từng hoạt động sau khi sửa phần mềm. Một lỗi đã sửa nên có ca tự động xác nhận kết quả mong đợi để cảnh báo khi lỗi cũ quay lại.",
+        "questions": [
+          "Sau bản vá hôm nay, làm thế nào phát hiện phiên bản sau lại mắc đúng lỗi cũ?",
+          "Tại sao phải chạy lại các ca cho tính năng mà lần này nhóm không chỉnh sửa?"
+        ]
+      },
+      {
+        "id": "software-testing-4",
+        "text": "Test double thay một phụ thuộc thật trong bài kiểm thử. Ví dụ, một stub thanh toán trả về kết quả từ chối cố định, giúp chạy lại nhánh xử lý lỗi mà không gọi cổng thanh toán.",
+        "questions": [
+          "Muốn thử giao dịch bị từ chối nhiều lần mà không trừ tiền thật thì làm sao?",
+          "Khi cổng thanh toán hay chập chờn, làm thế nào để test nhánh lỗi cho kết quả lặp lại được?"
+        ]
+      }
+    ]
+  },
+  {
+    "course": "digital-images",
+    "language": "en",
+    "split": "test",
+    "lessons": [
+      {
+        "id": "digital-images-1",
+        "text": "Nearest-neighbor resizing copies the value of the closest input pixel. When enlarging pixel art it preserves the original palette and creates sharp blocks rather than blended colors.",
+        "questions": [
+          "My sprite has a fixed palette. How can I scale it up without introducing extra colors?",
+          "Why do the pixels look like large square blocks after nearest-neighbor enlargement?"
+        ]
+      },
+      {
+        "id": "digital-images-2",
+        "text": "An alpha channel stores opacity separately from color. A fully transparent pixel reveals the background during compositing even if the stored RGB channels still contain a color.",
+        "questions": [
+          "How can a red pixel disappear when I place the picture over a background?",
+          "Which channel should I change to fade a logo without editing its RGB values?"
+        ]
+      },
+      {
+        "id": "digital-images-3",
+        "text": "A brightness histogram counts pixels in each intensity bin and discards their locations. Rearranging the pixels of an image leaves the histogram unchanged.",
+        "questions": [
+          "Can two different pictures have exactly the same distribution of brightness values?",
+          "If I shuffle the pixels, why do the counts in the intensity bins stay the same?"
+        ]
+      },
+      {
+        "id": "digital-images-4",
+        "text": "Cropping discards pixels outside a selected rectangle. Unlike resizing the whole frame, a crop at the original pixel scale changes the field of view while keeping the size of objects inside the retained area.",
+        "questions": [
+          "I want to remove the border of a photo while keeping the subject the same size in pixels. What operation should I use?",
+          "How can I narrow the field of view without resampling the part I keep?"
+        ]
+      }
+    ]
+  }
+]

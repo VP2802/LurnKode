@@ -1,4 +1,7 @@
-import type { DocumentParser, ParserInput } from "../../services/ports/documentParser.ts";
+import type {
+  DocumentParser,
+  ParserInput,
+} from "../../services/ports/documentParser.ts";
 import type { ParsedDocument } from "../../domain/document.ts";
 
 export class TextParser implements DocumentParser {
@@ -6,7 +9,7 @@ export class TextParser implements DocumentParser {
     const format = input.format;
     const bytes = input.bytes;
 
-    const decoder = new TextDecoder("utf-8", { fatal: true});
+    const decoder = new TextDecoder("utf-8", { fatal: true });
     const decoded = decoder.decode(bytes);
     const normalized = decoded.replace(/\r\n?/g, "\n");
 

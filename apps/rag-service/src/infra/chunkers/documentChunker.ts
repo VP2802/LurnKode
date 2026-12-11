@@ -1,6 +1,10 @@
 import type { ParsedDocument } from "../../domain/document.ts";
 import type { TextChunk } from "../../domain/chunk.ts";
-import type { DocumentChunker as DocumentChunkerPort, ChunkOptions, ChunkerRegistry } from "../../services/ports/chunker.ts";
+import type {
+  DocumentChunker as DocumentChunkerPort,
+  ChunkOptions,
+  ChunkerRegistry,
+} from "../../services/ports/chunker.ts";
 import { processingConfig } from "../../config.ts";
 
 function validateChunkOptions(options: ChunkOptions): void {
@@ -10,7 +14,11 @@ function validateChunkOptions(options: ChunkOptions): void {
     throw new Error("limitWords phải là số nguyên dương");
   }
 
-  if (!Number.isSafeInteger(overlapWords) || overlapWords < 0 || overlapWords >= limitWords) {
+  if (
+    !Number.isSafeInteger(overlapWords) ||
+    overlapWords < 0 ||
+    overlapWords >= limitWords
+  ) {
     throw new Error("overlapWords phải nằm trong [0, limitWords)");
   }
 }
@@ -26,7 +34,11 @@ export class DocumentChunker implements DocumentChunkerPort {
   }
 }
 
-export function chunkDocument(document: ParsedDocument, chunkers: ChunkerRegistry, options: ChunkOptions = processingConfig.chunk): TextChunk[] {
+export function chunkDocument(
+  document: ParsedDocument,
+  chunkers: ChunkerRegistry,
+  options: ChunkOptions = processingConfig.chunk,
+): TextChunk[] {
   validateChunkOptions(options);
   const chunkSection = chunkers[document.format];
   const chunks: TextChunk[] = [];
@@ -41,7 +53,9 @@ export function chunkDocument(document: ParsedDocument, chunkers: ChunkerRegistr
         startOffset: chunk.startOffset,
         endOffset: chunk.endOffset,
         ordinal: chunks.length,
-        ...(section.location === undefined ? {} : { location: { ...section.location } }),
+        ...(section.location === undefined
+          ? {}
+          : { location: { ...section.location } }),
       });
     }
   }
@@ -49,7 +63,10 @@ export function chunkDocument(document: ParsedDocument, chunkers: ChunkerRegistr
   return chunks;
 }
 
-export function chunkMarkdown(markdown: string, options: ChunkOptions = processingConfig.chunk): TextChunk[] {
+export function chunkMarkdown(
+  markdown: string,
+  options: ChunkOptions = processingConfig.chunk,
+): TextChunk[] {
   validateChunkOptions(options);
 
   const normalized = markdown.replace(/\r\n?/g, "\n");
@@ -61,7 +78,7 @@ export function chunkMarkdown(markdown: string, options: ChunkOptions = processi
     endOffset: number;
     headingPath: string;
     sectionId: number;
-  }
+  };
 
   const blocks: MarkdownBlock[] = [];
   const headings: string[] = [];
@@ -83,8 +100,8 @@ export function chunkMarkdown(markdown: string, options: ChunkOptions = processi
       currentLines.push(line);
       currentEnd = lineEnd;
 
-      const isClose = 
-        blockMatch && 
+      const isClose =
+        blockMatch &&
         blockMatch[1][0] === openBlock.marker &&
         blockMatch[1].length >= openBlock.length &&
         blockMatch[2].trim() === "";
@@ -117,7 +134,7 @@ export function chunkMarkdown(markdown: string, options: ChunkOptions = processi
       currentLines = [line];
       currentStart = lineStart;
       currentEnd = lineEnd;
-      openBlock = {marker: blockMatch[1][0], length: blockMatch[1].length};
+      openBlock = { marker: blockMatch[1][0], length: blockMatch[1].length };
 
       continue;
     }
@@ -145,11 +162,11 @@ export function chunkMarkdown(markdown: string, options: ChunkOptions = processi
       headings[level - 1] = title;
 
       currentHeadingPath = headings
-        .filter(title => title.length >0) 
+        .filter((title) => title.length > 0)
         .join(" > ");
-      
+
       currentLines = [];
-      
+
       continue;
     }
 
@@ -179,7 +196,7 @@ export function chunkMarkdown(markdown: string, options: ChunkOptions = processi
       startOffset: currentStart,
       endOffset: currentEnd,
       headingPath: currentHeadingPath,
-      sectionId: currentSectionId
+      sectionId: currentSectionId,
     });
   }
 
@@ -192,7 +209,10 @@ export function chunkMarkdown(markdown: string, options: ChunkOptions = processi
   function flushParagraphs(): void {
     if (paragraphStart === null) return;
 
-    for (const chunk of chunkText(normalized.slice(paragraphStart, paragraphEnd), options)) {
+    for (const chunk of chunkText(
+      normalized.slice(paragraphStart, paragraphEnd),
+      options,
+    )) {
       chunks.push({
         text: chunk.text,
         ordinal: chunks.length,
@@ -231,7 +251,10 @@ export function chunkMarkdown(markdown: string, options: ChunkOptions = processi
   return chunks;
 }
 
-export function chunkText(text: string, options: ChunkOptions = processingConfig.chunk): TextChunk[] {
+export function chunkText(
+  text: string,
+  options: ChunkOptions = processingConfig.chunk,
+): TextChunk[] {
   validateChunkOptions(options);
   const { limitWords, overlapWords } = options;
 
@@ -244,7 +267,7 @@ export function chunkText(text: string, options: ChunkOptions = processingConfig
   for (let start = 0; start < words.length; start += step) {
     const end = Math.min(start + limitWords, words.length);
     const firstWord = words[start];
-    const lastWord = words[end-1];
+    const lastWord = words[end - 1];
     const startOffset = firstWord.index!;
     const endOffset = lastWord.index! + lastWord[0].length;
 
@@ -253,7 +276,7 @@ export function chunkText(text: string, options: ChunkOptions = processingConfig
       ordinal: chunks.length,
       headingPath: "",
       startOffset,
-      endOffset
+      endOffset,
     });
 
     if (end === words.length) break;
