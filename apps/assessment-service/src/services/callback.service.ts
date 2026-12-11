@@ -4,7 +4,7 @@
  */
 
 import { ServiceError } from "../middlewares/error.middleware";
-import { assessmentRepository, AssessmentRepository } from "../repositories/assessment.repository";
+import { assessmentRepository, type AssessmentRepository } from "../repositories/assessment.repository";
 import type { CodeSubmission } from "../schemas/assessment.types";
 import type { JudgeCallbackInput } from "../schemas/assessment.zod";
 import { attemptService, AttemptService } from "./attempt.service";
@@ -63,14 +63,22 @@ export class CallbackService {
     }
 
     if (payload.status === "failed") {
-      const failed = await this.repo.updateCodeSubmission(submission.id, {
+      const outcome = await this.repo.recordJudgeResult({
+        submissionId: submission.id,
         status: "failed",
         errorMessage: payload.error ?? "Judge execution failed",
       });
+      if (!outcome) {
+        throw new ServiceError(
+          404,
+          "SUBMISSION_NOT_FOUND",
+          `Submission ${payload.submissionId} not found`
+        );
+      }
 
       await this.attempts.finalizeAttemptIfGraded(submission.attemptId);
 
-      return { submission: failed!, idempotent: false };
+      return { submission: outcome.submission, idempotent: !outcome.applied };
     }
 
     const programmingPayload = item.programmingPayload;
@@ -98,19 +106,7 @@ export class CallbackService {
       );
     }
 
-    // 1. Persist individual test case verdicts
-    await this.repo.insertTestResults(
-      submission.id,
-      payload.testResults.map((tr) => ({
-        testCaseId: tr.testCaseId,
-        status: tr.status,
-        executionMs: tr.executionMs,
-        message: tr.message,
-        hidden: tr.hidden,
-      }))
-    );
-
-    // 2. Compute final programming score using pure grading engine
+    // 1. Compute final programming score using pure grading engine
     const testSpecs: TestCaseSpec[] = programmingPayload.hiddenTestCases.map((tc) => ({
       id: tc.id,
       weight: tc.weight,
@@ -134,20 +130,42 @@ export class CallbackService {
     const finalStatus =
       payload.finalStatus === "CE" && payload.testResults.length === 0 ? "CE" : grading.finalStatus;
 
-    // 3. Atomically update submission status (single transaction once backed by PostgreSQL)
-    const judged = await this.repo.updateCodeSubmission(submission.id, {
+    // 2. Atomically persist test results and transition submission status (row-locked in PostgreSQL)
+    const outcome = await this.repo.recordJudgeResult({
+      submissionId: submission.id,
       status: "judged",
       finalStatus,
       score: grading.score,
       maxScore: item.points,
       executionMs: payload.executionMs,
       memoryKb: payload.memoryKb,
+      testResults: payload.testResults.map((tr) => ({
+        testCaseId: tr.testCaseId,
+        status: tr.status,
+        executionMs: tr.executionMs,
+        message: tr.message,
+        hidden: tr.hidden,
+      })),
     });
 
-    // 4. Roll the graded item into the attempt total and complete if fully graded
+    if (!outcome) {
+      throw new ServiceError(
+        404,
+        "SUBMISSION_NOT_FOUND",
+        `Submission ${payload.submissionId} not found`
+      );
+    }
+
+    if (!outcome.applied) {
+      console.info(
+        `[CallbackService] Concurrent idempotent hit: submission ${payload.submissionId} was already judged.`
+      );
+    }
+
+    // 3. Roll the graded item into the attempt total and complete if fully graded
     await this.attempts.finalizeAttemptIfGraded(submission.attemptId);
 
-    return { submission: judged!, idempotent: false };
+    return { submission: outcome.submission, idempotent: !outcome.applied };
   }
 }
 

@@ -13,7 +13,7 @@ import { eventPublisher, EventPublisher } from "../events/event.publisher";
 import type { ItemGradingSummary } from "../events/event.types";
 import { mapItemForLearner, type LearnerSafeItem } from "../mappers/assessment.mapper";
 import { ServiceError } from "../middlewares/error.middleware";
-import { assessmentRepository, AssessmentRepository } from "../repositories/assessment.repository";
+import { assessmentRepository, type AssessmentRepository } from "../repositories/assessment.repository";
 import type { Answer, Attempt, CodeSubmission, ProgrammingLanguage } from "../schemas/assessment.types";
 import { gradeMcq } from "./grading.service";
 import { queueService, QueueService } from "./queue.service";
@@ -347,17 +347,23 @@ export class AttemptService {
     }
     if (attempt.status === "completed") return attempt;
 
-    await this.recalculateAttemptScore(attemptId);
+    const recalculated = await this.recalculateAttemptScore(attemptId);
+    const finalScore = recalculated?.score ?? attempt.score;
     const completedAt = new Date();
-    const updated = await this.repo.updateAttempt(attemptId, {
-      status: "completed",
+    const outcome = await this.repo.completeAttemptAtomically(attemptId, {
+      score: finalScore,
       completedAt,
     });
 
-    if (!updated) {
+    if (!outcome) {
       throw new ServiceError(500, "ATTEMPT_UPDATE_FAILED", "Failed to finalize attempt");
     }
 
+    if (!outcome.transitioned) {
+      return outcome.attempt;
+    }
+
+    const updated = outcome.attempt;
     const breakdown = await this.buildBreakdown(updated);
 
     await this.publisher.publishAttemptCompleted({
@@ -420,18 +426,23 @@ export class AttemptService {
       );
     }
 
-    const submissions = await this.repo.listCodeSubmissionsByAttemptId(attemptId);
-    const pending = this.hasPendingSubmissions(submissions);
-
     await this.repo.updateAttempt(attemptId, {
       status: "submitted",
       submittedAt: new Date(),
     });
 
+    const submissions = await this.repo.listCodeSubmissionsByAttemptId(attemptId);
+    const pending = this.hasPendingSubmissions(submissions);
+
     await this.recalculateAttemptScore(attemptId);
 
     if (pending) {
       await this.repo.updateAttempt(attemptId, { status: "grading" });
+      // Re-check once after marking `grading` so a callback that raced with finish cannot strand the attempt.
+      const afterMark = await this.repo.listCodeSubmissionsByAttemptId(attemptId);
+      if (!this.hasPendingSubmissions(afterMark)) {
+        return this.completeAttempt(attemptId);
+      }
       const grading = await this.repo.findAttemptById(attemptId);
       if (!grading) {
         throw new ServiceError(404, "ATTEMPT_NOT_FOUND", "Attempt not found");

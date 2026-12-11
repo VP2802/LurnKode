@@ -12,62 +12,66 @@
  */
 
 import { Elysia } from "elysia";
-import { callbackService } from "../services/callback.service";
+import { callbackService as defaultCallbackService, type CallbackService } from "../services/callback.service";
 import { fromM6JudgeResult, judgeCallbackSchema, m6JudgeResultSchema } from "../schemas/assessment.zod";
 import { verifyInternalToken, verifyJudgeCallbackToken } from "../middlewares/auth.middleware";
 import { handleRouteError } from "../middlewares/error.middleware";
 
-export const internalJudgeRoutes = new Elysia({ prefix: "/internal" })
-  .post("/v1/judge-results", async ({ headers, body, set }) => {
-    if (!verifyJudgeCallbackToken(headers)) {
-      set.status = 401;
-      return { error: "Unauthorized: invalid judge callback token" };
-    }
+export function createInternalJudgeRoutes(callbacks: CallbackService = defaultCallbackService) {
+  return new Elysia({ prefix: "/internal" })
+    .post("/v1/judge-results", async ({ headers, body, set }) => {
+      if (!verifyJudgeCallbackToken(headers)) {
+        set.status = 401;
+        return { error: "Unauthorized: invalid judge callback token" };
+      }
 
-    const parsed = m6JudgeResultSchema.safeParse(body);
-    if (!parsed.success) {
-      set.status = 422;
-      return { error: "Invalid judge result payload", details: parsed.error.format() };
-    }
+      const parsed = m6JudgeResultSchema.safeParse(body);
+      if (!parsed.success) {
+        set.status = 422;
+        return { error: "Invalid judge result payload", details: parsed.error.format() };
+      }
 
-    try {
-      const result = await callbackService.processJudgeCallback(fromM6JudgeResult(parsed.data), {
-        requireMatchingJudgeJob: true,
-      });
-      set.status = 200;
-      return {
-        status: "success",
-        eventId: parsed.data.eventId,
-        submissionId: result.submission.id,
-        idempotent: result.idempotent,
-      };
-    } catch (err: unknown) {
-      return handleRouteError(err, set);
-    }
-  })
-  .post("/judge/callback", async ({ headers, body, set }) => {
-    // 1. Verify internal service authentication (supports X-Internal-Service-Key and X-Internal-Token)
-    if (!verifyInternalToken(headers)) {
-      set.status = 401;
-      return { error: "Unauthorized: Invalid internal service token" };
-    }
+      try {
+        const result = await callbacks.processJudgeCallback(fromM6JudgeResult(parsed.data), {
+          requireMatchingJudgeJob: true,
+        });
+        set.status = 200;
+        return {
+          status: "success",
+          eventId: parsed.data.eventId,
+          submissionId: result.submission.id,
+          idempotent: result.idempotent,
+        };
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    })
+    .post("/judge/callback", async ({ headers, body, set }) => {
+      // 1. Verify internal service authentication (supports X-Internal-Service-Key and X-Internal-Token)
+      if (!verifyInternalToken(headers)) {
+        set.status = 401;
+        return { error: "Unauthorized: Invalid internal service token" };
+      }
 
-    // 2. Validate payload contract
-    const parsed = judgeCallbackSchema.safeParse(body);
-    if (!parsed.success) {
-      set.status = 400;
-      return { error: "Invalid judge callback payload", details: parsed.error.format() };
-    }
+      // 2. Validate payload contract
+      const parsed = judgeCallbackSchema.safeParse(body);
+      if (!parsed.success) {
+        set.status = 400;
+        return { error: "Invalid judge callback payload", details: parsed.error.format() };
+      }
 
-    try {
-      const result = await callbackService.processJudgeCallback(parsed.data);
-      set.status = 200;
-      return {
-        status: "success",
-        submissionId: result.submission.id,
-        idempotent: result.idempotent,
-      };
-    } catch (err: unknown) {
-      return handleRouteError(err, set);
-    }
-  });
+      try {
+        const result = await callbacks.processJudgeCallback(parsed.data);
+        set.status = 200;
+        return {
+          status: "success",
+          submissionId: result.submission.id,
+          idempotent: result.idempotent,
+        };
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    });
+}
+
+export const internalJudgeRoutes = createInternalJudgeRoutes();

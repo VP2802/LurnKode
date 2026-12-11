@@ -6,26 +6,35 @@ services:
     container_name: lurnkode-assessment-service
     restart: unless-stopped
     ports:
-      - "4003:4003"
+      - "${M3_PORT:-4003}:4003"
     environment:
-      - NODE_ENV=development
+      - NODE_ENV=${NODE_ENV:-development}
       - PORT=4003
       - HOST=0.0.0.0
-      - DATABASE_URL=postgresql://postgres:postgres@postgres-assessment:5432/lurnkode_assessment?schema=public
+      - ASSESSMENT_STORAGE=${ASSESSMENT_STORAGE:-postgres}
+      - DATABASE_URL=postgresql://postgres:postgres@postgres-assessment:5432/lurnkode_assessment
       - REDIS_URL=redis://redis-assessment:6379
-      - INTERNAL_SERVICE_TOKEN=m3-internal-secret-token
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-m3-internal-secret-token}
       # M1 + M2 run in the main stack's `api` container (repo-root docker-compose.yml).
-      - M1_JWKS_URL=http://api:8000/.well-known/jwks.json
-      - M2_COURSE_SERVICE_URL=http://api:8000
-      - M2_REQUEST_TIMEOUT_MS=2000
-      - M2_INTERNAL_SERVICE_KEY=lurnkode_internal_secret_key_m4
+      - M1_JWKS_URL=${M1_JWKS_URL:-http://api:8000/.well-known/jwks.json}
+      - M2_COURSE_SERVICE_URL=${M2_COURSE_SERVICE_URL:-http://api:8000}
+      - M2_REQUEST_TIMEOUT_MS=${M2_REQUEST_TIMEOUT_MS:-2000}
+      - M2_INTERNAL_SERVICE_KEY=${M2_INTERNAL_SERVICE_KEY:-lurnkode_internal_secret_key_m4}
+      - TRUST_GATEWAY_HEADERS=${TRUST_GATEWAY_HEADERS:-true}
       # M6 judge (m6-judge/). Defaults connect to M6 on lurnkode-network; set JUDGE_API_URL="" to use scripts/fake-judge.ts.
-      - JUDGE_API_URL=${JUDGE_API_URL:-http://judge-api:4000}
+      - JUDGE_API_URL=${JUDGE_API_URL-http://judge-api:4000}
       - JUDGE_API_TOKEN=${JUDGE_API_TOKEN:-dev-m3-token}
       - JUDGE_CALLBACK_TOKEN=${JUDGE_CALLBACK_TOKEN:-dev-callback-token}
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e 'fetch(\"http://127.0.0.1:4003/health/ready\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     depends_on:
-      - postgres-assessment
-      - redis-assessment
+      postgres-assessment:
+        condition: service_healthy
+      redis-assessment:
+        condition: service_healthy
     networks:
       - assessment-internal
       - lurnkode-network
@@ -39,9 +48,14 @@ services:
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=lurnkode_assessment
     ports:
-      - "5433:5432"
+      - "${M3_PG_PORT:-5433}:5432"
     volumes:
       - postgres_assessment_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lurnkode_assessment"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     networks:
       - assessment-internal
 
@@ -50,9 +64,14 @@ services:
     container_name: lurnkode-redis-assessment
     restart: unless-stopped
     ports:
-      - "6380:6379"
+      - "${M3_REDIS_PORT:-6380}:6379"
     volumes:
       - redis_assessment_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     networks:
       - assessment-internal
 
@@ -64,7 +83,7 @@ networks:
   # M3's own database and Redis stay private to the service.
   assessment-internal:
     driver: bridge
-  # Created by the main stack (repo-root docker-compose.yml); joining it lets M3 reach `api` (M1/M2).
+  # Created by the main stack (repo-root docker-compose.yml); joining it lets M3 reach `api` (M1/M2) and `judge-api` (M6).
   # Start the main stack first, or create the network once: docker network create lurnkode-network
   lurnkode-network:
     name: lurnkode-network

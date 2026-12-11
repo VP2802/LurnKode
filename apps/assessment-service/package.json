@@ -10,22 +10,30 @@
     "dev": "bun --watch src/index.ts",
     "test": "bun test",
     "test:watch": "bun test --watch",
-    "typecheck": "bun check",
+    "test:unit": "bun test src/tests/unit",
+    "test:db": "ASSESSMENT_DB_TESTS=1 bun test src/tests/integration/drizzle.repository.integration.test.ts",
+    "test:e2e": "LIVE_E2E=1 bun test src/tests/e2e",
+    "test:coverage": "bun test --coverage",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "bunx drizzle-kit generate",
+    "db:migrate": "bun run src/db/migrate.ts",
+    "db:push": "bunx drizzle-kit push",
+    "db:studio": "bunx drizzle-kit studio",
     "seed": "bun run scripts/seed-assessment.ts",
     "fake-judge": "bun run scripts/fake-judge.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "drizzle-kit": "^0.30.6",
+    "typescript": "^5.7.3",
     "vitest": "^5.0.3"
-  },
-  "peerDependencies": {
-    "typescript": "^7"
   },
   "dependencies": {
     "@elysiajs/cors": "^1.4.2",
     "drizzle-orm": "^0.38.4",
     "elysia": "^1.2.25",
     "jose": "5.10.0",
+    "postgres": "^3.4.5",
     "zod": "^4.6.5"
   }
 }

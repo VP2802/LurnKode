@@ -2,18 +2,26 @@
  * @file src/index.ts
  * @description Bootstrap entry point for M3 Assessment Microservice.
  *
- * Runs an ElysiaJS HTTP application on Bun runtime.
- * Exposes Instructor, Learner, Internal Judge Callback, and Health Check APIs.
+ * Runs Drizzle PostgreSQL migrations automatically on startup (when backed by
+ * PostgreSQL), seeds development demo data idempotently, and starts the
+ * ElysiaJS HTTP server on Bun.
  */
 
 import { env } from "./config/env";
 import { app } from "./app";
+import { closeDatabaseConnection } from "./db";
+import { runMigrations } from "./db/migrate";
 import {
   seedAssessment,
   DEMO_ASSESSMENT_ID,
   DEMO_MCQ_ITEM_ID,
   DEMO_CODE_ITEM_ID,
 } from "../scripts/seed-assessment";
+
+if (env.ASSESSMENT_STORAGE === "postgres") {
+  await runMigrations(env.DATABASE_URL);
+  console.info("🗄️  PostgreSQL migrations applied (Drizzle ORM).");
+}
 
 // Auto-seed demo quiz in development so the service is ready for demo out-of-the-box
 if (env.NODE_ENV !== "production") {
@@ -26,7 +34,7 @@ app.listen({
 });
 
 console.info(
-  `🚀 Assessment Microservice (M3) running at http://${app.server?.hostname}:${app.server?.port}`
+  `🚀 Assessment Microservice (M3) running at http://${app.server?.hostname}:${app.server?.port} (storage: ${env.ASSESSMENT_STORAGE})`
 );
 
 if (env.NODE_ENV !== "production") {
@@ -37,5 +45,19 @@ if (env.NODE_ENV !== "production") {
     `   - Start Attempt URL:   http://${app.server?.hostname}:${app.server?.port}/learner/assessments/${DEMO_ASSESSMENT_ID}/attempts`
   );
 }
+
+const shutdown = async (signal: string) => {
+  console.info(`[M3] Received ${signal}; shutting down gracefully...`);
+  try {
+    await app.stop();
+  } catch {
+    // ignore if already stopped
+  }
+  await closeDatabaseConnection();
+  process.exit(0);
+};
+
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
 export type { App } from "./app";

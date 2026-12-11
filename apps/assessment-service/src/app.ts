@@ -9,43 +9,56 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { ServiceError } from "./middlewares/error.middleware";
-import { healthRoutes } from "./routes/health.routes";
-import { instructorRoutes } from "./routes/instructor.assessment.routes";
-import { learnerRoutes } from "./routes/learner.assessment.routes";
-import { internalJudgeRoutes } from "./routes/internal.judge.routes";
+import { createHealthRoutes, type HealthRoutesOptions } from "./routes/health.routes";
+import { createInstructorRoutes } from "./routes/instructor.assessment.routes";
+import { createLearnerRoutes } from "./routes/learner.assessment.routes";
+import { createInternalJudgeRoutes } from "./routes/internal.judge.routes";
+import type { AssessmentService } from "./services/assessment.service";
+import type { AttemptService } from "./services/attempt.service";
+import type { CallbackService } from "./services/callback.service";
 
-export const app = new Elysia()
-  .use(cors())
-  .use(healthRoutes)
-  .use(instructorRoutes)
-  .use(learnerRoutes)
-  .use(internalJudgeRoutes)
-  .get("/", () => ({
-    name: "LurnKode Assessment Microservice (M3)",
-    version: "1.0.0",
-    docs: "/swagger",
-    health: "/health/live",
-  }))
-  .onError(({ error, code, set }) => {
-    if (error instanceof ServiceError) {
-      set.status = error.statusCode;
-      return { error: error.message };
-    }
+export interface CreateAppOptions {
+  assessmentService?: AssessmentService;
+  attemptService?: AttemptService;
+  callbackService?: CallbackService;
+  health?: HealthRoutesOptions;
+}
 
-    if (code === "NOT_FOUND") {
-      set.status = 404;
-      return { error: "Not Found" };
-    }
+export function createApp(options: CreateAppOptions = {}) {
+  return new Elysia()
+    .use(cors())
+    .use(createHealthRoutes(options.health))
+    .use(createInstructorRoutes(options.assessmentService))
+    .use(createLearnerRoutes(options.assessmentService, options.attemptService))
+    .use(createInternalJudgeRoutes(options.callbackService))
+    .get("/", () => ({
+      name: "LurnKode Assessment Microservice (M3)",
+      version: "1.0.0",
+      health: "/health/live",
+      ready: "/health/ready",
+    }))
+    .onError(({ error, code, set }) => {
+      if (error instanceof ServiceError) {
+        set.status = error.statusCode;
+        return { error: error.message };
+      }
 
-    if (code === "PARSE" || code === "VALIDATION") {
-      set.status = 400;
-      return { error: "Invalid request" };
-    }
+      if (code === "NOT_FOUND") {
+        set.status = 404;
+        return { error: "Not Found" };
+      }
 
-    console.error("[Unhandled application error]", error);
-    set.status = 500;
-    return { error: "Internal server error" };
-  });
+      if (code === "PARSE" || code === "VALIDATION") {
+        set.status = 400;
+        return { error: "Invalid request" };
+      }
 
+      console.error("[Unhandled application error]", error);
+      set.status = 500;
+      return { error: "Internal server error" };
+    });
+}
+
+export const app = createApp();
 export type App = typeof app;
 export default app;
