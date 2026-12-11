@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LessonContentCard } from "@/components/learn/lesson-content-card";
 // import { LessonSubmissionCard } from "@/components/learn/lesson-submission-card";
 import { LessonQuizCard } from "@/components/learn/lesson-quiz-card";
+import { LessonAiTutor } from "@/components/learn/lesson-ai-tutor";
 import { LessonSwitcher } from "@/components/learn/lesson-switcher";
 import { enrollmentsApi } from "@/lib/api";
 import { Course, Lesson, User, Material } from "@/lib/db/schema";
@@ -159,6 +160,13 @@ export function LearningView({
                 setIsCompleted(true);
               }
             }}
+          />
+
+          {/* Course-grounded AI Tutor (M4 RAG via M1 Gateway) */}
+          <LessonAiTutor
+            courseId={course.id}
+            courseTitle={course.title}
+            lessonTitle={lesson.title}
           />
 
           {/* Temporarily commented out manual submission & mode switcher

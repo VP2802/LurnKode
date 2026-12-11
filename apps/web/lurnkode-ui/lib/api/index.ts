@@ -6,3 +6,4 @@ export * from "./enrollments";
 export * from "./interactions";
 export * from "./adapters";
 export * from "./assessments";
+export * from "./rag";

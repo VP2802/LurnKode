@@ -1,7 +1,10 @@
 /**
  * @file lib/api/assessments.ts
- * @description Client adapter connecting LurnKode Web UI (M5) with the M3 Assessment Microservice (port 4003).
+ * @description Client adapter connecting LurnKode Web UI (M5) with M3 Assessment Microservice
+ * through the M1 API Gateway (`/api/backend/api/v1/assessments/*`) using real M1 Bearer JWTs.
  */
+
+import { apiClient } from "./client";
 
 export interface LiveAssessmentOption {
   id: string;
@@ -24,22 +27,56 @@ export interface LiveAssessmentItem {
   };
   programmingPayload?: {
     language: string;
-    starterCode: string;
+    starterCode?: string;
     limits: { cpu: number; memoryMb: number; timeoutMs: number };
-    sampleTestCases: Array<{ id: string; input: string; expectedOutput: string }>;
+    sampleTestCases?: Array<{ id: string; input: string; expectedOutput: string }>;
   };
+}
+
+export interface LiveAssessmentSummary {
+  id: string;
+  courseId: string;
+  title: string;
+  description?: string;
+  status?: string;
+  maxAttempts?: number;
+  timeLimitSec?: number;
+  createdAt?: string;
+  items?: LiveAssessmentItem[];
 }
 
 export interface LiveAssessmentAttempt {
   id: string;
   assessmentId: string;
   userId: string;
-  status: "in_progress" | "grading" | "completed" | "abandoned";
+  status: "in_progress" | "submitted" | "grading" | "completed" | "failed" | "abandoned";
   score: number;
   maxScore: number;
   startedAt: string;
   submittedAt?: string | null;
   completedAt?: string | null;
+}
+
+export interface LiveAttemptDetail {
+  attempt: LiveAssessmentAttempt;
+  answers?: Array<{
+    itemId: string;
+    selectedOptionIds: string[];
+    pointsAwarded?: number;
+    score?: number;
+    isCorrect?: boolean;
+  }>;
+  submissions?: Array<{
+    id: string;
+    itemId: string;
+    language: string;
+    status: string;
+    finalStatus?: string | null;
+    score?: number;
+    maxScore?: number;
+    error?: string | null;
+    judgeJobId?: string | null;
+  }>;
 }
 
 export interface StartAttemptResponse {
@@ -48,12 +85,14 @@ export interface StartAttemptResponse {
 }
 
 export interface SubmitMcqResponse {
-  attemptId: string;
+  attemptId?: string;
   itemId: string;
-  selectedOptionIds: string[];
-  score: number;
-  maxScore: number;
-  status: "correct" | "incorrect";
+  selectedOptionIds?: string[];
+  score?: number;
+  pointsAwarded?: number;
+  maxScore?: number;
+  status?: "correct" | "incorrect";
+  isCorrect?: boolean;
 }
 
 export interface SubmitCodeResponse {
@@ -61,78 +100,108 @@ export interface SubmitCodeResponse {
   attemptId: string;
   itemId: string;
   language: string;
-  sourceCode: string;
+  sourceCode?: string;
   status: "queued" | "grading" | "completed" | "failed";
-  score: number;
-  maxScore: number;
-  finalStatus?: string;
+  score?: number;
+  maxScore?: number;
+  finalStatus?: string | null;
+  judgeJobId?: string | null;
 }
 
-const DEFAULT_ASSESSMENT_API_URL = "http://localhost:4003";
-
-export function getAssessmentApiBaseUrl(): string {
-  if (typeof window === "undefined") {
-    return (
-      process.env.INTERNAL_ASSESSMENT_API_URL?.replace(/\/+$/, "") ||
-      process.env.NEXT_PUBLIC_ASSESSMENT_API_URL?.replace(/\/+$/, "") ||
-      DEFAULT_ASSESSMENT_API_URL
-    );
-  }
-  return (
-    process.env.NEXT_PUBLIC_ASSESSMENT_API_URL?.replace(/\/+$/, "") ||
-    DEFAULT_ASSESSMENT_API_URL
-  );
+export interface CreateAssessmentPayload {
+  courseId: string;
+  title: string;
+  description?: string;
+  maxAttempts?: number;
+  timeLimitSec?: number;
 }
 
-const DEFAULT_USER = {
-  userId: "2452248",
-  role: "learner",
-  email: "dat.nguyen@example.com",
-};
+export type AddAssessmentItemPayload =
+  | {
+      type: "mcq";
+      title: string;
+      prompt: string;
+      points: number;
+      sortOrder: number;
+      mcqPayload: {
+        mcqType: "single" | "multiple";
+        options: Array<{ id: string; text: string }>;
+        correctOptionIds: string[];
+      };
+    }
+  | {
+      type: "programming";
+      title: string;
+      prompt: string;
+      points: number;
+      sortOrder: number;
+      programmingPayload: {
+        language: "python" | "cpp";
+        starterCode?: string;
+        limits: { cpu: number; memoryMb: number; timeoutMs: number };
+        hiddenTestCases: Array<{
+          id: string;
+          input: string;
+          expectedOutput: string;
+          hidden: boolean;
+          weight: number;
+        }>;
+      };
+    };
+
+const GW_PREFIX = "/api/v1/assessments";
 
 export const assessmentsApi = {
   /**
-   * Fetches published assessments for a given course ID.
+   * Fetches published assessments for a given course ID via M1 Gateway.
    */
-  async getByCourse(courseId: string) {
+  async getByCourse(courseId: string): Promise<LiveAssessmentSummary | null> {
     try {
-      const base = getAssessmentApiBaseUrl();
-      const res = await fetch(`${base}/learner/assessments/course/${encodeURIComponent(courseId)}`, {
-        headers: { "Content-Type": "application/json" },
-      });
-      if (!res.ok) return null;
-      const list = await res.json();
-      return Array.isArray(list) && list.length > 0 ? list[0] : null;
+      const list = await apiClient<LiveAssessmentSummary[]>(
+        `${GW_PREFIX}/learner/assessments/course/${encodeURIComponent(courseId)}`
+      );
+      if (!Array.isArray(list) || list.length === 0) return null;
+      const published = list.filter((a) => !a.status || a.status === "published");
+      return published[published.length - 1] ?? list[list.length - 1] ?? null;
     } catch (err) {
-      console.warn("[assessmentsApi.getByCourse] Failed to reach M3:", err);
+      console.warn("[assessmentsApi.getByCourse] Failed to reach M3 via M1 Gateway:", err);
       return null;
     }
   },
 
   /**
-   * Starts a new attempt for a published assessment.
+   * Fetches sanitized assessment metadata + items for learner preview.
    */
-  async startAttempt(
-    assessmentId: string,
-    user = DEFAULT_USER
-  ): Promise<StartAttemptResponse> {
-    const base = getAssessmentApiBaseUrl();
-    const res = await fetch(`${base}/learner/assessments/${encodeURIComponent(assessmentId)}/attempts`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-user-id": user.userId,
-        "x-user-role": user.role,
-        "x-user-email": user.email,
-      },
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `HTTP ${res.status}`);
+  async getAssessment(assessmentId: string): Promise<LiveAssessmentSummary | null> {
+    try {
+      return await apiClient<LiveAssessmentSummary>(
+        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}`
+      );
+    } catch (err) {
+      console.warn("[assessmentsApi.getAssessment] Failed:", err);
+      return null;
     }
+  },
 
-    return res.json();
+  /**
+   * Starts a new attempt for a published assessment using the logged-in learner's M1 JWT.
+   */
+  async startAttempt(assessmentId: string): Promise<StartAttemptResponse> {
+    return apiClient<StartAttemptResponse>(
+      `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}/attempts`,
+      { method: "POST", body: JSON.stringify({}) }
+    );
+  },
+
+  /**
+   * Retrieves attempt status, MCQ answers, and async M6 code submission verdicts.
+   */
+  async getAttempt(attemptId: string): Promise<LiveAttemptDetail> {
+    const raw = await apiClient<LiveAttemptDetail | LiveAssessmentAttempt>(
+      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}`
+    );
+    if ("attempt" in raw && raw.attempt) return raw;
+    return { attempt: raw as LiveAssessmentAttempt };
   },
 
   /**
@@ -141,82 +210,75 @@ export const assessmentsApi = {
   async submitMcq(
     attemptId: string,
     itemId: string,
-    selectedOptionIds: string[],
-    user = DEFAULT_USER
+    selectedOptionIds: string[]
   ): Promise<SubmitMcqResponse> {
-    const base = getAssessmentApiBaseUrl();
-    const res = await fetch(`${base}/learner/attempts/${encodeURIComponent(attemptId)}/answers`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-user-id": user.userId,
-        "x-user-role": user.role,
-        "x-user-email": user.email,
-      },
-      body: JSON.stringify({ itemId, selectedOptionIds }),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `HTTP ${res.status}`);
-    }
-
-    return res.json();
+    return apiClient<SubmitMcqResponse>(
+      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/answers`,
+      {
+        method: "POST",
+        body: JSON.stringify({ itemId, selectedOptionIds }),
+      }
+    );
   },
 
   /**
-   * Submits code for asynchronous grading by the Judge worker.
+   * Submits code for asynchronous grading by the M6 Judge worker.
    */
   async submitCode(
     attemptId: string,
     itemId: string,
     language: string,
-    sourceCode: string,
-    user = DEFAULT_USER
+    sourceCode: string
   ): Promise<SubmitCodeResponse> {
-    const base = getAssessmentApiBaseUrl();
-    const res = await fetch(`${base}/learner/attempts/${encodeURIComponent(attemptId)}/code-submissions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-user-id": user.userId,
-        "x-user-role": user.role,
-        "x-user-email": user.email,
-      },
-      body: JSON.stringify({ itemId, language, sourceCode }),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `HTTP ${res.status}`);
-    }
-
-    return res.json();
+    return apiClient<SubmitCodeResponse>(
+      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/code-submissions`,
+      {
+        method: "POST",
+        body: JSON.stringify({ itemId, language, sourceCode }),
+      }
+    );
   },
 
   /**
-   * Finishes an attempt and computes the final score.
+   * Finishes an attempt and triggers score computation (or enters `grading` while M6 runs).
    */
-  async finishAttempt(
-    attemptId: string,
-    user = DEFAULT_USER
-  ): Promise<LiveAssessmentAttempt> {
-    const base = getAssessmentApiBaseUrl();
-    const res = await fetch(`${base}/learner/attempts/${encodeURIComponent(attemptId)}/finish`, {
+  async finishAttempt(attemptId: string): Promise<LiveAssessmentAttempt> {
+    return apiClient<LiveAssessmentAttempt>(
+      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/finish`,
+      { method: "POST", body: JSON.stringify({}) }
+    );
+  },
+
+  /**
+   * Instructor: Creates a draft assessment on M3 via M1 Gateway.
+   */
+  async createAssessment(payload: CreateAssessmentPayload): Promise<LiveAssessmentSummary> {
+    return apiClient<LiveAssessmentSummary>(`${GW_PREFIX}/instructor/assessments`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-user-id": user.userId,
-        "x-user-role": user.role,
-        "x-user-email": user.email,
-      },
+      body: JSON.stringify(payload),
     });
+  },
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `HTTP ${res.status}`);
-    }
+  /**
+   * Instructor: Adds an MCQ or Programming item to a draft assessment.
+   */
+  async addItem(assessmentId: string, payload: AddAssessmentItemPayload): Promise<LiveAssessmentItem> {
+    return apiClient<LiveAssessmentItem>(
+      `${GW_PREFIX}/instructor/assessments/${encodeURIComponent(assessmentId)}/items`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
 
-    return res.json();
+  /**
+   * Instructor: Publishes a draft assessment so enrolled learners can attempt it.
+   */
+  async publishAssessment(assessmentId: string): Promise<LiveAssessmentSummary> {
+    return apiClient<LiveAssessmentSummary>(
+      `${GW_PREFIX}/instructor/assessments/${encodeURIComponent(assessmentId)}/publish`,
+      { method: "POST", body: JSON.stringify({}) }
+    );
   },
 };

@@ -8,7 +8,7 @@ import { assessmentService } from "../src/services/assessment.service";
 export const DEMO_ASSESSMENT_ID = "a0000000-0000-4000-8000-000000000001";
 export const DEMO_MCQ_ITEM_ID = "b0000000-0000-4000-8000-000000000001";
 export const DEMO_CODE_ITEM_ID = "c0000000-0000-4000-8000-000000000001";
-export const DEMO_COURSE_ID = "c4b184f4-5df6-48b2-b5e2-2a7e7be28f11";
+export const DEMO_COURSE_ID = "5ab8a10c-1b24-4bf3-9b73-af62b10c7b83";
 
 export async function seedAssessment() {
   const existing = await assessmentService.getAssessment(DEMO_ASSESSMENT_ID);

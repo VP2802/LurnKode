@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Quiz, QuizQuestion, QuestionType, ChapterWithLessons } from "@/lib/db/schema";
 import { mockDb } from "@/lib/db/mock-db";
+import { assessmentsApi } from "@/lib/api";
 
 interface QuizBuilderDialogProps {
   courseId: string;
@@ -175,7 +176,9 @@ export function QuizBuilderDialog({
     );
   };
 
-  const handleSave = () => {
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSave = async () => {
     if (!title.trim()) {
       alert("Vui lòng nhập tiêu đề bài trắc nghiệm.");
       setActiveTab("settings");
@@ -195,8 +198,80 @@ export function QuizBuilderDialog({
       }
     }
 
+    setIsSaving(true);
+    let liveAssessmentId = initialQuiz?.id;
+    try {
+      const created = await assessmentsApi.createAssessment({
+        courseId,
+        title: title.trim(),
+        description: description.trim() || undefined,
+        maxAttempts: Math.max(1, Number(maxAttempts) || 3),
+        timeLimitSec: Math.max(60, (Number(timeLimit) || 15) * 60),
+      });
+      liveAssessmentId = created.id;
+
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i];
+        const itemTitle = q.prompt.trim().slice(0, 80) || `Question ${i + 1}`;
+        if (q.type === "programming") {
+          const lang = q.programming_payload?.language === "cpp" ? "cpp" : "python";
+          const rawCases = q.programming_payload?.sample_test_cases ?? [];
+          const testCases =
+            rawCases.length > 0
+              ? rawCases.map((tc, idx) => ({
+                  id: tc.id || `tc_${idx + 1}`,
+                  input: tc.input ?? "",
+                  expectedOutput: tc.expectedOutput ?? "",
+                  hidden: false,
+                  weight: 1,
+                }))
+              : [{ id: "tc_1", input: "", expectedOutput: "", hidden: false, weight: 1 }];
+          await assessmentsApi.addItem(created.id, {
+            type: "programming",
+            title: itemTitle.length >= 3 ? itemTitle : `Code ${i + 1}`,
+            prompt: q.prompt.trim() || itemTitle,
+            points: Math.max(1, Number(q.points) || 10),
+            sortOrder: i + 1,
+            programmingPayload: {
+              language: lang,
+              starterCode: q.programming_payload?.starter_code || "",
+              limits: {
+                cpu: Math.min(1, q.programming_payload?.limits?.cpu ?? 1),
+                memoryMb: Math.min(128, q.programming_payload?.limits?.memoryMb ?? 128),
+                timeoutMs: Math.min(3000, q.programming_payload?.limits?.timeoutMs ?? 3000),
+              },
+              hiddenTestCases: testCases,
+            },
+          });
+        } else {
+          const correctIds = q.options.filter((o) => o.is_correct).map((o) => o.id);
+          await assessmentsApi.addItem(created.id, {
+            type: "mcq",
+            title: itemTitle.length >= 3 ? itemTitle : `MCQ ${i + 1}`,
+            prompt: q.prompt.trim() || itemTitle,
+            points: Math.max(1, Number(q.points) || 5),
+            sortOrder: i + 1,
+            mcqPayload: {
+              mcqType: q.type === "multiple_choice" ? "multiple" : "single",
+              options: q.options.map((o) => ({ id: o.id, text: o.text.trim() || o.id })),
+              correctOptionIds: q.type === "multiple_choice" ? correctIds : [correctIds[0]],
+            },
+          });
+        }
+      }
+
+      await assessmentsApi.publishAssessment(created.id);
+    } catch (err) {
+      console.warn("[QuizBuilderDialog] Failed to publish to live M3 via M1 Gateway:", err);
+      alert(
+        `Lưu vào M3 thất bại (${err instanceof Error ? err.message : String(err)}). Vẫn lưu tạm vào local studio.`
+      );
+    } finally {
+      setIsSaving(false);
+    }
+
     const savedQuiz = mockDb.saveQuiz({
-      id: initialQuiz?.id,
+      id: liveAssessmentId,
       course_id: courseId,
       lesson_id: lessonId || undefined,
       title: title.trim(),
