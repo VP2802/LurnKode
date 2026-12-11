@@ -153,9 +153,7 @@ function LessonQuizCardContent({
   // Taking state
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
-  const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({
-    "c0000000-0000-4000-8000-000000000001": "def is_palindrome(s: str) -> bool:\n    return s == s[::-1]\n",
-  });
+  const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [timeSpent, setTimeSpent] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -892,7 +890,10 @@ function LessonQuizCardContent({
                     <div className="space-y-2 pl-6 pt-1">
                       {q.options.map((opt, optIdx) => {
                         const isChosen = userAnswers.includes(opt.id);
-                        const isRightAnswer = opt.is_correct;
+                        const isRightAnswer =
+                          opt.is_correct ||
+                          (feedback?.correct_answers?.includes(opt.id) ?? false) ||
+                          (isCorrect && isChosen);
                         const letter = String.fromCharCode(65 + optIdx);
 
                         let optStyle = "border-border bg-background text-foreground";
