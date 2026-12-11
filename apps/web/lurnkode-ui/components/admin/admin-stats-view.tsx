@@ -91,19 +91,19 @@ export function AdminStatsView() {
     {
       label: "Total Enrollments",
       value: stats?.totalEnrollments ?? 0,
-      sub: `${stats?.activeEnrollments ?? 0} active`,
+      sub: "Across all courses",
       icon: Users,
     },
     {
       label: "Completed Enrollments",
       value: stats?.completedEnrollments ?? 0,
-      sub: `${Math.round(stats?.completionRate ?? 0)}% completion rate`,
+      sub: "Learners reaching final lesson",
       icon: CheckCircle2,
     },
     {
-      label: "Average Progress",
-      value: `${Math.round(stats?.averageProgress ?? 0)}%`,
-      sub: "Across all active learners",
+      label: "Completion Rate",
+      value: `${stats?.completionRate ?? 0}%`,
+      sub: "Overall course completion",
       icon: TrendingUp,
     },
   ];
@@ -146,6 +146,48 @@ export function AdminStatsView() {
           );
         })}
       </div>
+
+      {stats?.courses && stats.courses.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-base font-semibold text-foreground">
+            Course Breakdown
+          </h3>
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Course</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 text-right font-medium">Enrollments</th>
+                  <th className="px-4 py-3 text-right font-medium">Completed</th>
+                  <th className="px-4 py-3 text-right font-medium">Completion Rate</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {stats.courses.map((course) => (
+                  <tr key={course.courseId} className="hover:bg-muted/30">
+                    <td className="px-4 py-3 font-medium text-foreground">
+                      {course.title}
+                    </td>
+                    <td className="px-4 py-3 capitalize text-muted-foreground">
+                      {course.status}
+                    </td>
+                    <td className="px-4 py-3 text-right text-foreground">
+                      {course.enrollmentCount}
+                    </td>
+                    <td className="px-4 py-3 text-right text-foreground">
+                      {course.completedCount}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium text-foreground">
+                      {course.completionRate}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

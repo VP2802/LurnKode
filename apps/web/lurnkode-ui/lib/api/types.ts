@@ -531,20 +531,16 @@ export interface BackendRagConversation {
 
 export interface CreateRagConversationPayload {
   courseId: string;
-  lessonId?: string;
   title?: string;
 }
 
 export interface ListRagConversationsQuery {
-  courseId?: string;
-  lessonId?: string;
-  page?: number;
   limit?: number;
+  offset?: number;
 }
 
 export interface SendRagMessagePayload {
-  content: string;
-  lessonId?: string;
+  question: string;
 }
 
 export interface SendRagMessageResponse {

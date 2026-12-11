@@ -21,7 +21,7 @@ function RouteGuardContent({ children }: { children: React.ReactNode }) {
     !isLoading &&
     ((!user && (isRoot || !isPublic)) ||
       (Boolean(user) && (isRoot || isPublic)) ||
-      (user?.role === "Learner" && isInstructorRoute) ||
+      (Boolean(user) && user?.role !== "Instructor" && isInstructorRoute) ||
       (Boolean(user) && user?.role !== "Admin" && isAdminRoute));
 
   useEffect(() => {
@@ -38,8 +38,8 @@ function RouteGuardContent({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (user?.role === "Learner" && isInstructorRoute) {
-      router.replace("/course/catalog");
+    if (user && user.role !== "Instructor" && isInstructorRoute) {
+      router.replace(getDefaultRouteForRole(user.role));
       return;
     }
 

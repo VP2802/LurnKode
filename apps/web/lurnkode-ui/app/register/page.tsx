@@ -126,7 +126,6 @@ export default function RegisterPage() {
               type="text"
               autoComplete="name"
               required
-              autoComplete="off"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="e.g. John Doe"
@@ -148,7 +147,6 @@ export default function RegisterPage() {
               type="email"
               autoComplete="email"
               required
-              autoComplete="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
@@ -170,7 +168,6 @@ export default function RegisterPage() {
               type="password"
               autoComplete="new-password"
               required
-              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••••"
@@ -192,7 +189,6 @@ export default function RegisterPage() {
               type="password"
               autoComplete="new-password"
               required
-              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••••••"

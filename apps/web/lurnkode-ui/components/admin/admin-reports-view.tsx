@@ -27,6 +27,7 @@ export function AdminReportsView() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<BackendModerationReport | null>(null);
+  const [resolutionNote, setResolutionNote] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -69,11 +70,18 @@ export function AdminReportsView() {
     };
   }, [page, statusFilter, reloadKey]);
 
-  const handleStatusChange = async (reportId: string, newStatus: ReportStatus) => {
+  const handleStatusChange = async (
+    reportId: string,
+    newStatus: ReportStatus,
+    note?: string
+  ) => {
     setActionError(null);
     setUpdatingId(reportId);
     try {
-      const updated = await reportsApi.updateStatus(reportId, { status: newStatus });
+      const updated = await reportsApi.updateStatus(reportId, {
+        status: newStatus,
+        ...(note !== undefined ? { resolutionNote: note } : {}),
+      });
       setReports((prev) => prev.map((r) => (r.id === reportId ? updated : r)));
       if (selectedReport?.id === reportId) {
         setSelectedReport(updated);
@@ -199,11 +207,15 @@ export function AdminReportsView() {
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
-                      onClick={() =>
-                        setSelectedReport(
-                          selectedReport?.id === report.id ? null : report
-                        )
-                      }
+                      onClick={() => {
+                        if (selectedReport?.id === report.id) {
+                          setSelectedReport(null);
+                          setResolutionNote("");
+                        } else {
+                          setSelectedReport(report);
+                          setResolutionNote(report.resolutionNote ?? "");
+                        }
+                      }}
                       className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
                     >
                       {selectedReport?.id === report.id ? "Hide" : "Details"}
@@ -217,14 +229,17 @@ export function AdminReportsView() {
       )}
 
       {selectedReport && (
-        <div className="rounded-lg border border-border bg-card p-5 space-y-2">
+        <div className="rounded-lg border border-border bg-card p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-foreground">
               Report Details ({selectedReport.id})
             </h3>
             <button
               type="button"
-              onClick={() => setSelectedReport(null)}
+              onClick={() => {
+                setSelectedReport(null);
+                setResolutionNote("");
+              }}
               className="text-xs text-muted-foreground hover:text-foreground"
             >
               Close
@@ -234,6 +249,39 @@ export function AdminReportsView() {
             Target: {selectedReport.targetType} · {selectedReport.targetId}
           </p>
           <p className="text-sm text-foreground">{selectedReport.reason}</p>
+          {selectedReport.details && (
+            <p className="text-xs text-muted-foreground">
+              {selectedReport.details}
+            </p>
+          )}
+          <div className="pt-2 border-t border-border space-y-2">
+            <label className="block text-xs font-medium text-muted-foreground">
+              Resolution Note
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                value={resolutionNote}
+                onChange={(e) => setResolutionNote(e.target.value)}
+                placeholder="Add optional resolution note..."
+                className="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+              <button
+                type="button"
+                disabled={updatingId === selectedReport.id}
+                onClick={() =>
+                  handleStatusChange(
+                    selectedReport.id,
+                    selectedReport.status,
+                    resolutionNote.trim() || undefined
+                  )
+                }
+                className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              >
+                {updatingId === selectedReport.id ? "Saving..." : "Save Note"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

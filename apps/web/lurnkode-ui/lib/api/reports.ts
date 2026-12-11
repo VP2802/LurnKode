@@ -30,7 +30,7 @@ export const reportsApi = {
     status?: ReportStatus;
     targetType?: ReportTargetType;
   }): Promise<{ data: BackendModerationReport[]; meta?: ApiMeta }> {
-    return apiClientWithMeta<BackendModerationReport[]>("/api/v1/reports", {
+    return apiClientWithMeta<BackendModerationReport[]>("/api/v1/admin/reports", {
       query,
     });
   },
@@ -42,7 +42,7 @@ export const reportsApi = {
     reportId: string,
     payload: UpdateModerationReportPayload
   ): Promise<BackendModerationReport> {
-    return apiClient<BackendModerationReport>(`/api/v1/reports/${reportId}`, {
+    return apiClient<BackendModerationReport>(`/api/v1/admin/reports/${reportId}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
     });

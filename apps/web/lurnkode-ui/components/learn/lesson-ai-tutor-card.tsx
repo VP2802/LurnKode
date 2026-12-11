@@ -38,11 +38,21 @@ interface LessonAiTutorCardProps {
   lessonTitle: string;
 }
 
-const STARTER_PROMPTS = [
-  "Summarize the key concepts of this lesson",
-  "Walk me through an example from this lesson",
-  "What common mistakes should I avoid here?",
-];
+function buildStarterPrompts(lessonTitle: string): string[] {
+  const topic = lessonTitle.trim();
+  if (!topic) {
+    return [
+      "Summarize the key concepts of this lesson",
+      "Walk me through an example from this lesson",
+      "What common mistakes should I avoid here?",
+    ];
+  }
+  return [
+    `Summarize the key concepts of "${topic}"`,
+    `Walk me through an example of "${topic}"`,
+    `What common mistakes should I avoid in "${topic}"?`,
+  ];
+}
 
 function formatRagErrorMessage(err: unknown): string {
   if (err instanceof ApiClientError) {
@@ -97,6 +107,8 @@ export function LessonAiTutorCard({
     };
   }, []);
 
+  const starterPrompts = buildStarterPrompts(lessonTitle);
+
   const initializeConversation = useCallback(async () => {
     setInitLoading(true);
     setInitError(null);
@@ -106,17 +118,19 @@ export function LessonAiTutorCard({
 
     try {
       const existingList = await ragApi.listConversations({
-        courseId,
-        lessonId,
-        page: 1,
-        limit: 1,
+        limit: 20,
+        offset: 0,
       });
 
       if (!isMountedRef.current) return;
 
+      const matchingConversation = existingList.find(
+        (conv) => conv.courseId === courseId
+      );
+
       let activeConversation: RagConversation;
-      if (existingList.length > 0) {
-        activeConversation = adaptBackendRagConversation(existingList[0]);
+      if (matchingConversation) {
+        activeConversation = adaptBackendRagConversation(matchingConversation);
         if (activeConversation.messages.length === 0) {
           try {
             const history = await ragApi.listMessages(activeConversation.id);
@@ -132,7 +146,6 @@ export function LessonAiTutorCard({
       } else {
         const created = await ragApi.createConversation({
           courseId,
-          lessonId,
           title: lessonTitle,
         });
         if (!isMountedRef.current) return;
@@ -176,7 +189,6 @@ export function LessonAiTutorCard({
     try {
       const created = await ragApi.createConversation({
         courseId,
-        lessonId,
         title: lessonTitle,
       });
       if (!isMountedRef.current) return;
@@ -217,8 +229,7 @@ export function LessonAiTutorCard({
 
     try {
       const rawResponse = await ragApi.sendMessage(conversation.id, {
-        content,
-        lessonId,
+        question: content,
       });
       if (!isMountedRef.current) return;
 
@@ -348,7 +359,7 @@ export function LessonAiTutorCard({
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2 max-w-md">
-                {STARTER_PROMPTS.map((prompt) => (
+                {starterPrompts.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"

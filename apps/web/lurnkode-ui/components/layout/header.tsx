@@ -75,9 +75,13 @@ export function Header() {
     };
   }, [pathname]);
 
-  const isInstructorOrAdmin =
-    user && (user.role === "Instructor" || user.role === "Admin");
-  const homeHref = isInstructorOrAdmin ? "/studio/courses" : "/course/catalog";
+  const isInstructor = user?.role === "Instructor";
+  const isAdmin = user?.role === "Admin";
+  const homeHref = isAdmin
+    ? "/admin"
+    : isInstructor
+      ? "/studio/courses"
+      : "/course/catalog";
 
   // Dynamic breadcrumb generation without "Dashboard"
   const renderBreadcrumb = () => {
@@ -161,6 +165,30 @@ export function Header() {
       );
     }
 
+    if (pathname?.startsWith("/admin")) {
+      const section = pathname.startsWith("/admin/categories")
+        ? "Categories"
+        : pathname.startsWith("/admin/reports")
+          ? "Moderation Reports"
+          : "Learning Stats";
+
+      return (
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1.5 text-sm"
+        >
+          <Link
+            href="/admin"
+            className="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Admin
+          </Link>
+          <ChevronRight className="size-3.5 text-muted-foreground" />
+          <span className="font-medium text-foreground">{section}</span>
+        </nav>
+      );
+    }
+
     // Default base point: "Courses"
     return (
       <nav
@@ -196,8 +224,8 @@ export function Header() {
         {/* Notification Bell */}
         <NotificationBell />
 
-        {/* Creator Studio Shortcut for Instructors/Admins */}
-        {isInstructorOrAdmin && (
+        {/* Creator Studio Shortcut for Instructors */}
+        {isInstructor && (
           <Link href="/studio/courses">
             <Button
               variant="outline"
@@ -210,23 +238,25 @@ export function Header() {
           </Link>
         )}
 
-        {/* AI Tutor Button with Purple & Amber Accent */}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            if (pathname?.startsWith("/learn/")) {
-              window.dispatchEvent(new CustomEvent("lurnkode:open-ai-tutor"));
-            } else {
-              router.push("/learn");
-            }
-          }}
-          className="group relative gap-1.5 rounded-lg border-purple-200/80 bg-purple-50/50 px-3 font-medium text-purple-700 shadow-2xs transition-all hover:border-purple-300 hover:bg-purple-100/70 hover:text-purple-800 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-900/60"
-        >
-          <Sparkles className="size-3.5 text-amber-500 transition-transform group-hover:scale-110 group-hover:text-amber-400" />
-          <span>AI Tutor</span>
-        </Button>
+        {/* AI Tutor Button with Purple & Amber Accent (non-Admin) */}
+        {!isAdmin && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (pathname?.startsWith("/learn/")) {
+                window.dispatchEvent(new CustomEvent("lurnkode:open-ai-tutor"));
+              } else {
+                router.push("/learn");
+              }
+            }}
+            className="group relative gap-1.5 rounded-lg border-purple-200/80 bg-purple-50/50 px-3 font-medium text-purple-700 shadow-2xs transition-all hover:border-purple-300 hover:bg-purple-100/70 hover:text-purple-800 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-900/60"
+          >
+            <Sparkles className="size-3.5 text-amber-500 transition-transform group-hover:scale-110 group-hover:text-amber-400" />
+            <span>AI Tutor</span>
+          </Button>
+        )}
 
         {/* User Account & Dropdown */}
         <UserMenu />
