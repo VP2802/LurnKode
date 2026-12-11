@@ -157,16 +157,21 @@ function LessonQuizCardContent({
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [timeSpent, setTimeSpent] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [quizError, setQuizError] = useState<string | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleSubmitQuiz = async () => {
     if (!quiz) return;
     if (timerRef.current) clearInterval(timerRef.current);
 
+    setQuizError(null);
     setIsSubmitting(true);
 
-    if (liveAttemptId) {
+    if (liveAttemptId || isLiveM3) {
       try {
+        if (!liveAttemptId) {
+          throw new Error("No active assessment attempt found. Please start or resume the quiz again.");
+        }
         let earnedScore = 0;
         let totalMaxScore = 0;
         const feedbackByItem = new Map<string, any>();
@@ -305,8 +310,16 @@ function LessonQuizCardContent({
         }
         return;
       } catch (err) {
-        console.warn("[LessonQuizCard] Live submission failed, falling back to mock:", err);
+        console.warn("[LessonQuizCard] Live submission failed:", err);
+        setQuizError(
+          err instanceof Error
+            ? err.message
+            : "Could not submit your assessment. Please try again."
+        );
+      } finally {
+        setIsSubmitting(false);
       }
+      return;
     }
 
     setTimeout(() => {
@@ -355,6 +368,7 @@ function LessonQuizCardContent({
   }, [mode, quiz]);
 
   const handleStartQuiz = async () => {
+    setQuizError(null);
     if (liveAssessment) {
       try {
         setIsSubmitting(true);
@@ -391,7 +405,7 @@ function LessonQuizCardContent({
                 })) || [],
                 programming_payload: item.type === "programming" ? {
                   language: item.programmingPayload?.language || "python",
-                  starter_code: item.programmingPayload?.starterCode || "def is_palindrome(s: str) -> bool:\n    pass\n",
+                  starter_code: item.programmingPayload?.starterCode || "",
                   sample_test_cases: item.programmingPayload?.sampleTestCases || [],
                   limits: item.programmingPayload?.limits,
                 } : undefined,
@@ -400,7 +414,13 @@ function LessonQuizCardContent({
           }
         }
       } catch (err) {
-        console.warn("[LessonQuizCard] Start live attempt failed, using fallback:", err);
+        console.warn("[LessonQuizCard] Start live attempt failed:", err);
+        setQuizError(
+          err instanceof Error
+            ? err.message
+            : "Could not start the assessment. Please try again."
+        );
+        return;
       } finally {
         setIsSubmitting(false);
       }
@@ -469,6 +489,14 @@ function LessonQuizCardContent({
 
   return (
     <div className="space-y-4">
+      {quizError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
+        >
+          {quizError}
+        </div>
+      )}
       {/* ======================================================== */}
       {/* 1. INTRO MODE */}
       {/* ======================================================== */}

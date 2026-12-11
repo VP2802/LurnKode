@@ -108,6 +108,7 @@ function CourseBuilderModalContent({
   }>({ chapterIdx: 0, lessonIdx: 0 });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Chapter handlers
   const handleAddChapter = () => {
@@ -125,7 +126,7 @@ function CourseBuilderModalContent({
 
   const handleRemoveChapter = (chIdx: number) => {
     if (chapters.length <= 1) {
-      alert("A course must contain at least 1 chapter.");
+      setFormError("A course must contain at least 1 chapter.");
       return;
     }
     setChapters(chapters.filter((_, i) => i !== chIdx));
@@ -296,9 +297,10 @@ function CourseBuilderModalContent({
 
   const handleNextStep = () => {
     if (step === 1 && !title.trim()) {
-      alert("Please enter a course title.");
+      setFormError("Please enter a course title.");
       return;
     }
+    setFormError(null);
     setStep((prev) => Math.min(4, prev + 1) as BuilderStep);
   };
 
@@ -307,10 +309,11 @@ function CourseBuilderModalContent({
     targetStatus?: "draft" | "published" | "archived",
   ) => {
     if (!title.trim()) {
-      alert("Please enter a course title.");
+      setFormError("Please enter a course title.");
       setStep(1);
       return;
     }
+    setFormError(null);
 
     const finalStatus = targetStatus || status;
 
@@ -401,7 +404,7 @@ function CourseBuilderModalContent({
       onClose();
     } catch (err) {
       console.error("Failed to save course to Backend API", err);
-      alert("Course could not be saved. Please check the API connection and try again.");
+      setFormError("Course could not be saved. Please check the API connection and try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -508,6 +511,15 @@ function CourseBuilderModalContent({
 
         {/* Body content per step */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
+            >
+              {formError}
+            </div>
+          )}
+
           {/* STEP 1: BASIC INFO */}
           {step === 1 && (
             <div className="space-y-4 max-w-2xl">
@@ -518,7 +530,10 @@ function CourseBuilderModalContent({
                 <input
                   type="text"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
                   placeholder="e.g. Advanced Object-Oriented System Design & Patterns"
                   className="w-full rounded-lg border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />

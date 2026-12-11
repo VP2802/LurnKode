@@ -38,6 +38,14 @@ export const learnerRoutes = new Elysia({ prefix: "/learner" })
       return handleRouteError(err, set);
     }
   })
+  .get("/assessments/:id/active-attempt", async ({ params: { id }, headers, set }) => {
+    try {
+      const user = await requireRole(headers, LEARNER_ROLES);
+      return await attemptService.getActiveAttempt(id, user.userId);
+    } catch (err: unknown) {
+      return handleRouteError(err, set);
+    }
+  })
   .post("/assessments/:id/attempts", async ({ params: { id }, headers, set }) => {
     try {
       const user = await requireRole(headers, LEARNER_ROLES);

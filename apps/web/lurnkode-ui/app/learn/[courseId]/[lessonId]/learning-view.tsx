@@ -133,9 +133,27 @@ export function LearningView({
         }))}
       />
 
-      {materialsError && <div role="alert" className="rounded-lg border border-destructive/30 bg-card p-3 text-sm text-destructive">{materialsError}</div>}
-
-      {/* 2-Column MVP Learning Grid */}
+      {materialsError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300/60 bg-amber-50/70 dark:border-amber-800/60 dark:bg-amber-950/20 p-6 space-y-3"
+        >
+          <h2 className="text-base font-bold text-amber-900 dark:text-amber-200">
+            Lesson Locked
+          </h2>
+          <p className="text-sm text-amber-800 dark:text-amber-300">
+            {materialsError}
+          </p>
+          <div>
+            <a
+              href={`/course/${cleanCourseId}`}
+              className="inline-flex items-center rounded-md border border-amber-400/70 bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent transition-colors"
+            >
+              Back to Course Overview
+            </a>
+          </div>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Left Column: Material Reader & Discussion */}
         <LessonContentCard
@@ -204,6 +222,7 @@ export function LearningView({
           */}
         </div>
       </div>
+      )}
     </div>
   );
 }

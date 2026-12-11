@@ -196,13 +196,42 @@ export const assessmentsApi = {
   },
 
   /**
-   * Starts a new attempt for a published assessment using the logged-in learner's M1 JWT.
+   * Retrieves an existing in_progress attempt for the learner so the UI can resume after reload.
+   */
+  async getActiveAttempt(assessmentId: string): Promise<StartAttemptResponse | null> {
+    try {
+      return await apiClient<StartAttemptResponse | null>(
+        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}/active-attempt`
+      );
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Starts a new attempt for a published assessment, or resumes an existing in_progress attempt cleanly.
    */
   async startAttempt(assessmentId: string): Promise<StartAttemptResponse> {
-    return apiClient<StartAttemptResponse>(
-      `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}/attempts`,
-      { method: "POST", body: JSON.stringify({}) }
-    );
+    const existing = await this.getActiveAttempt(assessmentId);
+    if (existing && existing.attempt) {
+      return existing;
+    }
+    try {
+      return await apiClient<StartAttemptResponse>(
+        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}/attempts`,
+        { method: "POST", body: JSON.stringify({}) }
+      );
+    } catch (err) {
+      const statusCode =
+        typeof err === "object" && err !== null && "statusCode" in err
+          ? (err as { statusCode?: number }).statusCode
+          : undefined;
+      if (statusCode === 409) {
+        const active = await this.getActiveAttempt(assessmentId);
+        if (active && active.attempt) return active;
+      }
+      throw err;
+    }
   },
 
   /**
