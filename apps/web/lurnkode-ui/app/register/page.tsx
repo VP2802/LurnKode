@@ -122,7 +122,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="fullName"
+              name="name"
               type="text"
+              autoComplete="name"
               required
               autoComplete="off"
               value={fullName}
@@ -142,7 +144,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               autoComplete="off"
               value={email}
@@ -162,7 +166,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="password"
+              name="password"
               type="password"
+              autoComplete="new-password"
               required
               autoComplete="new-password"
               value={password}
@@ -182,7 +188,9 @@ export default function RegisterPage() {
             </label>
             <input
               id="confirmPassword"
+              name="confirmPassword"
               type="password"
+              autoComplete="new-password"
               required
               autoComplete="new-password"
               value={confirmPassword}

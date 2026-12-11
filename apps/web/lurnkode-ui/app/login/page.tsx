@@ -108,7 +108,9 @@ export default function LoginPage() {
             </label>
             <input
               id="email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               autoComplete="off"
               value={email}
@@ -128,7 +130,9 @@ export default function LoginPage() {
             </label>
             <input
               id="password"
+              name="password"
               type="password"
+              autoComplete="current-password"
               required
               autoComplete="new-password"
               value={password}
