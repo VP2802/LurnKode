@@ -460,9 +460,11 @@ function LessonQuizCardContent({
     );
   }
 
-  const answeredCount = Object.keys(selectedAnswers).filter(
-    (qId) => (selectedAnswers[qId] || []).length > 0
-  ).length;
+  const isQuestionAnswered = (q: QuizQuestion) =>
+    q.type === "programming"
+      ? (codeAnswers[q.id] ?? "").trim().length > 0
+      : (selectedAnswers[q.id] || []).length > 0;
+  const answeredCount = quiz.questions.filter(isQuestionAnswered).length;
   const currentQuestion = quiz.questions[currentIndex];
 
   return (
@@ -594,7 +596,7 @@ function LessonQuizCardContent({
           {/* Question Navigator Pills */}
           <div className="flex items-center gap-1.5 flex-wrap">
             {quiz.questions.map((q, idx) => {
-              const isAnswered = q.type === "programming" ? Boolean(codeAnswers[q.id]) : (selectedAnswers[q.id] || []).length > 0;
+              const isAnswered = isQuestionAnswered(q);
               const isCurrent = idx === currentIndex;
               return (
                 <button
@@ -649,7 +651,7 @@ function LessonQuizCardContent({
               {/* Code Editor Box */}
               <div className="rounded-xl border border-zinc-800 overflow-hidden bg-zinc-950 shadow-inner">
                 <div className="flex items-center justify-between bg-zinc-900 px-3 py-1.5 border-b border-zinc-800 text-[11px] text-zinc-400 font-mono">
-                  <span>solution.py</span>
+                  <span>{currentQuestion.programming_payload?.language === "cpp" ? "solution.cpp" : "solution.py"}</span>
                   <span className="text-emerald-400 font-medium">Editable Code</span>
                 </div>
                 <textarea
@@ -658,7 +660,11 @@ function LessonQuizCardContent({
                   rows={8}
                   spellCheck={false}
                   className="w-full bg-transparent p-3 text-xs sm:text-sm font-mono text-emerald-400 focus:outline-none resize-y selection:bg-emerald-900/50"
-                  placeholder="# Write your solution here..."
+                  placeholder={
+                    currentQuestion.programming_payload?.language === "cpp"
+                      ? "// Write your C++ solution here..."
+                      : "# Write your Python solution here..."
+                  }
                 />
               </div>
 
