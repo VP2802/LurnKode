@@ -10,11 +10,12 @@ const publicColumns = {
   fullName: users.fullName,
   avatarUrl: users.avatarUrl,
   role: users.role,
+  status: users.status,
   createdAt: users.createdAt,
 } as const;
 
-function asPublicUser(row: Omit<PublicUser, "role"> & { role: string }): PublicUser {
-  return { ...row, role: row.role as UserRole };
+function asPublicUser(row: Omit<PublicUser, "role" | "status"> & { role: string; status: string }): PublicUser {
+  return { ...row, role: row.role as UserRole, status: row.status as "active" | "locked" };
 }
 
 export interface UserListFilters {
@@ -33,7 +34,7 @@ export async function findById(userId: string): Promise<User | undefined> {
 
 export async function findPublicById(userId: string): Promise<PublicUser | undefined> {
   const row = await db.query.users.findFirst({
-    columns: { passwordHash: false, status: false, updatedAt: false },
+    columns: { passwordHash: false, updatedAt: false },
     where: eq(users.id, userId),
   });
   return row ? asPublicUser(row) : undefined;

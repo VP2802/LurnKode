@@ -7,8 +7,8 @@ registry = "https://registry.npmjs.org/"
 root = "."
 # Timeout mỗi test (ms)
 timeout = 10000
-# Preload setup file nếu cần mock globals
-# preload = ["./tests/setup.ts"]
+# Preload standalone RSA test harness (auto-generates RS256 keys in CI)
+preload = ["./tests/setup.ts"]
 
 [run]
 # Tự động load .env file khi chạy scripts

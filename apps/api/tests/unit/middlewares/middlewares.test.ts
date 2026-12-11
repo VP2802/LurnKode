@@ -3,6 +3,7 @@ import { generateKeyPair } from "node:crypto";
 import { promisify } from "node:util";
 import { authenticateRequest, requireAuthenticated } from "@/middlewares/authentication";
 import { forbidRoleMutationFromProfile, requireGlobalRole } from "@/middlewares/authorization";
+import { verifyInternalServiceKey } from "@/middlewares/internal.middleware";
 import { TokenService } from "@/services/token.service";
 import { UserRole, type AuthPrincipal } from "@/types";
 
@@ -106,6 +107,22 @@ describe("Layer 5 Middlewares", () => {
       // Valid fields do not throw
       expect(() => forbidRoleMutationFromProfile({ fullName: "New Name", avatarUrl: "http://..." })).not.toThrow();
       expect(() => forbidRoleMutationFromProfile(null)).not.toThrow();
+    });
+  });
+
+  describe("Internal Service Key Middleware", () => {
+    it("accepts matching X-Internal-Service-Key in Headers or Record (case-insensitive)", () => {
+      const secret = "shared-secret-key-123";
+      expect(() => verifyInternalServiceKey(new Headers({ "X-Internal-Service-Key": secret }), secret)).not.toThrow();
+      expect(() => verifyInternalServiceKey({ "x-internal-service-key": secret }, secret)).not.toThrow();
+      expect(() => verifyInternalServiceKey({ "X-Internal-Service-Key": secret }, secret)).not.toThrow();
+    });
+
+    it("rejects missing, empty, or mismatched X-Internal-Service-Key", () => {
+      const secret = "shared-secret-key-123";
+      expect(() => verifyInternalServiceKey({}, secret)).toThrow("Invalid or missing X-Internal-Service-Key");
+      expect(() => verifyInternalServiceKey({ "x-internal-service-key": "wrong" }, secret)).toThrow("Invalid or missing X-Internal-Service-Key");
+      expect(() => verifyInternalServiceKey({ "x-internal-service-key": secret }, "")).toThrow("Invalid or missing X-Internal-Service-Key");
     });
   });
 });

@@ -2,7 +2,7 @@
 
 > Backend xác thực và quản lý danh tính người dùng của LurnKode. M1 cấp danh tính/role để các service khác có thể xác thực request; mỗi service vẫn tự kiểm tra quyền truy cập vào dữ liệu do mình sở hữu.
 
-**Trạng thái:** đang chuẩn bị cấu trúc; các file trong `src/` hiện là placeholder, chưa có implementation.
+**Trạng thái:** Đã hoàn thiện implementation lõi (RS256/JWKS, Auth, Refresh Rotation/Reuse Detection, Users & RBAC, Gateway Proxy M3/M4, Integrity Events M1-06) và bộ test unit + integration độc lập. Xem hợp đồng chi tiết tại [docs/api/m1/auth-rbac-contract.md](../../docs/api/m1/auth-rbac-contract.md).
 
 ## Mục tiêu
 
@@ -194,6 +194,7 @@ Dependency, script chạy và biến môi trường cụ thể sẽ được kha
 
 ## Tài liệu liên quan
 
+- [Hợp đồng M1 Auth, RBAC & Gateway](../../docs/api/m1/auth-rbac-contract.md)
 - [Kiến trúc và tech stack](../../docs/guides/tech-stack.md)
 - [Hướng dẫn bắt đầu repo](../../docs/guides/getting-started.md)
 - [Cấu hình môi trường](../../docs/guides/environment-setup.md)

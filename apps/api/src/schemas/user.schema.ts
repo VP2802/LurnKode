@@ -16,6 +16,7 @@ export const userProfileResponseSchema = t.Object({
   fullName: t.String(),
   avatarUrl: t.Nullable(t.String()),
   role: t.Enum(UserRole),
+  status: t.Union([t.Literal("active"), t.Literal("locked")]),
   createdAt: t.Date(),
 });
 

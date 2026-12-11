@@ -9,7 +9,10 @@ import { healthRoutes } from "./routes/health.routes";
 import { jwksRoutes } from "./routes/jwks.routes";
 import { authRoutes } from "./routes/auth.routes";
 import { usersRoutes } from "./routes/users.routes";
+import { createGatewayRoutes, type GatewayProxyOptions } from "./routes/gateway.routes";
+import { createIntegrityEventsRoutes } from "./routes/integrity-events.routes";
 import { m2LearningModule } from "./modules/m2-learning";
+import type { IntegrityEventStore } from "./services/integrity-event.service";
 
 import type { TokenService } from "./services/token.service";
 
@@ -17,6 +20,8 @@ export interface AppConfig {
   allowedOrigins: string[];
   environment: string;
   tokenService?: TokenService;
+  gateway?: GatewayProxyOptions;
+  integrityEventStore?: IntegrityEventStore;
 }
 
 export async function createApp(config: AppConfig = {
@@ -37,5 +42,7 @@ export async function createApp(config: AppConfig = {
     .use(jwksRoutes)
     .use(authRoutes)
     .use(usersRoutes)
+    .use(createIntegrityEventsRoutes(config.integrityEventStore))
+    .use(createGatewayRoutes(config.gateway))
     .use(m2LearningModule);
 }

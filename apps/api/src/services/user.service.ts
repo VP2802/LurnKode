@@ -1,6 +1,7 @@
 import { UserRole } from "../types";
 import * as userRepository from "../repositories/user.repository";
 import type { UserListFilters } from "../repositories/user.repository";
+import { forbidRoleMutationFromProfile } from "../middlewares/authorization";
 import type { PaginationParams } from "../utils/pagination";
 import { HttpError } from "../utils/http-error";
 
@@ -36,6 +37,7 @@ export async function getUserById(adminId: string, userId: string) {
 }
 
 export async function updateOwnProfile(userId: string, patch: userRepository.ProfilePatch) {
+  forbidRoleMutationFromProfile(patch);
   try {
     const user = await userRepository.updateProfile(userId, patch);
     if (!user) throw new HttpError(404, "NOT_FOUND", "User not found");
