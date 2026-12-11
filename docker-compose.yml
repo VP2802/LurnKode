@@ -54,6 +54,8 @@ services:
       JWT_AUDIENCE: lurnkode-api
       JWT_ACCESS_TOKEN_TTL: 900
       JWT_REFRESH_TOKEN_TTL: 604800
+      M3_ASSESSMENT_SERVICE_URL: ${M3_ASSESSMENT_SERVICE_URL:-http://assessment-service:4003}
+      M4_RAG_SERVICE_URL: ${M4_RAG_SERVICE_URL:-http://rag-service:4004}
     depends_on:
       postgres:
         condition: service_healthy
@@ -86,7 +88,9 @@ services:
   rag-service:
     profiles: ["rag"]
     build: ./apps/rag-service
-    env_file: ./apps/rag-service/.env
+    env_file:
+      - path: ./apps/rag-service/.env
+        required: false
     environment:
       NODE_ENV: production
       M4_DATABASE_URL: postgresql://lurnkode_user:lurnkode_password@postgres:5432/lurnkode_db
