@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Sparkles,
   ChevronRight,
@@ -14,16 +14,22 @@ import { UserMenu } from "./user-menu";
 import { NotificationBell } from "./notification-bell";
 import { useAuth } from "@/lib/auth-context";
 import { coursesApi } from "@/lib/api";
-import { NotificationBell } from "./notification-bell";
 
 export function Header() {
   const pathname = usePathname();
+  const router = useRouter();
   const { user } = useAuth();
-  const [courseInfo, setCourseInfo] = useState<{ courseTitle: string; lessonTitle?: string } | null>(null);
+  const [courseInfo, setCourseInfo] = useState<{
+    courseTitle: string;
+    lessonTitle?: string;
+  } | null>(null);
 
   useEffect(() => {
     let isMounted = true;
-    if (pathname && (pathname.startsWith("/learn/") || pathname.startsWith("/course/"))) {
+    if (
+      pathname &&
+      (pathname.startsWith("/learn/") || pathname.startsWith("/course/"))
+    ) {
       const parts = pathname.startsWith("/learn/")
         ? pathname.replace("/learn/", "").split("/").filter(Boolean)
         : pathname.replace("/course/", "").split("/").filter(Boolean);
@@ -39,7 +45,7 @@ export function Header() {
             if (lessonId && detail.chapters) {
               for (const ch of detail.chapters) {
                 const found = ch.lessons?.find(
-                  (l) => l.id === lessonId || String(l.orderIndex) === lessonId
+                  (l) => l.id === lessonId || String(l.orderIndex) === lessonId,
                 );
                 if (found) {
                   const clean = found.title
@@ -84,7 +90,10 @@ export function Header() {
       const lessonTitle = courseInfo?.lessonTitle || "Lesson";
 
       return (
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1.5 text-sm"
+        >
           <Link
             href="/course/catalog"
             className="text-muted-foreground transition-colors hover:text-foreground"
@@ -109,7 +118,10 @@ export function Header() {
     // If we're on /learn main page
     if (pathname === "/learn") {
       return (
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1.5 text-sm"
+        >
           <Link
             href="/course/catalog"
             className="text-muted-foreground transition-colors hover:text-foreground"
@@ -123,11 +135,18 @@ export function Header() {
     }
 
     // If we're inside a course detail page e.g. /course/dsa
-    if (pathname && pathname.startsWith("/course/") && pathname !== "/course/catalog") {
+    if (
+      pathname &&
+      pathname.startsWith("/course/") &&
+      pathname !== "/course/catalog"
+    ) {
       const courseTitle = courseInfo?.courseTitle || "Course Detail";
 
       return (
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1.5 text-sm"
+        >
           <Link
             href="/course/catalog"
             className="text-muted-foreground transition-colors hover:text-foreground"
@@ -144,7 +163,10 @@ export function Header() {
 
     // Default base point: "Courses"
     return (
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-1.5 text-sm"
+      >
         <span className="font-medium text-foreground">Courses</span>
       </nav>
     );
@@ -190,8 +212,16 @@ export function Header() {
 
         {/* AI Tutor Button with Purple & Amber Accent */}
         <Button
+          type="button"
           variant="outline"
           size="sm"
+          onClick={() => {
+            if (pathname?.startsWith("/learn/")) {
+              window.dispatchEvent(new CustomEvent("lurnkode:open-ai-tutor"));
+            } else {
+              router.push("/learn");
+            }
+          }}
           className="group relative gap-1.5 rounded-lg border-purple-200/80 bg-purple-50/50 px-3 font-medium text-purple-700 shadow-2xs transition-all hover:border-purple-300 hover:bg-purple-100/70 hover:text-purple-800 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-900/60"
         >
           <Sparkles className="size-3.5 text-amber-500 transition-transform group-hover:scale-110 group-hover:text-amber-400" />

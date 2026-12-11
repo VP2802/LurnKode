@@ -14,7 +14,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Course, MaterialType } from "@/lib/db/schema";
-import { coursesApi } from "@/lib/api";
+import {
+  ApiClientError,
+  BackendCategory,
+  categoriesApi,
+  coursesApi,
+} from "@/lib/api";
 
 type BuilderStep = 1 | 2 | 3 | 4;
 
@@ -57,10 +62,17 @@ function CourseBuilderModalContent({
   onSaved: (course: Course) => void;
 }) {
   const [step, setStep] = useState<BuilderStep>(1);
+  const [maxUnlockedStep, setMaxUnlockedStep] = useState<BuilderStep>(
+    courseId ? 4 : 1,
+  );
 
   // Step 1: Basic Info
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [categoryId, setCategoryId] = useState<string>("");
+  const [categories, setCategories] = useState<BackendCategory[]>([]);
+  const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [status, setStatus] = useState<"draft" | "published" | "archived">(
     "draft",
   );
@@ -71,15 +83,51 @@ function CourseBuilderModalContent({
     [],
   );
 
+  // Load course categories from M2 Backend API
+  useEffect(() => {
+    let isMounted = true;
+
+    categoriesApi
+      .list()
+      .then((list) => {
+        if (isMounted) {
+          setCategories(Array.isArray(list) ? list : []);
+          setCategoriesError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (isMounted) {
+          setCategories([]);
+          setCategoriesError(
+            err instanceof ApiClientError && err.message
+              ? err.message
+              : "Could not load categories. You can still save as Uncategorized.",
+          );
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsCategoriesLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Load existing course details from Backend API if editing
   useEffect(() => {
     if (!courseId) return;
+    let isMounted = true;
+
     coursesApi
       .getById(courseId)
       .then((detail) => {
-        if (!detail) return;
+        if (!isMounted || !detail) return;
         setTitle(detail.title);
         setDescription(detail.description || "");
+        setCategoryId(detail.categoryId ?? "");
         if (detail.status === "published") setStatus("published");
         if (detail.chapters && detail.chapters.length > 0) {
           const loadedChapters = detail.chapters.map((ch) => ({
@@ -104,6 +152,10 @@ function CourseBuilderModalContent({
         }
       })
       .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
   }, [courseId]);
 
   const [selectedLessonForMaterial, setSelectedLessonForMaterial] = useState<{
@@ -304,7 +356,9 @@ function CourseBuilderModalContent({
       alert("Please enter a course title.");
       return;
     }
-    setStep((prev) => Math.min(4, prev + 1) as BuilderStep);
+    const nextStep = Math.min(4, step + 1) as BuilderStep;
+    setStep(nextStep);
+    setMaxUnlockedStep((prev) => Math.max(prev, nextStep) as BuilderStep);
   };
 
   // Submit / Save
@@ -329,6 +383,7 @@ function CourseBuilderModalContent({
         const newCourse = await coursesApi.create({
           title: title.trim(),
           description: description.trim(),
+          categoryId: categoryId || undefined,
         });
         if (newCourse?.id) {
           savedCourseId = newCourse.id;
@@ -343,6 +398,7 @@ function CourseBuilderModalContent({
           title: title.trim(),
           description: description.trim(),
           status: finalStatus === "published" ? "published" : "draft",
+          categoryId: categoryId || null,
         });
       }
 
@@ -438,13 +494,17 @@ function CourseBuilderModalContent({
           status: "draft",
         });
       }
+      const resolvedCategoryName =
+        savedCourse!.categoryName ??
+        categories.find((c) => c.id === categoryId)?.name ??
+        "Uncategorized";
       const savedCourseView: Course = {
         id: savedCourse!.id,
         instructor_id: savedCourse!.instructorId,
         title: savedCourse!.title,
         description: savedCourse!.description,
         status: savedCourse!.status,
-        category: "",
+        category: resolvedCategoryName,
         created_at: savedCourse!.createdAt,
       };
       onSaved(savedCourseView);
@@ -502,61 +562,39 @@ function CourseBuilderModalContent({
 
         {/* Multi-step Navigation Pills */}
         <div className="flex border-b px-6 text-xs sm:text-sm font-medium bg-background overflow-x-auto scrollbar-none">
-          <button
-            onClick={() => setStep(1)}
-            className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-              step === 1
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
-              1
-            </span>
-            <span>Basic Info</span>
-          </button>
-
-          <button
-            onClick={() => setStep(2)}
-            className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-              step === 2
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
-              2
-            </span>
-            <span>Curriculum Structure</span>
-          </button>
-
-          <button
-            onClick={() => setStep(3)}
-            className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-              step === 3
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
-              3
-            </span>
-            <span>Materials &amp; AI Tutor</span>
-          </button>
-
-          <button
-            onClick={() => setStep(4)}
-            className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-              step === 4
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
-              4
-            </span>
-            <span>Review &amp; Publish</span>
-          </button>
+          {(
+            [
+              { id: 1, label: "Basic Info" },
+              { id: 2, label: "Curriculum Structure" },
+              { id: 3, label: "Materials & AI Tutor" },
+              { id: 4, label: "Review & Publish" },
+            ] as const
+          ).map((tab) => {
+            const isLocked = tab.id > maxUnlockedStep;
+            const isActive = step === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                disabled={isLocked}
+                onClick={() => {
+                  if (!isLocked) setStep(tab.id);
+                }}
+                className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
+                  isActive
+                    ? "border-primary text-primary font-semibold"
+                    : isLocked
+                      ? "border-transparent text-muted-foreground/50 cursor-not-allowed"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
+                  {tab.id}
+                </span>
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Body content per step */}
@@ -589,6 +627,38 @@ function CourseBuilderModalContent({
                   placeholder="Summarize course syllabus, target students, prerequisites, and expected competencies..."
                   className="w-full rounded-lg border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary leading-relaxed"
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="course-builder-category"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  Category
+                </label>
+                <select
+                  id="course-builder-category"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  disabled={isCategoriesLoading}
+                  className="w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
+                >
+                  <option value="">Uncategorized</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+                {categoriesError ? (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    {categoriesError}
+                  </p>
+                ) : !isCategoriesLoading && categories.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    No categories available yet. Course will be saved as Uncategorized.
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5 pt-2">

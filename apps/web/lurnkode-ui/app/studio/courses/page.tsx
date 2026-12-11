@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -78,6 +78,7 @@ export default function StudioCoursesPage() {
             ? "Published"
             : "Draft") as StudioCourseStatus,
           enrolledCount: 0,
+          category: c.categoryName ?? "Uncategorized",
           updatedAt: c.createdAt,
           createdAt: c.createdAt,
         })),

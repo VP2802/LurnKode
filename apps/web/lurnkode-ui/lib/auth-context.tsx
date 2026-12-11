@@ -24,14 +24,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     const token = getStoredToken();
 
-    if (!token) {
-      setIsLoading(false);
-      return () => {
-        mounted = false;
-      };
-    }
-
     const restoreSession = async () => {
+      if (!token) {
+        if (mounted) setIsLoading(false);
+        return;
+      }
       try {
         const identity = await authApi.me();
         if (mounted) setUser(identity.user);

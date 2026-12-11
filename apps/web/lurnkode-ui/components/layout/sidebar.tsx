@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Folder, BookOpen } from "lucide-react";
+import { Folder, BookOpen, BarChart3, Tags, ShieldAlert } from "lucide-react";
 import { cn } from "cn";
 import { useAuth } from "@/lib/auth-context";
 
@@ -17,6 +17,12 @@ const navItems: NavItem[] = [
   { name: "Learn", href: "/learn", icon: BookOpen },
   // Temporarily commented out Progress nav item
   // { name: "Progress", href: "/progress", icon: BarChart2 },
+];
+
+const adminNavItems: NavItem[] = [
+  { name: "Admin Stats", href: "/admin", icon: BarChart3 },
+  { name: "Categories", href: "/admin/categories", icon: Tags },
+  { name: "Reports", href: "/admin/reports", icon: ShieldAlert },
 ];
 
 export function Sidebar() {
@@ -83,6 +89,36 @@ export function Sidebar() {
             </Link>
           );
         })}
+        {user?.role === "Admin" && (
+          <div className="mt-4 pt-4 border-t border-border flex flex-col gap-1.5">
+            <span className="px-3.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Admin
+            </span>
+            {adminNavItems.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === "/admin"
+                  ? pathname === "/admin"
+                  : Boolean(pathname?.startsWith(item.href));
+
+              return (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-md px-3.5 py-2.5 text-sm font-medium transition-colors",
+                    isActive
+                      ? "bg-primary/10 text-primary font-semibold dark:bg-primary/20"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  <Icon className="size-4 shrink-0" />
+                  <span>{item.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </nav>
     </aside>
   );

@@ -1,6 +1,7 @@
 import type { UserRole } from "./api/types";
 
 export function getDefaultRouteForRole(role: UserRole): string {
+  if (role === "Admin") return "/admin";
   return role === "Learner" ? "/course/catalog" : "/studio/courses";
 }
 
@@ -25,6 +26,7 @@ export function getSafeRedirectTarget(
     }
     if (isPublicAuthRoute(target.pathname)) return null;
     if (role === "Learner" && target.pathname.startsWith("/studio")) return null;
+    if (role !== "Admin" && target.pathname.startsWith("/admin")) return null;
     return `${target.pathname}${target.search}${target.hash}`;
   } catch {
     return null;

@@ -13,8 +13,14 @@ import {
   Clock,
   CheckCircle2,
 } from "lucide-react";
-import { fetchCourses } from "@/data/courses";
-import { enrollmentsApi } from "@/lib/api";
+import { fetchCoursesPaginated } from "@/data/courses";
+import {
+  ApiClientError,
+  ApiMeta,
+  BackendCategory,
+  categoriesApi,
+  enrollmentsApi,
+} from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { CourseGrid } from "@/components/course/course-grid";
 import { LeaveCourseDialog } from "@/components/course/leave-course-dialog";
@@ -29,39 +35,104 @@ export default function CourseCatalogPage() {
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<BackendCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [instructorFilter, setInstructorFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortOption>("newest");
 
-  // Pagination state
+  // Server-backed pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
+  const [paginationMeta, setPaginationMeta] = useState<ApiMeta>({
+    page: 1,
+    limit: 6,
+    totalItems: 0,
+    totalPages: 1,
+  });
 
   // Leave Course Modal state
   const [leavingCourse, setLeavingCourse] = useState<Course | null>(null);
   const [isLeaving, setIsLeaving] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
 
-  // Load courses dynamically from M2 Backend API
+  // Debounce search query before querying backend
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Load course categories from M2 Backend API
   useEffect(() => {
     let isMounted = true;
 
-    fetchCourses()
+    categoriesApi
+      .list()
       .then((data) => {
         if (isMounted) {
-          setCourses(data);
-          setLoadError(null);
+          setAvailableCategories(Array.isArray(data) ? data : []);
         }
       })
       .catch(() => {
+        // Fallback safely to categories derived from loaded courses
+        if (isMounted) {
+          setAvailableCategories([]);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const selectedApiCategory = useMemo(
+    () => availableCategories.find((cat) => cat.id === categoryFilter) ?? null,
+    [availableCategories, categoryFilter],
+  );
+
+  // Load paginated courses dynamically from M2 Backend API
+  useEffect(() => {
+    let isMounted = true;
+
+    const hasClientOnlyFilter =
+      statusFilter !== "all" || instructorFilter !== "all";
+    const requestPage = hasClientOnlyFilter ? 1 : currentPage;
+    const requestLimit = hasClientOnlyFilter ? 100 : pageSize;
+
+    fetchCoursesPaginated({
+      page: requestPage,
+      limit: requestLimit,
+      search: debouncedSearch || undefined,
+      categoryId: selectedApiCategory ? selectedApiCategory.id : undefined,
+    })
+      .then(({ courses: loadedCourses, meta }) => {
+        if (isMounted) {
+          setCourses(loadedCourses);
+          setPaginationMeta(meta);
+          setLoadError(null);
+        }
+      })
+      .catch((err: unknown) => {
         if (isMounted) {
           setCourses([]);
-          setLoadError("Unable to load courses. Check your connection and try again.");
+          setPaginationMeta({
+            page: 1,
+            limit: pageSize,
+            totalItems: 0,
+            totalPages: 1,
+          });
+          const message =
+            err instanceof ApiClientError && err.message
+              ? err.message
+              : "Unable to load courses. Check your connection and try again.";
+          setLoadError(message);
         }
       })
       .finally(() => {
@@ -73,46 +144,60 @@ export default function CourseCatalogPage() {
     return () => {
       isMounted = false;
     };
-  }, [user, isAuthenticated, reloadKey]);
+  }, [
+    user,
+    isAuthenticated,
+    reloadKey,
+    currentPage,
+    pageSize,
+    debouncedSearch,
+    selectedApiCategory,
+    statusFilter,
+    instructorFilter,
+  ]);
 
-  // Extract unique instructors and categories
+  // Extract unique instructors and categories (preferring API categories, with safe fallback)
   const instructors = useMemo(() => {
     const set = new Set(courses.map((c) => c.instructor).filter(Boolean));
     return Array.from(set).sort();
   }, [courses]);
 
-  const categories = useMemo(() => {
+  const categoryOptions = useMemo(() => {
+    if (availableCategories.length > 0) {
+      return [...availableCategories]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((cat) => ({ value: cat.id, label: cat.name }));
+    }
     const set = new Set(
       courses.map((c) => c.category).filter(Boolean) as string[],
     );
-    return Array.from(set).sort();
-  }, [courses]);
+    return Array.from(set)
+      .sort()
+      .map((name) => ({ value: name, label: name }));
+  }, [availableCategories, courses]);
 
-  // Base filtered courses matching keyword, instructor, and category (for accurate tab counts)
+  const selectedCategoryLabel = useMemo(() => {
+    if (categoryFilter === "all") return "All Categories";
+    const found = categoryOptions.find((opt) => opt.value === categoryFilter);
+    return found ? found.label : categoryFilter;
+  }, [categoryFilter, categoryOptions]);
+
+  // Base filtered courses matching instructor (and client-side fallback category if API categories unavailable)
   const baseFilteredCourses = useMemo(() => {
     let result = [...courses];
-
-    const query = searchQuery.trim().toLowerCase();
-    if (query) {
-      result = result.filter(
-        (c) =>
-          c.title.toLowerCase().includes(query) ||
-          c.description.toLowerCase().includes(query) ||
-          c.instructor.toLowerCase().includes(query) ||
-          (c.category && c.category.toLowerCase().includes(query)),
-      );
-    }
 
     if (instructorFilter !== "all") {
       result = result.filter((c) => c.instructor === instructorFilter);
     }
 
-    if (categoryFilter !== "all") {
-      result = result.filter((c) => c.category === categoryFilter);
+    if (categoryFilter !== "all" && !selectedApiCategory) {
+      result = result.filter(
+        (c) => c.category === categoryFilter || c.categoryId === categoryFilter,
+      );
     }
 
     return result;
-  }, [courses, searchQuery, instructorFilter, categoryFilter]);
+  }, [courses, instructorFilter, categoryFilter, selectedApiCategory]);
 
   // Status counts for tab badges reflecting active search & filter context
   const statusCounts = useMemo(() => {
@@ -157,14 +242,24 @@ export default function CourseCatalogPage() {
     return result;
   }, [baseFilteredCourses, statusFilter, sortBy]);
 
-  // Compute pagination values
-  const totalPages = Math.ceil(filteredCourses.length / pageSize) || 1;
+  // Compute pagination values (server meta when no client-only filter is active)
+  const isClientPaginated =
+    statusFilter !== "all" || instructorFilter !== "all";
+  const totalItems = isClientPaginated
+    ? filteredCourses.length
+    : paginationMeta.totalItems;
+  const totalPages = isClientPaginated
+    ? Math.ceil(filteredCourses.length / pageSize) || 1
+    : Math.max(1, paginationMeta.totalPages);
   const validCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
 
   const paginatedCourses = useMemo(() => {
+    if (!isClientPaginated) {
+      return filteredCourses;
+    }
     const start = (validCurrentPage - 1) * pageSize;
     return filteredCourses.slice(start, start + pageSize);
-  }, [filteredCourses, validCurrentPage, pageSize]);
+  }, [filteredCourses, isClientPaginated, validCurrentPage, pageSize]);
 
   // Handlers with page reset
   const handleSearchChange = (val: string) => {
@@ -468,9 +563,9 @@ export default function CourseCatalogPage() {
                 className="w-full appearance-none rounded-lg border border-border bg-background py-2 pl-3 pr-8 text-xs font-medium text-foreground shadow-2xs transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
               >
                 <option value="all">All Categories</option>
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
+                {categoryOptions.map((cat) => (
+                  <option key={cat.value} value={cat.value}>
+                    {cat.label}
                   </option>
                 ))}
               </select>
@@ -549,7 +644,7 @@ export default function CourseCatalogPage() {
 
             {categoryFilter !== "all" && (
               <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 text-foreground">
-                Category: {categoryFilter}
+                Category: {selectedCategoryLabel}
                 <button
                   type="button"
                   onClick={() => handleCategoryChange("all")}
@@ -650,14 +745,20 @@ export default function CourseCatalogPage() {
       )}
 
       {/* Bottom Pagination Controls */}
-      {filteredCourses.length > 0 && (
+      {totalItems > 0 && (
         <Pagination
           currentPage={validCurrentPage}
           totalPages={totalPages}
-          totalItems={filteredCourses.length}
+          totalItems={totalItems}
           pageSize={pageSize}
-          onPageChange={(page) => setCurrentPage(page)}
-          onPageSizeChange={handlePageSizeChange}
+          onPageChange={(page) => {
+            setIsLoading(true);
+            setCurrentPage(page);
+          }}
+          onPageSizeChange={(size) => {
+            setIsLoading(true);
+            handlePageSizeChange(size);
+          }}
           pageSizeOptions={[6, 9, 12, 24]}
           itemName="courses"
         />
