@@ -1,0 +1,96 @@
+import { throwIfCancelled } from "./cancellation.ts";
+import { asksForCourseOverview, OVERVIEW_CHUNKS } from "./courseOverview.ts";
+import { rankedHits } from "./ranking.ts";
+import type { RagConfig } from "../config.ts";
+import type { RetrievalInput, RetrievalResult } from "../domain/retrieval.ts";
+import type {
+  RetrievalDependencies,
+  RetrievalService,
+} from "./ports/serviceContracts.ts";
+import { AccessDenied, InvalidInput, InvalidOutput } from "../domain/errors.ts";
+import {
+  validateAndNormalizeVector,
+  validateExternalId,
+  validateRetrievalOptions,
+  validateQuestion,
+} from "./validation.ts";
+
+export { MAX_QUESTION_CHARACTERS } from "./validation.ts";
+
+export function createRetrievalService(
+  ports: RetrievalDependencies,
+  config: RagConfig,
+): RetrievalService {
+  const snapshot = { ...config };
+  return { retrieve: (input) => retrieveChunks(input, ports, snapshot) };
+}
+
+export async function retrieveChunks(
+  input: RetrievalInput,
+  ports: RetrievalDependencies,
+  config: RagConfig,
+): Promise<RetrievalResult> {
+  throwIfCancelled(input.signal);
+  const learnerId = validateExternalId(input.learnerId);
+  const courseId = validateExternalId(input.courseId);
+  const question = validateQuestion(input.question);
+  const { topK, minScore, embeddingDim } = config;
+  validateRetrievalOptions({ topK, minScore });
+  if (!Number.isSafeInteger(embeddingDim) || embeddingDim < 1) {
+    throw new InvalidInput("Embedding dimension must be a positive integer");
+  }
+
+  if (!(await ports.access.canAskCourse(learnerId, courseId)))
+    throw new AccessDenied();
+
+  if (asksForCourseOverview(question) && ports.vectors.courseOverview) {
+    const chunks = await ports.vectors.courseOverview(courseId, OVERVIEW_CHUNKS);
+    if (chunks.some(chunk => chunk.courseId !== courseId))
+      throw new InvalidOutput("Overview violates course scope");
+    const hits = chunks.map(({ embedding, ...chunk }) => {
+      const text = chunk.text.slice(0, 2000);
+      return { ...chunk, text, endOffset: chunk.startOffset + text.length, score: 0 };
+    });
+    return { courseId, question, hits, retrievalMode: "overview" };
+  }
+
+  const searchText = input.retrievalQuestion === undefined
+    ? question
+    : validateQuestion(input.retrievalQuestion);
+  const embeddings = await ports.embeddings.embed([searchText], "query", {
+    signal: input.signal,
+  });
+  if (!Array.isArray(embeddings) || embeddings.length !== 1) {
+    throw new InvalidOutput("Query embedding must contain exactly one vector");
+  }
+  let vector: number[];
+  try {
+    vector = validateAndNormalizeVector(embeddings[0], embeddingDim);
+  } catch (error) {
+    if (error instanceof InvalidInput)
+      throw new InvalidOutput("Invalid query embedding vector");
+    throw error;
+  }
+
+  throwIfCancelled(input.signal);
+  const hits = await ports.vectors.search({ courseId, vector, topK, minScore });
+  if (!Array.isArray(hits))
+    throw new InvalidOutput("Search result must be an array");
+  for (const hit of hits) {
+    if (
+      !hit ||
+      hit.courseId !== courseId ||
+      !Number.isFinite(hit.score) ||
+      hit.score < -1 ||
+      hit.score > 1
+    ) {
+      throw new InvalidOutput(
+        "Search result violates course scope or score range",
+      );
+    }
+  }
+  const selected = rankedHits(hits, topK, minScore).map(
+    ({ embedding: _, ...hit }) => hit,
+  );
+  return { courseId, question, hits: selected };
+}

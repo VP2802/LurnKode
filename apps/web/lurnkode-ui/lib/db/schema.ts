@@ -95,7 +95,7 @@ export interface CourseWithHierarchy extends Course {
 // Quiz & Assessment Schema (Section 4.4 / 5.4)
 // ==========================================
 
-export type QuestionType = "single_choice" | "multiple_choice";
+export type QuestionType = "single_choice" | "multiple_choice" | "programming";
 
 export interface QuizOption {
   id: string;
@@ -110,6 +110,12 @@ export interface QuizQuestion {
   type: QuestionType;
   points: number;
   options: QuizOption[];
+  programming_payload?: {
+    language: string;
+    starter_code?: string;
+    sample_test_cases?: Array<{ id: string; input: string; expectedOutput: string }>;
+    limits?: { cpu: number; memoryMb: number; timeoutMs: number };
+  };
   explanation?: string;
 }
 

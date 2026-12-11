@@ -31,5 +31,6 @@ export interface PublicUser {
   fullName: string;
   avatarUrl: string | null;
   role: UserRole;
+  status: "active" | "locked";
   createdAt: Date;
 }

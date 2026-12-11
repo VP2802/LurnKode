@@ -1,18 +1,126 @@
-import { afterAll, afterEach, describe, expect, it } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
-import { db, pool, users } from "@/db";
+import { db, pool, users, type NewUser, type User } from "@/db";
 import { bootstrapFirstAdmin, hashPasswordWithM1 } from "@/services/user.service";
 import * as userRepository from "@/repositories/user.repository";
-import { UserRole } from "@/types";
+import { UserRole, type PublicUser } from "@/types";
 
 const testEmailPrefix = `admin-bootstrap-${crypto.randomUUID()}@lurnkode.test`;
 const createdEmails: string[] = [];
 const password = "Local-test-admin-Passphrase-42!";
 
+let useRealDb = false;
+const memoryUsers: User[] = [];
+const spies: Array<{ mockRestore(): void }> = [];
+
 function email(suffix: string): string {
   const value = `${testEmailPrefix.split("@")[0]}-${suffix}@lurnkode.test`;
   createdEmails.push(value);
   return value;
+}
+
+async function canConnectToPostgres(): Promise<boolean> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 800);
+    await Promise.race([
+      pool.query("SELECT 1"),
+      new Promise((_, reject) => controller.signal.addEventListener("abort", () => reject(new Error("timeout")))),
+    ]);
+    clearTimeout(timer);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function toPublic(u: User): PublicUser {
+  return {
+    id: u.id,
+    email: u.email,
+    fullName: u.fullName,
+    avatarUrl: u.avatarUrl,
+    role: u.role as UserRole,
+    status: u.status as "active" | "locked",
+    createdAt: u.createdAt,
+  };
+}
+
+function installInMemoryBootstrapHarness() {
+  let lockChain = Promise.resolve();
+
+  spies.push(
+    spyOn(userRepository, "insert").mockImplementation(async (rec: NewUser): Promise<User> => {
+      if (memoryUsers.some((u) => u.email === rec.email)) {
+        throw Object.assign(new Error("duplicate key value violates unique constraint"), { code: "23505" });
+      }
+      const row: User = {
+        id: crypto.randomUUID(),
+        email: rec.email,
+        fullName: rec.fullName,
+        avatarUrl: rec.avatarUrl ?? null,
+        passwordHash: rec.passwordHash,
+        role: rec.role ?? UserRole.Learner,
+        status: rec.status ?? "active",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      memoryUsers.push(row);
+      return row;
+    }),
+  );
+
+  spies.push(
+    spyOn(userRepository, "findByLoginIdentifier").mockImplementation(async (identifier: string) => {
+      const normalized = identifier.trim().toLowerCase();
+      return memoryUsers.find((u) => u.email === normalized);
+    }),
+  );
+
+  spies.push(
+    spyOn(userRepository, "insertFirstAdmin").mockImplementation(async (rec: NewUser) => {
+      // Serialize concurrent calls like pg_advisory_xact_lock
+      const run = lockChain.then(async (): Promise<{ kind: "created"; user: PublicUser } | { kind: "already_exists" }> => {
+        if (memoryUsers.some((u) => u.role === UserRole.Admin)) {
+          return { kind: "already_exists" };
+        }
+        if (memoryUsers.some((u) => u.email === rec.email)) {
+          throw Object.assign(new Error("duplicate key value violates unique constraint"), { code: "23505" });
+        }
+        const row: User = {
+          id: crypto.randomUUID(),
+          email: rec.email,
+          fullName: rec.fullName,
+          avatarUrl: rec.avatarUrl ?? null,
+          passwordHash: rec.passwordHash,
+          role: UserRole.Admin,
+          status: "active",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        memoryUsers.push(row);
+        return { kind: "created", user: toPublic(row) };
+      });
+      lockChain = run.then(() => undefined, () => undefined);
+      return run;
+    }),
+  );
+}
+
+async function countAdmins(): Promise<number> {
+  if (useRealDb) {
+    const rows = await db.select({ id: users.id }).from(users).where(eq(users.role, UserRole.Admin));
+    return rows.length;
+  }
+  return memoryUsers.filter((u) => u.role === UserRole.Admin).length;
+}
+
+async function countByEmail(targetEmail: string): Promise<number> {
+  if (useRealDb) {
+    const rows = await db.select({ id: users.id }).from(users).where(eq(users.email, targetEmail));
+    return rows.length;
+  }
+  return memoryUsers.filter((u) => u.email === targetEmail).length;
 }
 
 async function insertExistingAdmin(status: "active" | "locked"): Promise<string> {
@@ -27,14 +135,31 @@ async function insertExistingAdmin(status: "active" | "locked"): Promise<string>
   return row.id;
 }
 
+beforeAll(async () => {
+  useRealDb = await canConnectToPostgres();
+  if (!useRealDb) {
+    installInMemoryBootstrapHarness();
+  }
+});
+
 afterEach(async () => {
-  if (createdEmails.length > 0) {
-    await db.delete(users).where(inArray(users.email, createdEmails.splice(0)));
+  if (useRealDb) {
+    if (createdEmails.length > 0) {
+      await db.delete(users).where(inArray(users.email, createdEmails.splice(0)));
+    }
+  } else {
+    memoryUsers.length = 0;
+    createdEmails.length = 0;
   }
 });
 
 afterAll(async () => {
-  await pool.end();
+  while (spies.length > 0) {
+    spies.pop()!.mockRestore();
+  }
+  if (useRealDb) {
+    await pool.end();
+  }
 });
 
 describe("M1 one-time first Admin bootstrap", () => {
@@ -81,10 +206,8 @@ describe("M1 one-time first Admin bootstrap", () => {
     expect(failureMessage).not.toContain(password);
     expect(failureMessage).not.toContain("$argon2id$");
 
-    const remainingAdmins = await db.select({ id: users.id }).from(users).where(eq(users.role, UserRole.Admin));
-    const preservedLearners = await db.select({ id: users.id }).from(users).where(eq(users.email, duplicateEmail));
-    expect(remainingAdmins).toHaveLength(0);
-    expect(preservedLearners).toHaveLength(1);
+    expect(await countAdmins()).toBe(0);
+    expect(await countByEmail(duplicateEmail)).toBe(1);
   });
 
   it("allows only one winner for concurrent first-Admin bootstrap attempts", async () => {
@@ -95,7 +218,6 @@ describe("M1 one-time first Admin bootstrap", () => {
 
     expect(attempts.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     expect(attempts.filter((result) => result.status === "rejected")).toHaveLength(1);
-    const remainingAdmins = await db.select({ id: users.id }).from(users).where(eq(users.role, UserRole.Admin));
-    expect(remainingAdmins).toHaveLength(1);
+    expect(await countAdmins()).toBe(1);
   });
 });

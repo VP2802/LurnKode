@@ -506,4 +506,288 @@ describe('M1 + M2 Full Integration — Curriculum, Sequential Learning, Interact
     );
     expect(delCourseRes.status).toBe(204);
   });
+  //New test for catgories
+  it('Public course endpoints do not expose the instructor email', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    const course = (await json(await send('POST', '/api/v1/courses', inst1Headers, { title: 'Privacy check' }))).data;
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+
+    const detail = await json(await app.handle(new Request(`http://localhost/api/v1/courses/${course.id}`)));
+    expect(detail.data.instructorName).toBeDefined();
+    expect(detail.data.instructorEmail).toBeUndefined();
+
+    const list = await json(await app.handle(new Request('http://localhost/api/v1/courses?search=Privacy%20check')));
+    const item = list.data.find((c: any) => c.id === course.id);
+    expect(item).toBeDefined();
+    expect(item.instructorEmail).toBeUndefined();
+  });
+  it('my/enrollments reports progress and completion status', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    const course = (await json(await send('POST', '/api/v1/courses', inst1Headers, { title: 'Progress check' }))).data;
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const ch = (await json(await send('POST', `/api/v1/courses/${course.id}/chapters`, inst1Headers, { title: 'C' }))).data;
+    const l1 = (await json(await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'L1' }))).data;
+    const l2 = (await json(await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'L2' }))).data;
+    await send('POST', `/api/v1/courses/${course.id}/enroll`, learnerHeaders);
+
+    const mine = async () =>
+      (await json(await send('GET', '/api/v1/my/enrollments', learnerHeaders))).data.find((e: any) => e.courseId === course.id);
+
+    let e = await mine();
+    expect(e.totalLessons).toBe(2);
+    expect(e.progress).toBe(0);
+    expect(e.status).toBe('in_progress');
+
+    await send('POST', `/api/v1/lessons/${l1.id}/complete`, learnerHeaders);
+    e = await mine();
+    expect(e.completedLessons).toBe(1);
+    expect(e.progress).toBe(50);
+
+    await send('POST', `/api/v1/lessons/${l2.id}/complete`, learnerHeaders);
+    e = await mine();
+    expect(e.progress).toBe(100);
+    expect(e.status).toBe('completed');
+
+    // Revisiting an earlier lesson must not lower progress
+    await send('POST', `/api/v1/lessons/${l1.id}/complete`, learnerHeaders);
+    e = await mine();
+    expect(e.progress).toBe(100);
+  });
+
+  it('Categories: admin manages them and the catalog can filter by category', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+    const name = `Cat-${randomUUID().slice(0, 8)}`;
+
+    // Only an administrator can create categories
+    expect((await send('POST', '/api/v1/categories', inst1Headers, { name })).status).toBe(403);
+    const created = await send('POST', '/api/v1/categories', adminHeaders, { name });
+    expect(created.status).toBe(201);
+    const category = (await json(created)).data;
+
+    // Duplicate names are refused
+    const dup = await send('POST', '/api/v1/categories', adminHeaders, { name });
+    expect(dup.status).toBe(409);
+    expect((await json(dup)).error.code).toBe('CATEGORY_NAME_EXISTS');
+
+    // A blank name is refused
+    const blank = await send('POST', '/api/v1/categories', adminHeaders, { name: '   ' });
+    expect(blank.status).toBe(400);
+    expect((await json(blank)).error.code).toBe('EMPTY_CATEGORY_NAME');
+
+    // A course can be created in the category; an unknown category is refused
+    const course = (await json(await send('POST', '/api/v1/courses', inst1Headers,
+      { title: 'In category', categoryId: category.id }))).data;
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const bad = await send('POST', '/api/v1/courses', inst1Headers, { title: 'Bad category', categoryId: randomUUID() });
+    expect(bad.status).toBe(404);
+
+    // The public catalog filters by category and reports the category name
+    const list = await json(await app.handle(new Request(`http://localhost/api/v1/courses?categoryId=${category.id}`)));
+    expect(list.data.map((c: any) => c.id)).toEqual([course.id]);
+    expect(list.data[0].categoryName).toBe(name);
+
+    // The category can be removed from a course
+    const cleared = await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { categoryId: null });
+    expect(cleared.status).toBe(200);
+    expect((await json(cleared)).data.categoryId).toBeNull();
+
+    // Deleting a category keeps its courses and clears their category
+    const course2 = (await json(await send('POST', '/api/v1/courses', inst1Headers,
+      { title: 'Category deleted', categoryId: category.id }))).data;
+    expect((await send('DELETE', `/api/v1/categories/${category.id}`, adminHeaders)).status).toBe(204);
+    const detail2 = await json(await send('GET', `/api/v1/courses/${course2.id}`, inst1Headers));
+    expect(detail2.data.categoryId).toBeNull();
+  });
+  it('my/enrollments returns nextLessonId for continue-learning flow', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    const course = (await json(await send('POST', '/api/v1/courses', inst1Headers, { title: 'Continue check' }))).data;
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const ch = (await json(await send('POST', `/api/v1/courses/${course.id}/chapters`, inst1Headers, { title: 'C1' }))).data;
+    const l1 = (await json(await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'L1' }))).data;
+    const l2 = (await json(await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'L2' }))).data;
+    await send('POST', `/api/v1/courses/${course.id}/enroll`, learnerHeaders);
+
+    const mine = async () =>
+      (await json(await send('GET', '/api/v1/my/enrollments', learnerHeaders))).data.find((e: any) => e.courseId === course.id);
+
+    // Chưa học bài nào -> trỏ bài 1
+    expect((await mine()).nextLessonId).toBe(l1.id);
+
+    // Xong bài 1 -> trỏ bài 2
+    await send('POST', `/api/v1/lessons/${l1.id}/complete`, learnerHeaders);
+    expect((await mine()).nextLessonId).toBe(l2.id);
+
+    // Xong bài cuối -> giữ ở bài cuối
+    await send('POST', `/api/v1/lessons/${l2.id}/complete`, learnerHeaders);
+    expect((await mine()).nextLessonId).toBe(l2.id);
+  });
+
+  it('Enrolled learners receive a notification when a new lesson is added to a published course', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    const course = (await json(await send('POST', '/api/v1/courses', inst1Headers, { title: 'Notify check' }))).data;
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const ch = (await json(await send('POST', `/api/v1/courses/${course.id}/chapters`, inst1Headers, { title: 'C1' }))).data;
+    const enroll = (await json(await send('POST', `/api/v1/courses/${course.id}/enroll`, learnerHeaders))).data;
+
+    await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'Brand New Lesson' });
+
+    const rows = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, enroll.learnerId));
+    expect(rows.some((n) => n.textMsg.includes('Brand New Lesson'))).toBe(true);
+  });
+
+  it('Admin learning stats endpoint enforces Admin role and returns aggregated counts', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>) =>
+      app.handle(new Request(`http://localhost${path}`, { method, headers }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    expect((await send('GET', '/api/v1/admin/stats/learning', learnerHeaders)).status).toBe(403);
+    expect((await send('GET', '/api/v1/admin/stats/learning', inst1Headers)).status).toBe(403);
+
+    const res = await send('GET', '/api/v1/admin/stats/learning', adminHeaders);
+    expect(res.status).toBe(200);
+    const data = (await json(res)).data;
+    expect(typeof data.totalCourses).toBe('number');
+    expect(typeof data.totalEnrollments).toBe('number');
+    expect(typeof data.completionRate).toBe('number');
+    expect(Array.isArray(data.courses)).toBe(true);
+  });
+  it('Courses support prerequisites on creation, detail fetch, update, and clearing', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    // Tạo khóa học kèm prerequisites
+    const createdRes = await send('POST', '/api/v1/courses', inst1Headers, {
+      title: 'Advanced Algorithms',
+      prerequisites: 'Basic data structures and C++',
+    });
+    expect(createdRes.status).toBe(201);
+    const course = (await json(createdRes)).data;
+    expect(course.prerequisites).toBe('Basic data structures and C++');
+
+    // Xuất bản và kiểm tra API công khai trả về đúng prerequisites
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const detail = await json(await app.handle(new Request(`http://localhost/api/v1/courses/${course.id}`)));
+    expect(detail.data.prerequisites).toBe('Basic data structures and C++');
+
+    // Cập nhật prerequisites mới
+    const updatedRes = await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, {
+      prerequisites: 'Discrete Mathematics and Big-O notation',
+    });
+    expect(updatedRes.status).toBe(200);
+    expect((await json(updatedRes)).data.prerequisites).toBe('Discrete Mathematics and Big-O notation');
+
+    // Xóa prerequisites (set về null)
+    const clearedRes = await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, {
+      prerequisites: null,
+    });
+    expect(clearedRes.status).toBe(200);
+    expect((await json(clearedRes)).data.prerequisites).toBeNull();
+  });
+
+  it('Content reports: users can report valid targets and admins can list and resolve reports', async () => {
+    const send = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+      app.handle(new Request(`http://localhost${path}`, {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      }));
+    const json = async (res: Response) => (await res.json()) as any;
+
+    // Chuẩn bị dữ liệu khóa học & bài học để báo cáo
+    const course = (await json(await send('POST', '/api/v1/courses', inst1Headers, { title: 'Reportable Course' }))).data;
+    await send('PATCH', `/api/v1/courses/${course.id}`, inst1Headers, { status: 'published' });
+    const ch = (await json(await send('POST', `/api/v1/courses/${course.id}/chapters`, inst1Headers, { title: 'Ch 1' }))).data;
+    const lesson = (await json(await send('POST', `/api/v1/chapters/${ch.id}/lessons`, inst1Headers, { title: 'Broken Lesson' }))).data;
+
+    // 1. Từ chối lý do rỗng (400) và đối tượng không tồn tại (404)
+    const emptyReasonRes = await send('POST', '/api/v1/reports', learnerHeaders, {
+      targetType: 'lesson',
+      targetId: lesson.id,
+      reason: '   ',
+    });
+    expect(emptyReasonRes.status).toBe(400);
+    expect((await json(emptyReasonRes)).error.code).toBe('EMPTY_REPORT_REASON');
+
+    const missingTargetRes = await send('POST', '/api/v1/reports', learnerHeaders, {
+      targetType: 'course',
+      targetId: randomUUID(),
+      reason: 'Spam course',
+    });
+    expect(missingTargetRes.status).toBe(404);
+
+    // 2. Học viên gửi báo cáo hợp lệ -> 201, status = pending
+    const createReportRes = await send('POST', '/api/v1/reports', learnerHeaders, {
+      targetType: 'lesson',
+      targetId: lesson.id,
+      reason: 'Video playback link is broken',
+    });
+    expect(createReportRes.status).toBe(201);
+    const report = (await json(createReportRes)).data;
+    expect(report.status).toBe('pending');
+    expect(report.targetType).toBe('lesson');
+    expect(report.targetId).toBe(lesson.id);
+
+    // 3. Chặn quyền truy cập endpoint quản trị đối với Learner và Instructor (403)
+    expect((await send('GET', '/api/v1/admin/reports', learnerHeaders)).status).toBe(403);
+    expect((await send('GET', '/api/v1/admin/reports', inst1Headers)).status).toBe(403);
+    expect((await send('PATCH', `/api/v1/admin/reports/${report.id}`, learnerHeaders, { status: 'resolved' })).status).toBe(403);
+
+    // 4. Admin xem danh sách pending -> thấy báo cáo vừa tạo
+    const pendingList = await json(await send('GET', '/api/v1/admin/reports?status=pending', adminHeaders));
+    const foundPending = pendingList.data.find((r: any) => r.id === report.id);
+    expect(foundPending).toBeDefined();
+    expect(foundPending.reporterName).toBeDefined();
+
+    // 5. Admin xử lý báo cáo -> chuyển sang resolved và lưu ghi chú
+    const resolveRes = await send('PATCH', `/api/v1/admin/reports/${report.id}`, adminHeaders, {
+      status: 'resolved',
+      resolutionNote: 'Instructor has been notified to replace the video URL.',
+    });
+    expect(resolveRes.status).toBe(200);
+    const resolvedReport = (await json(resolveRes)).data;
+    expect(resolvedReport.status).toBe('resolved');
+    expect(resolvedReport.resolutionNote).toBe('Instructor has been notified to replace the video URL.');
+    expect(resolvedReport.resolvedBy).toBeTruthy();
+
+    // 6. Lọc theo status=resolved thấy báo cáo, status=pending không còn nữa
+    const resolvedList = await json(await send('GET', '/api/v1/admin/reports?status=resolved', adminHeaders));
+    expect(resolvedList.data.some((r: any) => r.id === report.id)).toBe(true);
+
+    const pendingAfter = await json(await send('GET', '/api/v1/admin/reports?status=pending', adminHeaders));
+    expect(pendingAfter.data.some((r: any) => r.id === report.id)).toBe(false);
+
+    // 7. Xử lý report ID không tồn tại -> 404
+    const notFoundRes = await send('PATCH', `/api/v1/admin/reports/${randomUUID()}`, adminHeaders, {
+      status: 'dismissed',
+    });
+    expect(notFoundRes.status).toBe(404);
+  });
 });

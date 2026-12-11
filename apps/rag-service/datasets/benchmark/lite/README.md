@@ -1,0 +1,1 @@
+V2.1 Lite: 20 Dev standalone cases, reduced corpus. Fixed seed 42; category quotas and course diversity. Not comparable directly to full V2.1 retrieval metrics. No real ACL or multi-turn verification. No live API run.

@@ -1,0 +1,30 @@
+{
+  "name": "@lurnkode/rag-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "integration": "bun scripts/integration/serveIntegration.ts",
+    "test": "bun test",
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "eval": "bun scripts/standalone.ts",
+    "rag:check": "bun scripts/standalone.ts --check",
+    "rag:ask": "bun scripts/standalone.ts",
+    "rag:eval": "bun scripts/standalone.ts --eval",
+    "integration:eval": "bun scripts/integration/evaluate.ts",
+    "rag:judge": "bun scripts/autoJudge.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "elysia": "^1.4.0",
+    "jose": "5.10.0",
+    "postgres": "^3.4.9"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0"
+  }
+}

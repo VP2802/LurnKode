@@ -58,6 +58,27 @@ export interface StatusView {
   finishedAt?: string;
 }
 
+export interface JudgeEventView {
+  id: number;
+  type: string;
+  metadata: Record<string, unknown>;
+  occurredAt: string;
+}
+
+export interface OpsSummaryView {
+  submissions: {
+    queued: number;
+    running: number;
+    completed: number;
+    failed: number;
+  };
+  outbox: {
+    enqueuePending: number;
+    callbackPending: number;
+    callbackDead: number;
+  };
+}
+
 export interface Store {
   createSubmission(i: CreateInput): Promise<CreateResult>;
   getStatus(id: string): Promise<StatusView | null>;
@@ -70,6 +91,9 @@ export interface Store {
   markOutboxRetry(id: number, delayMs: number, error: string, now?: Date): Promise<void>;
   markOutboxDead(id: number, error: string): Promise<void>;
   findStuck(olderThanMs: number, now?: Date): Promise<string[]>;
+  ping(): Promise<boolean>;
+  getEventsBySubmission(submissionId: string): Promise<JudgeEventView[] | null>;
+  getOpsSummary(): Promise<OpsSummaryView>;
 }
 
 const toRow = (r: any): SubmissionRow => ({
@@ -253,6 +277,45 @@ export function createStore(sql: postgres.Sql): Store {
                      SELECT 1 FROM judge_outbox o WHERE o.submission_id=s.id AND o.kind='enqueue' AND o.state='pending')))
         ORDER BY s.created_at`;
       return rows.map((r) => r.id as string);
+    },
+
+    async ping() {
+      const rows = await sql`SELECT 1 AS ok`;
+      return rows.length > 0;
+    },
+
+    async getEventsBySubmission(submissionId) {
+      const [sub] = await sql`SELECT id FROM judge_submissions WHERE id=${submissionId}`;
+      if (!sub) return null;
+      const rows = await sql`SELECT id, type, metadata, created_at FROM judge_events
+        WHERE submission_id=${submissionId} ORDER BY id ASC`;
+      return rows.map((r) => ({
+        id: Number(r.id),
+        type: String(r.type),
+        metadata: (r.metadata ?? {}) as Record<string, unknown>,
+        occurredAt: new Date(r.created_at).toISOString(),
+      }));
+    },
+
+    async getOpsSummary() {
+      const subRows = await sql`SELECT status, COUNT(*)::int AS cnt FROM judge_submissions GROUP BY status`;
+      const outboxRows = await sql`SELECT kind, state, COUNT(*)::int AS cnt FROM judge_outbox GROUP BY kind, state`;
+      const subCount = (status: string) => Number(subRows.find((r) => r.status === status)?.cnt ?? 0);
+      const outboxCount = (kind: string, state: string) =>
+        Number(outboxRows.find((r) => r.kind === kind && r.state === state)?.cnt ?? 0);
+      return {
+        submissions: {
+          queued: subCount("queued"),
+          running: subCount("running"),
+          completed: subCount("completed"),
+          failed: subCount("failed"),
+        },
+        outbox: {
+          enqueuePending: outboxCount("enqueue", "pending"),
+          callbackPending: outboxCount("callback", "pending"),
+          callbackDead: outboxCount("callback", "dead"),
+        },
+      };
     },
   };
 }

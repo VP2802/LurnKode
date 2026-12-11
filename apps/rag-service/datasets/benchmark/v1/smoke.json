@@ -1,0 +1,51 @@
+{
+  "id": "benchmark-v1-smoke",
+  "provenance": "authored",
+  "cases": [
+    {
+      "id": "TC001",
+      "group": "PY",
+      "split": "calibration",
+      "courseId": "a21221df-1ce5-587f-ab0c-bf5000352107",
+      "question": "Mã xác nhận của bài thực hành danh sách là gì?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "ORBIT-27",
+      "evidence": [
+        {
+          "materialId": "98eb3924-37a3-5212-a448-c56e5fbec5c2",
+          "quote": "Khóa Python. Chủ đề list và tuple: list thay đổi được; tuple không cho gán lại phần tử. Mã xác nhận riêng của bài thực hành danh sách là ORBIT-27. Số phút thực hành là 17."
+        }
+      ]
+    },
+    {
+      "id": "TC002",
+      "group": "PY",
+      "split": "calibration",
+      "courseId": "a21221df-1ce5-587f-ab0c-bf5000352107",
+      "question": "Phòng thực hành của khóa Python là phòng nào?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "PY-LAB-21",
+      "evidence": [
+        {
+          "materialId": "7d91b1c8-fb96-561a-b5dd-143750cb67eb",
+          "quote": "Quy trình bài thực hành danh sách: dùng mã xác nhận ghi trong bài lý thuyết list và tuple. Mỗi nhóm có 3 sinh viên. Mỗi sinh viên nộp một bản ghi riêng. Phòng thực hành là PY-LAB-21."
+        }
+      ]
+    },
+    {
+      "id": "TC003",
+      "group": "PY",
+      "split": "calibration",
+      "courseId": "a21221df-1ce5-587f-ab0c-bf5000352107",
+      "question": "Tôi cần chuỗi ký tự để chứng minh đã làm đúng bài thực hành danh sách, lấy chuỗi nào?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "ORBIT-27",
+      "evidence": [
+        {
+          "materialId": "98eb3924-37a3-5212-a448-c56e5fbec5c2",
+          "quote": "Khóa Python. Chủ đề list và tuple: list thay đổi được; tuple không cho gán lại phần tử. Mã xác nhận riêng của bài thực hành danh sách là ORBIT-27. Số phút thực hành là 17."
+        }
+      ]
+    }
+  ]
+}
