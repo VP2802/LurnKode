@@ -5,7 +5,7 @@ services:
       POSTGRES_USER: judge
       POSTGRES_PASSWORD: judge
       POSTGRES_DB: judge
-    ports: ["5432:5432"]
+    ports: ["${M6_PG_PORT:-5434}:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U judge -d judge"]
       interval: 2s
@@ -15,7 +15,7 @@ services:
   redis:
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes"]
-    ports: ["6379:6379"]
+    ports: ["${M6_REDIS_PORT:-6381}:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
@@ -40,11 +40,16 @@ services:
     environment: &common-env
       DATABASE_URL: postgres://judge:judge@postgres:5432/judge
       REDIS_URL: redis://redis:6379
-      SERVICE_TOKENS: "m3:dev-m3-token:submit,read;ops:dev-ops-token:read"
-      CALLBACK_URL: http://mock-m3:3000/internal/v1/judge-results
-      CALLBACK_TOKEN: dev-callback-token
+      SERVICE_TOKENS: "${SERVICE_TOKENS:-m3:dev-m3-token:submit,read;ops:dev-ops-token:read}"
+      CALLBACK_URL: "${CALLBACK_URL:-http://mock-m3:3000/internal/v1/judge-results}"
+      CALLBACK_TOKEN: "${CALLBACK_TOKEN:-dev-callback-token}"
       PORT: "4000"
     ports: ["4000:4000"]
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e 'fetch(\"http://127.0.0.1:4000/ready\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

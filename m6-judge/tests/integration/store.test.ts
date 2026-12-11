@@ -277,3 +277,35 @@ describe("store.findStuck", () => {
     expect(await store.findStuck(60_000, new Date(Date.now() + 120_000))).toEqual([id]);
   });
 });
+
+describe("store observability", () => {
+  it("should ping Postgres successfully", async () => {
+    expect(await store.ping()).toBe(true);
+  });
+
+  it("should return null for unknown submission events and return ordered events for completed submissions", async () => {
+    expect(await store.getEventsBySubmission(crypto.randomUUID())).toBeNull();
+    const { id } = await create();
+    await store.claimSubmission(id);
+    await store.completeSubmission(id, {
+      executionStatus: "completed",
+      verdict: "TLE",
+      summary: { totalTests: 1, passedTests: 0, failedTests: 1 },
+      metrics: { runtimeMs: 3001 },
+      diagnostics: { compileMessage: null },
+      events: [{ type: "timeout_enforced", testCaseId: "tc-001" }],
+    });
+    const events = await store.getEventsBySubmission(id);
+    expect(events).toHaveLength(1);
+    expect(events![0]).toMatchObject({ type: "timeout_enforced", metadata: { testCaseId: "tc-001" } });
+  });
+
+  it("should aggregate submission statuses and outbox counts in getOpsSummary", async () => {
+    await create();
+    const summary = await store.getOpsSummary();
+    expect(summary).toEqual({
+      submissions: { queued: 1, running: 0, completed: 0, failed: 0 },
+      outbox: { enqueuePending: 1, callbackPending: 0, callbackDead: 0 },
+    });
+  });
+});

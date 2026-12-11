@@ -2,10 +2,10 @@ name: m6-judge-ci
 
 on:
   pull_request:
-    paths: ["m6-judge/**", ".github/workflows/m6-judge.yml"]
+    paths: ["m6-judge/**", "docs/M6/**", ".github/workflows/m6-judge.yml"]
   push:
-    branches: [main]
-    paths: ["m6-judge/**", ".github/workflows/m6-judge.yml"]
+    branches: [main, develop]
+    paths: ["m6-judge/**", "docs/M6/**", ".github/workflows/m6-judge.yml"]
 
 # Minimum permissions; no secrets are used (safe for untrusted fork PRs).
 permissions:

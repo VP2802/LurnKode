@@ -229,9 +229,47 @@ describe("GET /internal/v1/judge-submissions/:id", () => {
   });
 });
 
-describe("health", () => {
-  it("should answer GET /health without auth", async () => {
-    const res = await app.handle(new Request("http://localhost/health"));
-    expect(res.status).toBe(200);
+describe("health & observability", () => {
+  it("should answer GET /health and GET /ready without auth", async () => {
+    expect((await app.handle(new Request("http://localhost/health"))).status).toBe(200);
+    const ready = await app.handle(new Request("http://localhost/ready"));
+    expect(ready.status).toBe(200);
+    expect(await ready.json()).toEqual({ status: "ready" });
+  });
+
+  it("should expose GET /internal/v1/judge-submissions/:id/events and /internal/v1/ops/summary for ops", async () => {
+    const store = createStore(sql);
+    const { judgeSubmissionId } = await (await post(makeRequest())).json();
+    await store.claimSubmission(judgeSubmissionId);
+    await store.completeSubmission(judgeSubmissionId, {
+      executionStatus: "completed",
+      verdict: "RTE",
+      summary: { totalTests: 1, passedTests: 0, failedTests: 1 },
+      metrics: { runtimeMs: 20 },
+      diagnostics: { compileMessage: null },
+      events: [{ type: "memory_limit_exceeded", testCaseId: "tc-001" }],
+    });
+
+    const evRes = await app.handle(
+      new Request(`http://localhost/internal/v1/judge-submissions/${judgeSubmissionId}/events`, {
+        headers: { authorization: "Bearer ops-secret" },
+      }),
+    );
+    expect(evRes.status).toBe(200);
+    const evBody = await evRes.json();
+    expect(evBody.events).toHaveLength(1);
+    expect(evBody.events[0]).toMatchObject({ type: "memory_limit_exceeded" });
+
+    const opsRes = await app.handle(
+      new Request("http://localhost/internal/v1/ops/summary", {
+        headers: { authorization: "Bearer ops-secret" },
+      }),
+    );
+    expect(opsRes.status).toBe(200);
+    expect(await opsRes.json()).toMatchObject({
+      contractVersion: "1.0",
+      submissions: { completed: 1 },
+      outbox: { callbackPending: 1, callbackDead: 0 },
+    });
   });
 });

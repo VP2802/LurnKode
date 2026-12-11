@@ -1,0 +1,30 @@
+# Integration overlay for running M6 Judge alongside the main LurnKode stack and M3 Assessment Service.
+#
+# Usage (after starting root docker-compose.yml and apps/assessment-service/docker-compose.yml):
+#   docker compose -f m6-judge/docker-compose.yml -f m6-judge/docker-compose.integration.yml up -d --build
+#
+# Security boundary:
+# - Only judge-api and judge-dispatcher attach to lurnkode-network.
+# - postgres, redis, and judge-worker (which mounts docker.sock) remain isolated on M6's private default network.
+
+services:
+  judge-api:
+    networks:
+      - default
+      - lurnkode-network
+
+  judge-dispatcher:
+    environment:
+      CALLBACK_URL: "${CALLBACK_URL:-http://assessment-service:4003/internal/v1/judge-results}"
+      CALLBACK_TOKEN: "${CALLBACK_TOKEN:-dev-callback-token}"
+    networks:
+      - default
+      - lurnkode-network
+
+  mock-m3:
+    profiles: ["disabled"]
+
+networks:
+  lurnkode-network:
+    name: lurnkode-network
+    external: true
