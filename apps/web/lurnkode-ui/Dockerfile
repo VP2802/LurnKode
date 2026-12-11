@@ -20,6 +20,7 @@ COPY . .
 ARG API_URL=http://localhost:8000
 ENV API_URL=$API_URL
 ENV NODE_ENV=production
+ENV DOCKER_BUILD=1
 
 RUN npm run build
 

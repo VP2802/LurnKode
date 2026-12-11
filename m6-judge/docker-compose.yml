@@ -1,5 +1,5 @@
 services:
-  postgres:
+  judge-postgres:
     image: postgres:16.6-alpine
     environment:
       POSTGRES_USER: judge
@@ -12,7 +12,7 @@ services:
       timeout: 3s
       retries: 30
 
-  redis:
+  judge-redis:
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports: ["${M6_REDIS_PORT:-6381}:6379"]
@@ -38,8 +38,8 @@ services:
     build: { context: ., target: app }
     command: ["bun", "run", "src/api/main.ts"]
     environment: &common-env
-      DATABASE_URL: postgres://judge:judge@postgres:5432/judge
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://judge:judge@judge-postgres:5432/judge
+      REDIS_URL: redis://judge-redis:6379
       SERVICE_TOKENS: "${SERVICE_TOKENS:-m3:dev-m3-token:submit,read;ops:dev-ops-token:read}"
       CALLBACK_URL: "${CALLBACK_URL:-http://mock-m3:3000/internal/v1/judge-results}"
       CALLBACK_TOKEN: "${CALLBACK_TOKEN:-dev-callback-token}"
@@ -51,16 +51,16 @@ services:
       timeout: 3s
       retries: 10
     depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
+      judge-postgres: { condition: service_healthy }
+      judge-redis: { condition: service_healthy }
 
   judge-dispatcher:
     build: { context: ., target: app }
     command: ["bun", "run", "src/dispatcher/main.ts"]
     environment: *common-env
     depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
+      judge-postgres: { condition: service_healthy }
+      judge-redis: { condition: service_healthy }
 
   judge-worker:
     build: { context: ., target: worker }
@@ -70,8 +70,8 @@ services:
       # Trusted worker only. Never mounted into learner sandboxes.
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
+      judge-postgres: { condition: service_healthy }
+      judge-redis: { condition: service_healthy }
       python-runner: { condition: service_completed_successfully }
       cpp-runner: { condition: service_completed_successfully }
 
