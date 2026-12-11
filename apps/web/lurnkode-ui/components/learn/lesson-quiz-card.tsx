@@ -869,7 +869,7 @@ function LessonQuizCardContent({
                                 isCorrect ? "text-emerald-400" : "text-rose-400"
                               }`}
                             >
-                              {fb?.explanation || (isCorrect ? "Verdict: AC" : "Pending / Failed")}
+                              {feedback?.explanation || (isCorrect ? "Verdict: AC" : "Pending / Failed")}
                             </span>
                           </div>
                           <pre className="overflow-x-auto whitespace-pre-wrap">{userAnswers[0] || codeAnswers[q.id] || "# No code recorded"}</pre>
