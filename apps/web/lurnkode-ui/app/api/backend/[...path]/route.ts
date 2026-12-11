@@ -43,6 +43,20 @@ async function proxyRequest(
   const responseHeaders = new Headers(upstreamResponse.headers);
   for (const header of HOP_BY_HOP_HEADERS) responseHeaders.delete(header);
 
+  // Rewrite backend cookie paths (e.g. Path=/api/v1/auth) so the browser sends
+  // HttpOnly refresh cookies back through the /api/backend proxy on refresh & logout.
+  const setCookies =
+    typeof upstreamResponse.headers.getSetCookie === "function"
+      ? upstreamResponse.headers.getSetCookie()
+      : [];
+  if (setCookies.length > 0) {
+    responseHeaders.delete("set-cookie");
+    for (const cookie of setCookies) {
+      const rewritten = cookie.replace(/;\s*Path=\/(api\/[^;]*)/i, "; Path=/api/backend/$1");
+      responseHeaders.append("set-cookie", rewritten);
+    }
+  }
+
   return new Response(upstreamResponse.body, {
     status: upstreamResponse.status,
     statusText: upstreamResponse.statusText,

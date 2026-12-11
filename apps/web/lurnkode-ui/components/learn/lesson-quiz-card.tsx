@@ -250,13 +250,15 @@ function LessonQuizCardContent({
           }
         }
 
-        // Merge real M6 verdicts from attemptDetail.submissions
-        if (attemptDetail?.submissions) {
-          for (const sub of attemptDetail.submissions) {
+        // Merge real M6 verdicts from attemptDetail.codeSubmissions (or submissions)
+        const liveCodeSubs = attemptDetail?.codeSubmissions ?? attemptDetail?.submissions ?? [];
+        if (liveCodeSubs.length > 0) {
+          for (const sub of liveCodeSubs) {
             const q = quiz.questions.find((item) => item.id === sub.itemId);
             const verdict = sub.finalStatus || sub.status;
             const pts = sub.score ?? 0;
             const maxPts = sub.maxScore ?? q?.points ?? 0;
+            const timeSuffix = typeof sub.executionMs === "number" && sub.executionMs > 0 ? ` • ${sub.executionMs}ms` : "";
             feedbackByItem.set(sub.itemId, {
               question_id: sub.itemId,
               is_correct: verdict === "AC" || (maxPts > 0 && pts >= maxPts),
@@ -264,7 +266,7 @@ function LessonQuizCardContent({
               correct_answers: ["AC"],
               points_earned: pts,
               max_points: maxPts,
-              explanation: `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${sub.error ? ` — ${sub.error}` : ""}`,
+              explanation: `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
             });
           }
         }
@@ -565,7 +567,9 @@ function LessonQuizCardContent({
                 Question {currentIndex + 1} / {quiz.questions.length}
               </span>
               <h3 className="text-sm font-medium text-muted-foreground mt-0.5">
-                {currentQuestion.type === "single_choice"
+                {currentQuestion.type === "programming"
+                  ? `Programming Challenge (${(currentQuestion.programming_payload?.language || "python").toUpperCase()})`
+                  : currentQuestion.type === "single_choice"
                   ? "Select single best answer"
                   : "Select all that apply"}
                 {" "}&bull; {currentQuestion.points} pts

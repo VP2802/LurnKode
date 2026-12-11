@@ -431,11 +431,10 @@ function CourseBuilderModalContent({
             </div>
             <div>
               <h2 className="text-lg font-bold text-foreground">
-                {courseId ? "Edit Course" : "Create New Course (Course Studio)"}
+                {courseId ? "Edit Course" : "Create New Course"}
               </h2>
               <p className="text-xs text-muted-foreground">
-                4-Tier Content Hierarchy: Course &rarr; Chapter &rarr; Lesson
-                &rarr; Material (RAG grounded)
+                Manage course details, chapters, lessons, and learning materials.
               </p>
             </div>
           </div>
@@ -1106,7 +1105,7 @@ function CourseBuilderModalContent({
                   className="text-xs gap-1.5"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  <span>Save as Draft</span>
+                  <span>{courseId ? "Save as Draft / Unpublish" : "Save as Draft"}</span>
                 </Button>
 
                 <Button
@@ -1117,7 +1116,13 @@ function CourseBuilderModalContent({
                   className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>{isSubmitting ? "Saving..." : "Publish Course"}</span>
+                  <span>
+                    {isSubmitting
+                      ? "Saving..."
+                      : courseId
+                      ? "Save & Publish"
+                      : "Publish Course"}
+                  </span>
                 </Button>
               </>
             )}

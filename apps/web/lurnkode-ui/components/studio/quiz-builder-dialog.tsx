@@ -53,16 +53,16 @@ export function QuizBuilderDialog({
     initialQuiz?.questions || [
       {
         id: "q-sample-1",
-        prompt: "Câu hỏi mẫu: Nhập nội dung câu hỏi tại đây...",
+        prompt: "Sample question: Enter your question prompt here...",
         type: "single_choice",
-        points: 2.5,
+        points: 5,
         options: [
-          { id: "opt-sample-1", text: "Lựa chọn A", is_correct: true },
-          { id: "opt-sample-2", text: "Lựa chọn B", is_correct: false },
-          { id: "opt-sample-3", text: "Lựa chọn C", is_correct: false },
-          { id: "opt-sample-4", text: "Lựa chọn D", is_correct: false },
+          { id: "opt-sample-1", text: "Option A", is_correct: true },
+          { id: "opt-sample-2", text: "Option B", is_correct: false },
+          { id: "opt-sample-3", text: "Option C", is_correct: false },
+          { id: "opt-sample-4", text: "Option D", is_correct: false },
         ],
-        explanation: "Giải thích đáp án đúng cho học viên sau khi hoàn thành bài.",
+        explanation: "Explain why this answer is correct for learners after submission.",
       },
     ]
   );
@@ -180,7 +180,7 @@ export function QuizBuilderDialog({
 
   const handleSave = async () => {
     if (!title.trim()) {
-      alert("Vui lòng nhập tiêu đề bài trắc nghiệm.");
+      alert("Please enter a quiz title.");
       setActiveTab("settings");
       return;
     }
@@ -191,7 +191,7 @@ export function QuizBuilderDialog({
       const hasCorrect = q.type === "programming" || q.options.some((o) => o.is_correct);
       if (!hasCorrect) {
         alert(
-          `Câu hỏi ${i + 1} ("${q.prompt.slice(0, 30)}...") chưa được chọn đáp án đúng. Vui lòng tick chọn đáp án đúng để hệ thống tự động chấm điểm!`
+          `Question ${i + 1} ("${q.prompt.slice(0, 30)}...") has no correct option selected. Please mark at least one correct answer.`
         );
         setActiveTab("questions");
         return;
@@ -264,7 +264,7 @@ export function QuizBuilderDialog({
     } catch (err) {
       console.warn("[QuizBuilderDialog] Failed to publish to live M3 via M1 Gateway:", err);
       alert(
-        `Lưu vào M3 thất bại (${err instanceof Error ? err.message : String(err)}). Vẫn lưu tạm vào local studio.`
+        `Failed to publish to M3 (${err instanceof Error ? err.message : String(err)}). Saved locally as fallback.`
       );
     } finally {
       setIsSaving(false);
@@ -297,10 +297,10 @@ export function QuizBuilderDialog({
             </div>
             <div>
               <h2 className="text-lg font-bold text-foreground">
-                {initialQuiz ? "Chỉnh sửa bài trắc nghiệm" : "Tạo bài trắc nghiệm mới"}
+                {initialQuiz ? "Edit Assessment" : "Create New Assessment"}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Khóa học: <span className="font-semibold text-foreground">{courseTitle}</span>
+                Course: <span className="font-semibold text-foreground">{courseTitle}</span>
               </p>
             </div>
           </div>
@@ -323,7 +323,7 @@ export function QuizBuilderDialog({
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
-            1. Cấu hình bài thi
+            1. Assessment Settings
           </button>
           <button
             onClick={() => setActiveTab("questions")}

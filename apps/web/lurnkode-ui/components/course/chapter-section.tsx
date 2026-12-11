@@ -34,8 +34,8 @@ export function ChapterSection({
     /^chapter\s*\d+[:.\s-]*/iu.test(chapter.title);
 
   const displayChapterTitle = hasChapterPrefix
-    ? chapter.title
-    : `Chương ${chapter.chapterNumber}: ${chapter.title}`;
+    ? chapter.title.replace(/^chương\s*/iu, "Chapter ")
+    : `Chapter ${chapter.chapterNumber}: ${chapter.title}`;
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
@@ -135,8 +135,12 @@ export function ChapterSection({
                   )}
 
                   {isLocked && (
-                    <div className="flex items-center justify-center p-1.5">
-                      <Lock className="size-4 text-muted-foreground/70" />
+                    <div
+                      title="Complete the previous lesson to unlock"
+                      className="flex items-center gap-1.5 rounded-md bg-muted/60 px-2.5 py-1 text-xs font-medium text-muted-foreground"
+                    >
+                      <Lock className="size-3.5 text-muted-foreground/80" />
+                      <span>Locked</span>
                     </div>
                   )}
 

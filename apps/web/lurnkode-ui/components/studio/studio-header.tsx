@@ -38,20 +38,10 @@ export function StudioHeader() {
         </div>
       </div>
 
-      {/* Right section: Notifications, AI Tutor & User Profile */}
+      {/* Right section: Notifications & User Profile */}
       <div className="flex items-center gap-3">
         {/* Notification Bell */}
         <NotificationBell />
-
-        {/* AI Tutor Button (Purple & Amber Accent) */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="group relative gap-1.5 rounded-lg border-purple-200/80 bg-purple-50/50 px-3 font-medium text-purple-700 shadow-2xs transition-all hover:border-purple-300 hover:bg-purple-100/70 hover:text-purple-800 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-900/60"
-        >
-          <Sparkles className="size-3.5 text-amber-500 transition-transform group-hover:scale-110 group-hover:text-amber-400" />
-          <span>AI Tutor</span>
-        </Button>
 
         {/* User Account & Dropdown */}
         <UserMenu />

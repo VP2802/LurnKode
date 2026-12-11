@@ -57,6 +57,19 @@ export interface LiveAssessmentAttempt {
   completedAt?: string | null;
 }
 
+export interface LiveCodeSubmissionSummary {
+  id: string;
+  itemId: string;
+  language: string;
+  status: string;
+  finalStatus?: string | null;
+  score?: number;
+  maxScore?: number;
+  executionMs?: number | null;
+  error?: string | null;
+  judgeJobId?: string | null;
+}
+
 export interface LiveAttemptDetail {
   attempt: LiveAssessmentAttempt;
   answers?: Array<{
@@ -66,17 +79,8 @@ export interface LiveAttemptDetail {
     score?: number;
     isCorrect?: boolean;
   }>;
-  submissions?: Array<{
-    id: string;
-    itemId: string;
-    language: string;
-    status: string;
-    finalStatus?: string | null;
-    score?: number;
-    maxScore?: number;
-    error?: string | null;
-    judgeJobId?: string | null;
-  }>;
+  codeSubmissions?: LiveCodeSubmissionSummary[];
+  submissions?: LiveCodeSubmissionSummary[];
 }
 
 export interface StartAttemptResponse {
@@ -153,20 +157,28 @@ const GW_PREFIX = "/api/v1/assessments";
 
 export const assessmentsApi = {
   /**
-   * Fetches published assessments for a given course ID via M1 Gateway.
+   * Lists all assessments for a given course ID via M1 Gateway.
    */
-  async getByCourse(courseId: string): Promise<LiveAssessmentSummary | null> {
+  async listByCourse(courseId: string): Promise<LiveAssessmentSummary[]> {
     try {
       const list = await apiClient<LiveAssessmentSummary[]>(
         `${GW_PREFIX}/learner/assessments/course/${encodeURIComponent(courseId)}`
       );
-      if (!Array.isArray(list) || list.length === 0) return null;
-      const published = list.filter((a) => !a.status || a.status === "published");
-      return published[published.length - 1] ?? list[list.length - 1] ?? null;
+      return Array.isArray(list) ? list : [];
     } catch (err) {
-      console.warn("[assessmentsApi.getByCourse] Failed to reach M3 via M1 Gateway:", err);
-      return null;
+      console.warn("[assessmentsApi.listByCourse] Failed to reach M3 via M1 Gateway:", err);
+      return [];
     }
+  },
+
+  /**
+   * Fetches published assessments for a given course ID via M1 Gateway.
+   */
+  async getByCourse(courseId: string): Promise<LiveAssessmentSummary | null> {
+    const list = await this.listByCourse(courseId);
+    if (list.length === 0) return null;
+    const published = list.filter((a) => !a.status || a.status === "published");
+    return published[published.length - 1] ?? list[list.length - 1] ?? null;
   },
 
   /**
@@ -197,11 +209,21 @@ export const assessmentsApi = {
    * Retrieves attempt status, MCQ answers, and async M6 code submission verdicts.
    */
   async getAttempt(attemptId: string): Promise<LiveAttemptDetail> {
-    const raw = await apiClient<LiveAttemptDetail | LiveAssessmentAttempt>(
-      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}`
-    );
+    const raw = await apiClient<
+      | LiveAttemptDetail
+      | (LiveAssessmentAttempt & {
+          answers?: LiveAttemptDetail["answers"];
+          codeSubmissions?: LiveCodeSubmissionSummary[];
+          submissions?: LiveCodeSubmissionSummary[];
+        })
+    >(`${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}`);
     if ("attempt" in raw && raw.attempt) return raw;
-    return { attempt: raw as LiveAssessmentAttempt };
+    return {
+      attempt: raw as LiveAssessmentAttempt,
+      answers: raw.answers,
+      codeSubmissions: raw.codeSubmissions ?? raw.submissions,
+      submissions: raw.submissions ?? raw.codeSubmissions,
+    };
   },
 
   /**

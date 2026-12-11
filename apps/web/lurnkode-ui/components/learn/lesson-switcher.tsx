@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, BookOpen, Layers } from "lucide-react";
+import { ChevronLeft, ChevronRight, BookOpen, Layers, Lock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
@@ -43,6 +43,18 @@ export function LessonSwitcher({
           {allLessons.map((les, index) => {
             const isActive = les.id === currentLessonId;
             const displayNumber = les.displayIndex || les.order_index || index + 1;
+            if (les.is_locked) {
+              return (
+                <span
+                  key={les.id}
+                  title={`Locked: Complete previous lesson to unlock "${les.title}"`}
+                  className="inline-flex items-center gap-1 min-w-8 px-2 py-1 text-center rounded-md text-xs font-medium text-muted-foreground/60 bg-muted/40 cursor-not-allowed select-none"
+                >
+                  <Lock className="h-3 w-3" />
+                  <span>{displayNumber}</span>
+                </span>
+              );
+            }
             return (
               <Link
                 key={les.id}
@@ -51,8 +63,6 @@ export function LessonSwitcher({
                 className={`min-w-8 px-2.5 py-1 text-center rounded-md text-xs font-semibold transition-colors ${
                   isActive
                     ? "bg-primary text-primary-foreground font-bold shadow-xs"
-                    : les.is_locked
-                    ? "text-muted-foreground opacity-50 cursor-not-allowed pointer-events-none"
                     : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                 }`}
               >

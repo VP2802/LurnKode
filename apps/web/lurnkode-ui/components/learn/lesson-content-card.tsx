@@ -215,7 +215,7 @@ export function LessonContentCard({
               Discussions ({totalCommentCount})
             </h3>
             <p className="text-xs text-muted-foreground">
-              Text-based discussion forum posts with Nested comment threads (parent/child)
+              Ask questions, share ideas, and collaborate with instructors and peers.
             </p>
           </div>
 
@@ -304,7 +304,7 @@ export function LessonContentCard({
           <div className="rounded-lg border bg-background p-3 space-y-2">
             <textarea
               rows={2}
-              placeholder="Message input card... Type your question or discussion topic here"
+              placeholder="Ask a question or start a discussion about this lesson..."
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               className="w-full resize-none border-none bg-transparent p-0 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
