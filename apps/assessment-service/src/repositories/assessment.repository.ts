@@ -188,6 +188,77 @@ export class AssessmentRepository {
   async findTestResultsBySubmissionId(submissionId: string): Promise<TestResult[]> {
     return this.testResults.get(submissionId) ?? [];
   }
+
+  /**
+   * Seeds default demo assessment data into the in-memory store (idempotent).
+   * Intended for demo/report deployments until PostgreSQL persistence is wired.
+   */
+  async seedDefaultData(): Promise<void> {
+    const defaultAssessmentId = "a0000000-0000-4000-8000-000000000001";
+    if (this.assessments.has(defaultAssessmentId)) {
+      return;
+    }
+
+    const now = new Date();
+    await this.createAssessment({
+      id: defaultAssessmentId,
+      courseId: "5ab8a10c-1b24-4bf3-9b73-af62b10c7b83",
+      title: "Data Structures & Algorithms - Quiz 1",
+      description: "Assessment on arrays, trees, and dynamic programming.",
+      status: "published",
+      maxAttempts: 3,
+      timeLimitSec: 3600,
+    });
+
+    await this.createItem({
+      id: "b0000000-0000-4000-8000-000000000001",
+      assessmentId: defaultAssessmentId,
+      type: "mcq",
+      title: "Binary Search Complexity",
+      prompt: "What is the worst-case time complexity of binary search?",
+      points: 5,
+      sortOrder: 1,
+      difficulty: "easy",
+      tags: ["dsa", "complexity"],
+      mcqPayload: {
+        mcqType: "single",
+        options: [
+          { id: "opt_1", text: "O(1)" },
+          { id: "opt_2", text: "O(log n)" },
+          { id: "opt_3", text: "O(n)" },
+          { id: "opt_4", text: "O(n log n)" },
+        ],
+        correctOptionIds: ["opt_2"],
+      },
+    });
+
+    await this.createItem({
+      id: "c0000000-0000-4000-8000-000000000001",
+      assessmentId: defaultAssessmentId,
+      type: "programming",
+      title: "Palindrome Checker",
+      prompt:
+        "Read one line from standard input and print `True` if it is a palindrome " +
+        "(ignoring spaces and letter case), otherwise print `False`.",
+      points: 15,
+      sortOrder: 2,
+      difficulty: "medium",
+      tags: ["python", "string"],
+      programmingPayload: {
+        language: "python",
+        starterCode:
+          "def is_palindrome(s: str) -> bool:\n    pass\n\n\nprint(is_palindrome(input()))\n",
+        limits: { cpu: 1, memoryMb: 128, timeoutMs: 3000 },
+        hiddenTestCases: [
+          { id: "tc_1", input: "racecar", expectedOutput: "True", hidden: false, weight: 1 },
+          { id: "tc_2", input: "hello", expectedOutput: "False", hidden: true, weight: 1 },
+          { id: "tc_3", input: "A man a plan a canal Panama", expectedOutput: "True", hidden: true, weight: 2 },
+        ],
+      },
+    });
+
+    console.info(`✅ [AssessmentRepository] Seeded default demo assessment (${defaultAssessmentId}) at ${now.toISOString()}`);
+  }
 }
 
 export const assessmentRepository = new AssessmentRepository();

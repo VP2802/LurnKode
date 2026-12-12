@@ -1,0 +1,146 @@
+# Render Blueprint for LurnKode (M1/M2 API, M3 Assessment, M4 RAG, M5 Web UI)
+# Note: M6 Judge (Docker-in-Docker sandbox) cannot run on Render and must be hosted externally
+# (e.g., on a VM with Docker) and connected via JUDGE_API_URL / JUDGE_API_TOKEN.
+
+databases:
+  - name: lurnkode-db
+    databaseName: lurnkode_db
+    user: lurnkode_user
+    postgresMajorVersion: "16"
+    plan: free # Switch to "starter" or higher for production persistence & backups
+
+services:
+  - type: web
+    name: lurnkode-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lurnkode-db
+          property: connectionString
+      - key: DB_SSL
+        value: "true"
+      - key: ALLOWED_ORIGINS
+        sync: false # Set to https://<lurnkode-ui>.onrender.com
+      - key: INTERNAL_SERVICE_KEY
+        generateValue: true
+      - key: JWT_KEY_ID
+        value: m1-auth-key-v1
+      - key: JWT_ISSUER
+        value: https://lurnkode.local/m1
+      - key: JWT_AUDIENCE
+        value: lurnkode-api
+      - key: JWT_ACCESS_TOKEN_TTL
+        value: "900"
+      - key: JWT_REFRESH_TOKEN_TTL
+        value: "604800"
+      - key: JWT_PRIVATE_KEY_BASE64
+        sync: false # Paste base64-encoded RSA private key
+      - key: JWT_PUBLIC_KEY_BASE64
+        sync: false # Paste base64-encoded RSA public key
+      - key: M3_ASSESSMENT_SERVICE_URL
+        fromService:
+          type: web
+          name: lurnkode-assessment
+          property: url
+      - key: M4_RAG_SERVICE_URL
+        fromService:
+          type: web
+          name: lurnkode-rag
+          property: url
+
+  - type: web
+    name: lurnkode-ui
+    runtime: docker
+    dockerfilePath: ./apps/web/lurnkode-ui/Dockerfile
+    dockerContext: ./apps/web/lurnkode-ui
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_URL
+        fromService:
+          type: web
+          name: lurnkode-api
+          property: url
+
+  - type: web
+    name: lurnkode-assessment
+    runtime: docker
+    dockerfilePath: ./apps/assessment-service/Dockerfile
+    dockerContext: ./apps/assessment-service
+    plan: free
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_GATEWAY_HEADERS
+        value: "false"
+      - key: M2_COURSE_SERVICE_URL
+        fromService:
+          type: web
+          name: lurnkode-api
+          property: url
+      - key: M2_REQUEST_TIMEOUT_MS
+        value: "3000"
+      - key: M1_JWKS_URL
+        sync: false # Set to https://<lurnkode-api>.onrender.com/.well-known/jwks.json
+      - key: JWT_ISSUER
+        value: https://lurnkode.local/m1
+      - key: JWT_AUDIENCE
+        value: lurnkode-api
+      - key: INTERNAL_SERVICE_TOKEN
+        sync: false # Must not use default token in production
+      - key: M2_INTERNAL_SERVICE_KEY
+        sync: false # Must match lurnkode-api INTERNAL_SERVICE_KEY
+      # Demo mode flags (remove or set "false" when connecting real M6 Judge & PostgreSQL persistence)
+      - key: DEMO_AUTO_SEED
+        value: "true"
+      - key: DEMO_FAKE_JUDGE
+        value: "true"
+      # Optional: connect to external M6 Judge VM
+      # - key: JUDGE_API_URL
+      #   sync: false
+      # - key: JUDGE_API_TOKEN
+      #   sync: false
+      # - key: JUDGE_CALLBACK_TOKEN
+      #   sync: false
+
+  - type: web
+    name: lurnkode-rag
+    runtime: docker
+    dockerfilePath: ./apps/rag-service/Dockerfile
+    dockerContext: ./apps/rag-service
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: M4_DATABASE_URL
+        fromDatabase:
+          name: lurnkode-db
+          property: connectionString
+      - key: DB_SSL
+        value: "true"
+      - key: M2_BASE_URL
+        fromService:
+          type: web
+          name: lurnkode-api
+          property: url
+      - key: M1_JWKS_URL
+        sync: false # Set to https://<lurnkode-api>.onrender.com/.well-known/jwks.json
+      - key: JWT_ISSUER
+        value: https://lurnkode.local/m1
+      - key: JWT_AUDIENCE
+        value: lurnkode-api
+      - key: INTERNAL_SERVICE_KEY
+        sync: false # Must match lurnkode-api INTERNAL_SERVICE_KEY
+      - key: GEMINI_API_KEY
+        sync: false

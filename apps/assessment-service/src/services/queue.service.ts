@@ -8,10 +8,18 @@
  *   result can be simulated with scripts/fake-judge.ts. Production refuses code submissions.
  */
 
-import { judgeClient, JudgeClientError, JudgeServiceClient, type JudgeSubmissionRequest } from "../clients/judge.client";
+import {
+  judgeClient,
+  JudgeClientError,
+  JudgeServiceClient,
+  type JudgeSubmissionRequest,
+} from "../clients/judge.client";
 import { env } from "../config/env";
 import { ServiceError } from "../middlewares/error.middleware";
-import type { AssessmentItem, ProgrammingLanguage } from "../schemas/assessment.types";
+import type {
+  AssessmentItem,
+  ProgrammingLanguage,
+} from "../schemas/assessment.types";
 
 export interface JudgeJobPayload {
   submissionId: string;
@@ -26,10 +34,16 @@ export interface JudgeJobPayload {
 }
 
 /** Maps an M3 code submission onto M6's judge submission contract (v1.0). */
-export function toJudgeSubmissionRequest(payload: JudgeJobPayload): JudgeSubmissionRequest {
+export function toJudgeSubmissionRequest(
+  payload: JudgeJobPayload,
+): JudgeSubmissionRequest {
   const programming = payload.item.programmingPayload;
   if (!programming) {
-    throw new ServiceError(400, "INVALID_PROGRAMMING_ITEM", "Programming item has no payload");
+    throw new ServiceError(
+      400,
+      "INVALID_PROGRAMMING_ITEM",
+      "Programming item has no payload",
+    );
   }
 
   return {
@@ -43,7 +57,10 @@ export function toJudgeSubmissionRequest(payload: JudgeJobPayload): JudgeSubmiss
     judgePackage: {
       packageId: payload.item.id,
       // Changes whenever the item (and so its test cases) changes.
-      version: Math.max(1, Math.floor(new Date(payload.item.updatedAt).getTime() / 1000)),
+      version: Math.max(
+        1,
+        Math.floor(new Date(payload.item.updatedAt).getTime() / 1000),
+      ),
       comparisonMode: "trim_trailing_whitespace",
       testCases: programming.hiddenTestCases.map((testCase) => ({
         testCaseId: testCase.id,
@@ -69,28 +86,70 @@ export class QueueService {
    */
   async enqueueJudgeJob(payload: JudgeJobPayload): Promise<string> {
     if (!this.judge.configured) {
-      if (env.NODE_ENV === "production") {
+      if (env.NODE_ENV === "production" && !env.DEMO_FAKE_JUDGE) {
         throw new ServiceError(
           503,
           "JUDGE_NOT_CONFIGURED",
-          "Code grading is unavailable: the judge service is not configured"
+          "Code grading is unavailable: the judge service is not configured",
         );
       }
       const jobId = `job_${crypto.randomUUID()}`;
-      console.info(
-        `[QueueService] Judge not configured; local stub job ${jobId} for submission ${payload.submissionId} ` +
-          "(simulate a result with scripts/fake-judge.ts)"
-      );
+      if (env.DEMO_FAKE_JUDGE) {
+        console.info(
+          `[QueueService] DEMO_FAKE_JUDGE enabled; scheduling simulated result ${jobId} for submission ${payload.submissionId}`,
+        );
+        const testCases =
+          payload.item.programmingPayload?.hiddenTestCases ?? [];
+        const shouldFail =
+          !payload.sourceCode.trim() ||
+          payload.sourceCode.includes("FAIL_DEMO");
+        setTimeout(() => {
+          void import("./callback.service")
+            .then(({ callbackService }) =>
+              callbackService.processJudgeCallback({
+                submissionId: payload.submissionId,
+                judgeJobId: jobId,
+                status: "completed",
+                finalStatus: shouldFail ? "WA" : "AC",
+                executionMs: 42,
+                memoryKb: 12800,
+                testResults: testCases.map((tc) => ({
+                  testCaseId: tc.id,
+                  status: shouldFail ? "WA" : "AC",
+                  executionMs: 12,
+                  message: shouldFail
+                    ? "Demo simulated wrong answer"
+                    : "Demo simulated pass",
+                  hidden: tc.hidden,
+                })),
+              }),
+            )
+            .catch((err) => {
+              console.error(
+                `[QueueService] DEMO_FAKE_JUDGE callback failed for ${payload.submissionId}:`,
+                err,
+              );
+            });
+        }, 800);
+      } else {
+        console.info(
+          `[QueueService] Judge not configured; local stub job ${jobId} for submission ${payload.submissionId} ` +
+            "(simulate a result with scripts/fake-judge.ts)",
+        );
+      }
       return jobId;
     }
 
     try {
-      const accepted = await this.judge.submit(toJudgeSubmissionRequest(payload), {
-        idempotencyKey: payload.submissionId,
-        traceId: payload.correlationId,
-      });
+      const accepted = await this.judge.submit(
+        toJudgeSubmissionRequest(payload),
+        {
+          idempotencyKey: payload.submissionId,
+          traceId: payload.correlationId,
+        },
+      );
       console.info(
-        `[QueueService] Submitted ${payload.submissionId} to M6 as ${accepted.judgeSubmissionId} (${accepted.status})`
+        `[QueueService] Submitted ${payload.submissionId} to M6 as ${accepted.judgeSubmissionId} (${accepted.status})`,
       );
       return accepted.judgeSubmissionId;
     } catch (err: unknown) {
@@ -101,7 +160,7 @@ export class QueueService {
           err.retryable
             ? "The judge service is unavailable; please resubmit shortly"
             : `The judge service rejected the submission (${err.code})`,
-          { judgeStatus: err.status, judgeCode: err.code }
+          { judgeStatus: err.status, judgeCode: err.code },
         );
       }
       throw err;
