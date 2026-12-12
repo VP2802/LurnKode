@@ -25,7 +25,7 @@ flowchart TD
 |---|---|---|---|---|
 | **M1** (`apps/api`) | 🟡 ~85% | 🟡 125 pass / **75 `todo`** | 🟡 Tương đối tốt | Hoàn thiện 75 test `todo`, chuẩn hóa `.env` test & routing gateway |
 | **M2** (`apps/api/m2-learning`) | 🟢 ~95% | 🟡 Có `m2.test.ts` (cần DB/.env) | 🟡 Có plan, thiếu API ref | Chạy xanh `m2.test.ts` trên CI + dọn file rỗng |
-| **M3** (`apps/assessment-service`) | 🟡 ~75% | 🟢 63/63 pass (in-memory) | 🟢 Khá đầy đủ | **`assessment.repository.ts` đang dùng `Map` in-memory**, chưa nối Postgres |
+| **M3** (`apps/assessment-service`) | 🟢 100% (PostgreSQL + Drizzle + M1/M2/M6 live) | 🟢 78/78 unit+DB pass (95.1% lines) + 4/4 live E2E pass | 🟢 Hoàn thiện nghiệm thu + chốt M3-01..M3-11 | Đã hoàn thành trên nhánh `feature/m3-assessment` |
 | **M4** (`apps/rag-service`) | HTTP, JWT M1, enrollment M2, PostgreSQL/pgvector và Docker đã tích hợp | 104/104 test trên bản backend, gồm E2E local | [API cho M5](docs/contracts/m4-rag-api.md) | Giảm từ chối nhầm và nối giao diện học viên |
 | **M5** (`apps/web/lurnkode-ui`) | 🟡 ~75% | 🔴 Chỉ có **1 file test** | 🟡 Thiếu UI guide | Chưa nối M4 AI Tutor UI, chưa nối M2 mới (categories/reports/stats), thiếu test UI |
 | **M6** (`m6-judge`) | 🟢 ~90% | 🟢 84/84 unit pass | 🟢 Rất tốt (ADR + Contracts) | Nối Docker `lurnkode-network` với M3 thật, đóng checklist M1/M3, chạy E2E & CI tổng |
@@ -72,23 +72,23 @@ flowchart TD
 
 ### M3 — Assessment & Grading Service (`apps/assessment-service`)
 
-#### 1. Tính năng (Features)
-* **🔴 P0 — Chuyển Repository từ In-Memory `Map` sang PostgreSQL + Drizzle**:
-  * Hiện tại [assessment.repository.ts](file:///d:/LurnKode/apps/assessment-service/src/repositories/assessment.repository.ts) đang lưu toàn bộ `assessments`, `items`, `attempts`, `answers`, `codeSubmissions`, `testResults` trong `new Map()` → mất sạch dữ liệu khi restart container.
-  * Cần triển khai Drizzle repository dựa trên [schema.ts](file:///d:/LurnKode/apps/assessment-service/src/db/schema.ts), tạo migration và chạy tự động khi khởi động (giữ `InMemoryAssessmentRepository` cho unit test nhanh).
-* **Sửa script `typecheck` & lockfile**:
-  * Trong [package.json](file:///d:/LurnKode/apps/assessment-service/package.json), đổi `"typecheck": "bun check"` thành `"typecheck": "tsc --noEmit"` (hiện đang lỗi `Script not found "check"`).
-  * Đồng bộ `bun.lock` tương thích Bun hiện tại của nhóm.
-* **Bật cấu hình gọi M6 thật**: Mở 3 biến `JUDGE_API_URL`, `JUDGE_API_TOKEN`, `JUDGE_CALLBACK_TOKEN` trong [apps/assessment-service/docker-compose.yml](file:///d:/LurnKode/apps/assessment-service/docker-compose.yml) (hỗ trợ env override để vẫn giữ fallback `fake-judge` khi dev offline).
+#### Đã hoàn thiện trên nhánh `feature/m3-assessment` (11/12/2026)
 
-#### 2. Kiểm thử (Testing)
-* Bổ sung **DB integration tests** cho Drizzle repository (kiểm tra persistence qua restart, idempotency callback với concurrent requests).
-* Chạy **E2E test thật với M1 + M2 + M6** (không dùng dev-fallback) cho cả MCQ và Programming (`python` & `cpp`: `AC`, `WA`, `TLE`, `CE`, `RTE`).
-* Kiểm tra coverage (`bun test --coverage`) đạt ≥ 80%.
-
-#### 3. Tài liệu (Docs)
-* Cùng M6 chốt và đổi trạng thái `OPEN` → `APPROVED` cho mục **A (`M3-01` → `M3-11`)** trong [review-checklist-for-m1-m3.md](file:///d:/LurnKode/docs/M6/review-checklist-for-m1-m3.md).
-* Nâng cấp [report_work_m3.md](file:///d:/LurnKode/apps/assessment-service/report_work_m3.md) và [apps/assessment-service/README.md](file:///d:/LurnKode/apps/assessment-service/README.md) thành tài liệu nghiệm thu cuối cùng (kèm hướng dẫn chạy DB migration và tích hợp M6).
+* **✅ P0 — Repository PostgreSQL + Drizzle & Auto-Migration**:
+  * Đã triển khai `DrizzleAssessmentRepository` dựa trên 6 bảng trong `src/db/schema.ts`, giữ lại `InMemoryAssessmentRepository` cho unit test offline (`ASSESSMENT_STORAGE=postgres|memory`, production bắt buộc `postgres`).
+  * Đã sinh SQL migration chính thức bằng `drizzle-kit` (`src/db/migrations/0000_glorious_the_leader.sql`) và tự động chạy migration khi khởi động qua `src/db/migrate.ts` (có `pg_advisory_lock` + startup retry).
+  * Nâng cấp `GET /health/ready` kiểm tra kết nối PostgreSQL thực tế (`SELECT 1`), bổ sung `recordJudgeResult` với PostgreSQL row lock (`SELECT ... FOR UPDATE`) và `completeAttemptAtomically` chống duplicate test results / duplicate domain events khi callback đến đồng thời.
+* **✅ Script `typecheck`, `bun.lock`, Docker & CI**:
+  * Đã sửa `"typecheck": "tsc --noEmit"` (0 lỗi), đồng bộ `bun.lock` (`lockfileVersion: 1`, tương thích Bun `1.3.14` của CI và Docker với `--frozen-lockfile`).
+  * Đã bật `JUDGE_API_URL`, `JUDGE_API_TOKEN`, `JUDGE_CALLBACK_TOKEN` trong `apps/assessment-service/docker-compose.yml` (hỗ trợ `JUDGE_API_URL=""` để fallback về `scripts/fake-judge.ts`), thêm `.dockerignore` và `HEALTHCHECK` trong `Dockerfile`.
+  * Đã nâng cấp job `assessment-m3` trong `.github/workflows/ci.yml` chạy `bun install --frozen-lockfile`, `bun run typecheck`, `bun test --coverage`, và `bun run test:db` với container `postgres:16-alpine`.
+* **✅ Kiểm thử & Độ phủ**:
+  * `bun run typecheck`: 0 lỗi.
+  * Unit + Contract + PostgreSQL Drizzle integration tests: **78/78 pass (293 assertions)**, coverage đạt **89.15% Functions / 95.08% Lines** (vượt ngưỡng ≥ 80%), kiểm chứng persistence qua restart và 8 concurrent callbacks idempotent.
+  * Live Full-Stack E2E (`M1 + M2 + M3 Postgres + M6 Docker sandboxes`, không dùng dev-fallback): **3/3 pass (221 assertions)** trong `src/tests/e2e/full-stack.e2e.test.ts` (MCQ + Python `AC`/`WA`/`TLE`/`RTE` + C++ `AC`/`CE`/`RTE` + M1 JWKS/Gateway + M2 ownership/enrollment) và **1/1 pass** cho `m6-judge/tests/e2e/m3-m6.e2e.test.ts` (`callbackDead: 0`, dữ liệu bền vững sau `docker restart lurnkode-assessment-service`).
+* **✅ Tài liệu & Chốt hợp đồng**:
+  * Đã chốt và chuyển toàn bộ mục **A (`M3-01` → `M3-11`, bao gồm chính sách retention 90 ngày `M3-10`)** sang `APPROVED` trong `docs/M6/review-checklist-for-m1-m3.md`.
+  * Đã nâng cấp `apps/assessment-service/README.md` và `apps/assessment-service/report_work_m3.md` thành tài liệu nghiệm thu cuối cùng.
 
 ---
 

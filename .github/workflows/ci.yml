@@ -27,9 +27,23 @@ jobs:
       - run: bun test tests/unit
 
   assessment-m3:
-    name: M3 Assessment (tests + M6 contract)
+    name: M3 Assessment (typecheck + unit + postgres integration)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lurnkode_assessment
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d lurnkode_assessment"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
     defaults:
       run:
         working-directory: apps/assessment-service
@@ -38,8 +52,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.14
-      - run: bun install
-      - run: bun test
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test --coverage
+      - run: bun run test:db
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/lurnkode_assessment
 
   rag-m4:
     name: M4 RAG Service (typecheck + tests)

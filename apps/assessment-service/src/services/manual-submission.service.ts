@@ -10,7 +10,7 @@
 import { courseClient, CourseServiceClient, type EnrollmentCheckResult } from "../clients/course.client";
 import { ServiceError } from "../middlewares/error.middleware";
 import type { UserContext } from "../middlewares/auth.middleware";
-import { assessmentRepository, AssessmentRepository } from "../repositories/assessment.repository";
+import { assessmentRepository, type AssessmentRepository } from "../repositories/assessment.repository";
 import type { ManualAssignmentSubmission } from "../schemas/assessment.types";
 import type { GradeManualSubmissionInput, SubmitManualAssignmentInput } from "../schemas/assessment.zod";
 import { assessmentService, AssessmentService } from "./assessment.service";
