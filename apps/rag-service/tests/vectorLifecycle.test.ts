@@ -25,6 +25,9 @@ test.skipIf(!url)("identical vectors stay in course; only the active revision is
     for (const row of [source,other]) await store.activateVersion(row.materialId,row.versionKey,[row],0);
     expect(await search()).toEqual([source.id]);
     const overview = async () => (await store.courseOverview(source.courseId, 12)).map(hit => hit.id);
+    const named = async () => (await store.materials.chunks(source.courseId, source.materialId, 5)).map(c => c.id);
+    expect(await named()).toEqual([source.id]);
+    expect(await store.materials.chunks(other.courseId, source.materialId, 5)).toEqual([]);
     expect(await overview()).toEqual([source.id]);
     const otherProfile = new PgVectorStore(connection.database, {
       ...embeddingConfig,
@@ -33,9 +36,12 @@ test.skipIf(!url)("identical vectors stay in course; only the active revision is
     expect(await otherProfile.courseOverview(source.courseId, 12)).toEqual([]);
     await store.activateVersion(source.materialId,"v2",[updated],1);
     expect(await search()).toEqual([updated.id]);
+    expect(await named()).toEqual([updated.id]);
     expect(await overview()).toEqual([updated.id]);
     await store.deactivateMaterial(source.materialId,2);
     expect(await search()).toEqual([]);
+    expect(await named()).toEqual([]);
+    expect(await store.materials.list(source.courseId)).toEqual([]);
     expect(await overview()).toEqual([]);
     expect((await store.getChunkById(source.id))?.text).toBe("original");
   } finally { await connection.close(); }

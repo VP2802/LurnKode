@@ -295,6 +295,23 @@ export class PgVectorStore implements VectorStore {
     );
   }
 
+  readonly materials = {
+    list: async (courseId: string) => {
+      const { ragChunks: chunks, ragSources: sources } = tables;
+      return this.db.selectDistinct({ materialId: chunks.materialId, materialTitle: chunks.materialTitle })
+        .from(chunks).innerJoin(sources, eq(sources.materialId, chunks.materialId))
+        .where(this.activeCourseFilter(courseId));
+    },
+    chunks: async (courseId: string, materialId: string, limit: number) => {
+      const { ragChunks: chunks, ragSources: sources } = tables;
+      const rows = await this.db.select(getTableColumns(chunks)).from(chunks)
+        .innerJoin(sources, eq(sources.materialId, chunks.materialId))
+        .where(and(this.activeCourseFilter(courseId), eq(chunks.materialId, materialId)))
+        .orderBy(asc(chunks.ordinal)).limit(limit);
+      return rows.map(toIndexedChunk);
+    },
+  };
+
   async courseOverview(courseId: string, limit: number) {
     const { ragChunks: chunks, ragSources: sources } = tables;
     const rows = await this.db
@@ -308,7 +325,7 @@ export class PgVectorStore implements VectorStore {
   }
 
   async search(query: RetrievalQuery): Promise<SearchHit[]> {
-    const { courseId, vector, topK, minScore } = validateSearchQuery(
+    const { courseId, vector, topK, minScore, materialId } = validateSearchQuery(
       query,
       this.profile.dimension,
     );
@@ -324,7 +341,7 @@ export class PgVectorStore implements VectorStore {
           .select({ ...getTableColumns(chunks), score: score.as("score") })
           .from(chunks)
           .innerJoin(sources, eq(sources.materialId, chunks.materialId))
-          .where(this.activeCourseFilter(courseId))
+          .where(and(this.activeCourseFilter(courseId), materialId ? eq(chunks.materialId, materialId) : undefined))
           .orderBy(asc(distance))
           .limit(topK),
       );

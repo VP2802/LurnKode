@@ -32,7 +32,9 @@ export function validateSearchQuery(
   const courseId = validateExternalId(query.courseId);
   const vector = validateAndNormalizeVector(query.vector, dimension);
   validateRetrievalOptions(query);
-  return { courseId, vector, topK: query.topK, minScore: query.minScore };
+  return { courseId, vector, topK: query.topK, minScore: query.minScore,
+    ...(query.materialId === undefined ? {} : { materialId: validateExternalId(query.materialId) }),
+  };
 }
 
 export function validateRetrievalOptions(options: {

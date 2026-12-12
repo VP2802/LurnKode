@@ -1,6 +1,8 @@
 import { throwIfCancelled } from "./cancellation.ts";
 import { asksForCourseOverview, OVERVIEW_CHUNKS } from "./courseOverview.ts";
 import { rankedHits } from "./ranking.ts";
+import { resolveMaterial } from "./materialReference.ts";
+import { generationConfig } from "../config.ts";
 import type { RagConfig } from "../config.ts";
 import type { RetrievalInput, RetrievalResult } from "../domain/retrieval.ts";
 import type {
@@ -43,7 +45,27 @@ export async function retrieveChunks(
   if (!(await ports.access.canAskCourse(learnerId, courseId)))
     throw new AccessDenied();
 
-  if (asksForCourseOverview(question) && ports.vectors.courseOverview) {
+  const searchText = input.retrievalQuestion === undefined
+    ? question
+    : validateQuestion(input.retrievalQuestion);
+  const catalog = ports.vectors.materials;
+  const titles = catalog ? await catalog.list(courseId) : [];
+  let material = resolveMaterial(question, titles);
+  if (material === undefined && searchText !== question && !asksForCourseOverview(question))
+    material = resolveMaterial(searchText, titles);
+  if (material === null) return { courseId, question, hits: [], retrievalMode: "material" };
+  if (catalog && material) {
+    const chunks = await catalog.chunks(courseId, material.materialId, topK + 1);
+    if (chunks.some(c => c.courseId !== courseId || c.materialId !== material.materialId))
+      throw new InvalidOutput("Named material violates retrieval scope");
+    if (chunks.some(c => c.materialTitle !== material.materialTitle))
+      return { courseId, question, hits: [], retrievalMode: "material" };
+    if (chunks.length <= topK && chunks.reduce((n, c) => n + c.text.length, 0) <= generationConfig.maxContextCharacters) {
+      const hits = chunks.map(({ embedding, ...chunk }) => ({ ...chunk, score: 0 }));
+      return { courseId, question, hits, retrievalMode: "material" };
+    }
+  }
+  if (!material && asksForCourseOverview(question) && ports.vectors.courseOverview) {
     const chunks = await ports.vectors.courseOverview(courseId, OVERVIEW_CHUNKS);
     if (chunks.some(chunk => chunk.courseId !== courseId))
       throw new InvalidOutput("Overview violates course scope");
@@ -54,9 +76,6 @@ export async function retrieveChunks(
     return { courseId, question, hits, retrievalMode: "overview" };
   }
 
-  const searchText = input.retrievalQuestion === undefined
-    ? question
-    : validateQuestion(input.retrievalQuestion);
   const embeddings = await ports.embeddings.embed([searchText], "query", {
     signal: input.signal,
   });
@@ -73,13 +92,17 @@ export async function retrieveChunks(
   }
 
   throwIfCancelled(input.signal);
-  const hits = await ports.vectors.search({ courseId, vector, topK, minScore });
+  const threshold = material ? -1 : minScore;
+  const hits = await ports.vectors.search({ courseId, vector, topK, minScore: threshold,
+    ...(material ? { materialId: material.materialId } : {}),
+  });
   if (!Array.isArray(hits))
     throw new InvalidOutput("Search result must be an array");
   for (const hit of hits) {
     if (
       !hit ||
       hit.courseId !== courseId ||
+      (material && hit.materialId !== material.materialId) ||
       !Number.isFinite(hit.score) ||
       hit.score < -1 ||
       hit.score > 1
@@ -89,8 +112,17 @@ export async function retrieveChunks(
       );
     }
   }
-  const selected = rankedHits(hits, topK, minScore).map(
+  const selected = rankedHits(hits, topK, threshold).map(
     ({ embedding: _, ...hit }) => hit,
   );
+  if (material) {
+    let remaining = generationConfig.maxContextCharacters;
+    const scoped = selected.filter(hit => hit.materialTitle === material.materialTitle).flatMap(hit => {
+      const text = hit.text.slice(0, remaining);
+      remaining -= text.length;
+      return text ? [{ ...hit, text, endOffset: hit.startOffset + text.length }] : [];
+    });
+    return { courseId, question, hits: scoped, retrievalMode: "material" };
+  }
   return { courseId, question, hits: selected };
 }

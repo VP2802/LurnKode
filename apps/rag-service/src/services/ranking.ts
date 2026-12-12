@@ -20,9 +20,9 @@ export function rankedHits<T extends { id: string; score: number }>(
 
 /** Overview sources arrive in material order and have no similarity score. */
 export function answerContext<T extends { id: string; score: number }>(
-  result: { hits: T[]; retrievalMode?: "overview" },
+  result: { hits: T[]; retrievalMode?: "overview" | "material" },
   topK: number,
   threshold = -1,
 ): T[] {
-  return result.retrievalMode === "overview" ? result.hits : rankedHits(result.hits, topK, threshold);
+  return (result.retrievalMode === "overview" || result.retrievalMode === "material") ? result.hits : rankedHits(result.hits, topK, threshold);
 }

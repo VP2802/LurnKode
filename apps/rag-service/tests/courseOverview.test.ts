@@ -69,3 +69,41 @@ test("English course summaries use representative materials, specific questions 
     expect(result.hits).toEqual([]);
   }
 });
+
+test("a named snippet uses only the authorized material regardless of its similarity", async () => {
+  const source = { ...first, materialTitle: "Snippet-018" };
+  const foreign = { ...chunk(crypto.randomUUID()), materialTitle: source.materialTitle };
+  const service = createRetrievalService({
+    vectors: new LocalVectorIndex([source, second, foreign], 2),
+    access: { canAskCourse: async () => true },
+    embeddings: { embed: async () => { throw Error("Unexpected embedding request"); } },
+  }, { ...defaultRagConfig(), embeddingDim: 2 });
+  const { answerContext } = await import("../src/services/ranking");
+  for (const question of ['Use only snippet Snippet-018; explain line 3.', 'Tóm tắt tài liệu “SNIPPET-018”']) {
+    const result = await service.retrieve({courseId, learnerId, question});
+    expect(result.retrievalMode).toBe("material");
+    expect(answerContext(result, 5, 0.99).map(c => c.id)).toEqual([source.id]);
+  }
+  const followup = await service.retrieve({courseId, learnerId, question: "Why is that?",
+    retrievalQuestion: "Previous user question (topic only): Explain snippet Snippet-018.\nFollow-up: Why is that?"});
+  expect(followup.hits.map(c => c.id)).toEqual([source.id]);
+  const missing = await service.retrieve({courseId, learnerId, question: "Use only snippet Snippet-0189; explain line 3."});
+  expect(missing.hits).toEqual([]);
+});
+
+test("a long named material ranks chunks only within that material", async () => {
+  const next = { ...chunk(courseId, first.materialId, 1), embedding: [0,1] };
+  const distractor = { ...second, materialTitle: "Other", embedding: [0,1] };
+  const service = createRetrievalService({
+    vectors: new LocalVectorIndex([first, next, distractor], 2),
+    access: { canAskCourse: async () => true },
+    embeddings: { embed: async () => [[0,1]] },
+  }, { ...defaultRagConfig(), embeddingDim: 2, topK: 1 });
+  expect((await service.retrieve({courseId, learnerId, question: 'Explain the material "Loops"'})).hits.map(c => c.id)).toEqual([next.id]);
+});
+
+test("duplicate titles cannot pick an arbitrary source", async () => {
+  const result = await retrieval().retrieve({courseId, learnerId, question: 'Explain material "Loops"'});
+  expect(result.retrievalMode).toBe("material");
+  expect(result.hits).toEqual([]);
+});

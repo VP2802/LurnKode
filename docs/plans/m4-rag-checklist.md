@@ -20,3 +20,11 @@ Test hồi quy trong `courseOverview.test.ts` kiểm tra đường truy xuất c
 Ngày 05/12, thử prompt đọc mã với Gemini live và cùng các đoạn CS1QA cho kết quả quyết định đúng 9/10 trên bộ hồi quy. Bộ 5 câu mới chạy qua M2 internal, PostgreSQL và Gemini có 3 câu trả lời kèm nguồn và 2 lần từ chối đúng. [Đối chiếu](../reports/rag-ai-m2-database.md)
 
 Kiểm tra trước khi push ngày 05/12/2026 trên nhánh `feature/rag-ai` đạt 112/112 test Bun khi bật cả Docker smoke và PostgreSQL demo, 5/5 test Python và typecheck. Các test hồi quy bao phủ câu hỏi tiếp nối sau khi tóm tắt khóa và việc loại nguồn có cấu hình embedding khác ở chế độ tổng quan.
+
+Kiểm tra truy xuất theo tên bằng `cs1qaMini.test.ts` (12 nguồn đúng và 8 snippet thiếu), `courseOverview.test.ts` (trùng tên, câu tiếp nối, xếp hạng trong nguồn dài) và `vectorLifecycle.test.ts` (phạm vi khóa, phiên bản hiện hành và nguồn đã rút).
+
+Với prompt `course-tutor-v5`, kiểm tra phần giải thích dùng đúng ngôn ngữ của câu hỏi và trích dẫn giữ nguyên văn nguồn; kiểm tra lời giải thích của ca CS1QA 000455 có nối dòng khởi tạo với dòng sử dụng và trích đúng cả hai. Chấm đối chứng trên các ca thiếu snippet.
+
+Với `course-tutor-v6`, so sánh trên cùng câu hỏi và snippet của 001270 và 000214. Kiểm tra phần giải thích đính chính cách gọi chưa chính xác của sinh viên, bám vào luồng chạy thật và có trích dẫn đúng. Đểm retrieval không đánh giá được bước này.
+
+Prompt v7 truyền tên nguồn đã được bộ truy xuất xác định và yêu cầu trả bằng chứng trước kết luận. Cần kiểm tra live hai ca từ chối nhầm của v6 và đối chứng nguồn không đủ.

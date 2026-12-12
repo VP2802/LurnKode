@@ -30,19 +30,30 @@ export class LocalVectorIndex {
     const chunk = this.chunks.find((chunk) => chunk.id === id);
     return chunk ? structuredClone(chunk) : null;
   }
+  readonly materials = {
+    list: async (courseId: string) => {
+      const titles = new Map<string, string>();
+      for (const chunk of this.chunks)
+        if (chunk.courseId === courseId) titles.set(chunk.materialId, chunk.materialTitle);
+      return Array.from(titles, ([materialId, materialTitle]) => ({ materialId, materialTitle }));
+    },
+    chunks: async (courseId: string, materialId: string, limit: number) =>
+      this.chunks.filter(c => c.courseId === courseId && c.materialId === materialId)
+        .sort((a, b) => a.ordinal - b.ordinal).slice(0, limit).map(c => structuredClone(c)),
+  };
   async courseOverview(courseId: string, limit: number) {
     return this.chunks.filter(chunk => chunk.courseId === courseId)
       .sort((a, b) => a.ordinal - b.ordinal || a.materialId.localeCompare(b.materialId))
       .slice(0, limit).map(chunk => structuredClone(chunk));
   }
   async search(query: RetrievalQuery): Promise<SearchHit[]> {
-    const { courseId, vector, topK, minScore } = validateSearchQuery(
+    const { courseId, vector, topK, minScore, materialId } = validateSearchQuery(
       query,
       this.dimension,
     );
     const norm = Math.hypot(...vector);
     return this.chunks
-      .filter((chunk) => chunk.courseId === courseId)
+      .filter((chunk) => chunk.courseId === courseId && (!materialId || chunk.materialId === materialId))
       .map((chunk) => {
         const dot = chunk.embedding.reduce(
           (sum, value, i) => sum + value * vector[i],

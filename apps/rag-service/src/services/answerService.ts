@@ -79,11 +79,25 @@ export async function answerCourseQuestion(
     return refusal;
   };
   if (result.hits.length === 0) return refuse("no_hits");
-  const generated = await ports.generator.generate(
-    { question, contexts: result.hits, history: input.history },
-    { signal: input.signal },
-  );
+  const generateFor = (text: string) =>
+    ports.generator.generate(
+      {
+        question: text, contexts: result.hits, history: input.history,
+        ...(result.retrievalMode === "material" ? { selectedMaterialTitle: result.hits[0].materialTitle } : {}),
+      },
+      { signal: input.signal },
+    );
+  let generated = await generateFor(question);
   throwIfCancelled(input.signal);
+  // The student named this source explicitly, so a refusal usually means the
+  // wording (typo, wrong name, false premise) confused the model. Retry once.
+  if (generated.status === "out_of_scope" && result.retrievalMode === "material") {
+    generated = await generateFor(
+      question +
+        "\n\n[The student named this source, so it is available. Their wording may contain a wrong name or false premise: identify the intended meaning, state the correction, then answer.]",
+    );
+    throwIfCancelled(input.signal);
+  }
   if (generated.status === "out_of_scope")
     return refuse("model_refusal", generated);
   if (
@@ -132,7 +146,9 @@ export async function answerCourseQuestion(
     courseId,
     question,
     status: "answered",
-    answer: generated.answer.trim(),
+    answer: generated.correction?.trim()
+      ? `${generated.correction.trim()}\n\n${generated.answer.trim()}`
+      : generated.answer.trim(),
     citations,
   };
 }

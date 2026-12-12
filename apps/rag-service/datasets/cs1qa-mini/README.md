@@ -75,3 +75,36 @@ See the service [evaluation guide](../../EVALUATION.md) and
 references and provenance must never be indexed as course content. Use only the
 12 code documents in `corpus.json`. Missing-source negatives remain absent from
 that corpus. No official CS1QA score is claimed for this derived tiny subset.
+
+## Correction challenge
+
+`correction-challenge-v1.json` is a separate, authored set of 10 answerable test
+questions. Each question introduces a new mistaken name or assumption and has a
+gold answer and source quote. It reuses snippets from the 12-document corpus, so
+it tests generalization to new question phrasing, not to unseen course material.
+All cases are in the test split; keep the retrieval threshold fixed rather than
+tuning it on this set. The existing 20-case baseline is unchanged.
+
+Check the dataset and evidence against the corpus without model calls:
+
+```bash
+bun run integration:eval --check \
+  --dataset datasets/cs1qa-mini/correction-challenge-v1.json \
+  --corpus datasets/cs1qa-mini/corpus.json \
+  --out evaluation-results/cs1qa-correction-challenge-check
+```
+
+For a live M2/Gemini run, start the local stack and configure the required
+environment as described in the [M2 evaluation guide](../../../../docs/reports/rag-ai-m2-database.md),
+then run:
+
+```bash
+bun run integration:eval --live --m2-only \
+  --dataset datasets/cs1qa-mini/correction-challenge-v1.json \
+  --corpus datasets/cs1qa-mini/corpus.json \
+  --out evaluation-results/cs1qa-correction-challenge-live
+```
+
+This makes 10 live answer-generation requests and can consume Gemini quota.
+The report's calibration threshold is unavailable because this challenge set
+contains no calibration cases; evaluation uses the configured current threshold.

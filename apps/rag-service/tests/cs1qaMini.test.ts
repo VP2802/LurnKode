@@ -76,3 +76,27 @@ test("the small corpus needs only twelve code chunks and preserves every gold qu
       }
   }
 });
+
+test("each named CS1QA snippet supplies exactly its gold material or no context", async () => {
+  const { defaultRagConfig } = await import("../src/config.ts");
+  const { readCorpus } = await import("../src/standalone/runtime.ts");
+  const { localChunks } = await import("../src/standalone/indexing.ts");
+  const { LocalVectorIndex } = await import("../src/infra/index/localVectorIndex.ts");
+  const { createRetrievalService } = await import("../src/services/retrievalService.ts");
+  const { answerContext } = await import("../src/services/ranking.ts");
+  const dataset = parseDataset(await Bun.file(new URL("dataset.json", folder)).json());
+  const config = { ...defaultRagConfig(), embeddingDim: 2, topK: 5, minScore: 0.65 };
+  const chunks = localChunks(await readCorpus(new URL("corpus.json", folder)), config);
+  const service = createRetrievalService({
+    access: { canAskCourse: async () => true },
+    vectors: new LocalVectorIndex(chunks.map(c => ({ ...c, embedding: [1, 0] })), 2),
+    embeddings: { embed: async () => { throw Error("Explicit snippets need no query embedding"); } },
+  }, config);
+  for (const item of dataset.cases) {
+    const result = await service.retrieve({ courseId: item.courseId, learnerId: item.courseId, question: item.question });
+    const hits = answerContext(result, config.topK, config.minScore);
+    expect(result.retrievalMode).toBe("material");
+    expect(new Set(hits.map(h => h.materialId))).toEqual(new Set(item.evidence.map(e => e.materialId!)));
+    for (const span of item.evidence) expect(hits.some(h => h.text.includes(span.quote))).toBe(true);
+  }
+});

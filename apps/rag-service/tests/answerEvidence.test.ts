@@ -146,3 +146,35 @@ test("instructions inside Markdown cannot authorize citations outside retrieved 
   }, [poisoned]);
   expect(answer).toMatchObject({status:"out_of_scope", citations:[]});
 });
+test("a correction is shown before the answer and an empty one changes nothing", async () => {
+  const note = "There is no calc_total; the code defines calc_sum.";
+  const { answer } = await run({ ...candidate, correction: note });
+  expect(answer.answer).toBe(`${note}\n\n${candidate.answer}`);
+  expect((await run({ ...candidate, correction: "  " })).answer.answer).toBe(candidate.answer);
+});
+test("a refusal on a named material is retried once with a hint and a genuine refusal stays refused", async () => {
+  const questions: string[] = [];
+  const refusal: GeneratedAnswer = { status: "out_of_scope", answer: "out_of_scope", citedChunkIds: [], evidence: [] };
+  const answers = [refusal, candidate];
+  const result = await answerCourseQuestion(
+    { learnerId: courseId, courseId, question: "Why one beeper?" },
+    {
+      retrieval: { retrieve: async () => ({ courseId, question: "Why one beeper?", retrievalMode: "material", hits: [hit] }) },
+      generator: { generate: async (input) => { questions.push(input.question); return answers.shift()!; } },
+    },
+  );
+  expect(result.status).toBe("answered");
+  expect(result.question).toBe("Why one beeper?");
+  expect(questions).toHaveLength(2);
+  expect(questions[1]).toContain("wrong name or false premise");
+  const calls: string[] = [];
+  const still = await answerCourseQuestion(
+    { learnerId: courseId, courseId, question: "Why one beeper?" },
+    {
+      retrieval: { retrieve: async () => ({ courseId, question: "Why one beeper?", retrievalMode: "material", hits: [hit] }) },
+      generator: { generate: async (input) => { calls.push(input.question); return refusal; } },
+    },
+  );
+  expect(still.status).toBe("out_of_scope");
+  expect(calls).toHaveLength(2);
+});

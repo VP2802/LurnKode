@@ -389,14 +389,14 @@ test("follow-up uses saved context, retrieves the old topic and persists only th
     await session.chat.answerQuestion({
       learnerId: session.learnerId,
       conversationId: c.id,
-      question: "Explain assignment in snippet example-1",
+      question: "Explain assignment to a name",
     });
     await session.chat.answerQuestion({
       learnerId: session.learnerId,
       conversationId: c.id,
       question: "Why does it do that?",
     });
-    expect(queries[1]).toContain("example-1");
+    expect(queries[1]).toContain("assignment to a name");
     expect(requests[1].question).toBe("Why does it do that?");
     expect(requests[1].history?.map((t) => t.role)).toEqual([
       "user",

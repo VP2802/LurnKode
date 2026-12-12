@@ -5,6 +5,7 @@ export interface SearchHit extends IndexedChunk {
 }
 export interface RetrievalQuery {
   courseId: string;
+  materialId?: string;
   vector: readonly number[];
   topK: number;
   minScore: number;
@@ -21,7 +22,7 @@ export interface RetrievalInput {
 
 export type RetrievedChunk = Omit<SearchHit, "embedding">;
 export interface RetrievalResult {
-  retrievalMode?: "overview";
+  retrievalMode?: "overview" | "material";
   courseId: string;
   question: string;
   hits: RetrievedChunk[];
