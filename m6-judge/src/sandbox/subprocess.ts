@@ -95,16 +95,19 @@ function runCommandCapped(spec: SpawnSpec): Promise<SandboxRunResult> {
     let spawnArgs = spec.args;
 
     if (isLinux) {
-      // Enforce OS-level virtual memory, process count (anti-fork-bomb), and file size (5MB) limits.
-      const memKb = Math.max(64, spec.memoryMb) * 1024;
-      const pids = Math.max(16, spec.pids);
-      const escaped = [spec.cmd, ...spec.args]
-        .map((a) => `'${a.replace(/'/g, "'\\''")}'`)
-        .join(" ");
-      spawnCmd = "/bin/sh";
+      // Use prlimit (util-linux, syscall prlimit64) instead of dash's ulimit because Debian /bin/sh (dash)
+      // does not support `ulimit -u` (RLIMIT_NPROC), which would allow fork bombs to escape.
+      const isCompiler = spec.cmd === cppCompiler();
+      const memBytes = Math.max(64, spec.memoryMb) * 1024 * 1024;
+      const maxProcs = Math.max(16, spec.pids);
+      const maxFileBytes = isCompiler ? 32 * 1024 * 1024 : 5 * 1024 * 1024;
+      spawnCmd = "prlimit";
       spawnArgs = [
-        "-c",
-        `ulimit -v ${memKb} 2>/dev/null || true; ulimit -u ${pids} 2>/dev/null || true; ulimit -f 10240 2>/dev/null || true; exec ${escaped}`,
+        ...(isCompiler ? [] : [`--as=${memBytes}`, `--nproc=${maxProcs}`]),
+        `--fsize=${maxFileBytes}`,
+        "--",
+        spec.cmd,
+        ...spec.args,
       ];
     }
 
@@ -208,7 +211,7 @@ export async function runInSubprocess(o: SandboxRunOptions): Promise<SandboxRunR
           stdin: programStdin,
           timeoutMs: Math.round(o.timeLimitMs * multiplier),
           memoryMb: o.memoryMb,
-          pids: o.pids,
+          pids: Math.min(o.pids, 32),
           maxStdoutBytes: o.maxStdoutBytes,
           maxStderrBytes: o.maxStderrBytes,
         });
