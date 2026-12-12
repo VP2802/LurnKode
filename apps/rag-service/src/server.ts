@@ -52,7 +52,7 @@ try {
       access: new LmsCourseAccessClient({ baseUrl, bearerToken: token }),
       embeddings, vectors: connection.store, generator, conversations,
     }, config),
-  }, verifier, config, internalKey).listen({ port: Number(process.env.M4_PORT ?? 4004), hostname: "0.0.0.0", maxRequestBodySize: 16384 });
+  }, verifier, config, internalKey).listen({ port: Number(process.env.PORT ?? process.env.M4_PORT ?? 4004), hostname: "0.0.0.0", maxRequestBodySize: 16384 });
   async function shutdown() {
     await app.stop();
     await connection.close();

@@ -2,8 +2,9 @@ import postgres from "postgres";
 import { env } from "../config";
 import { migrate } from "./migrate";
 
-export async function connectDb() {
-  const sql = postgres(env.databaseUrl(), { max: 10, onnotice: () => {} });
+export async function connectDb(maxConnections?: number) {
+  const defaultMax = process.env.M6_COMBINED_MODE === "true" ? 5 : Number(process.env.DB_POOL_MAX ?? 10);
+  const sql = postgres(env.databaseUrl(), { max: maxConnections ?? defaultMax, onnotice: () => {} });
   // Postgres may still be starting when containers come up together.
   for (let i = 0; ; i++) {
     try {

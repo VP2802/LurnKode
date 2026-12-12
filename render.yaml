@@ -1,0 +1,193 @@
+# Render Blueprint for LurnKode LMS (100% Free Tier Architecture)
+# - 1 PostgreSQL Free (shared across M1/M2, M3, M4 m4_rag schema, M6 judge_* tables — zero table collisions)
+# - 1 Key-Value Redis Free (shared, M6 uses prefix "m6:" + job retention TTL)
+# - 5 Web Services Free (M1/M2 API, M3 Assessment, M4 RAG, M6 Combined Judge, M5 Next.js UI)
+
+databases:
+  - name: lurnkode-db
+    plan: free
+    databaseName: lurnkode_db
+    user: lurnkode_user
+
+services:
+  - type: keyvalue
+    name: lurnkode-redis
+    plan: free
+    ipAllowList: []
+
+  # 1. M1 Auth & M2 Learning API Gateway
+  - type: web
+    name: lurnkode-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lurnkode-db
+          property: connectionString
+      - key: ALLOWED_ORIGINS
+        sync: false # Set to https://<your-ui-service>.onrender.com
+      - key: INTERNAL_SERVICE_KEY
+        generateValue: true
+      - key: JWT_KEY_ID
+        value: m1-auth-key-v1
+      - key: JWT_ISSUER
+        value: https://lurnkode.render/m1
+      - key: JWT_AUDIENCE
+        value: lurnkode-api
+      - key: JWT_ACCESS_TOKEN_TTL
+        value: "900"
+      - key: JWT_REFRESH_TOKEN_TTL
+        value: "604800"
+      - key: JWT_PRIVATE_KEY_BASE64
+        sync: false # Provide RS256 private key (base64) in Render Dashboard
+      - key: JWT_PUBLIC_KEY_BASE64
+        sync: false # Provide RS256 public key (base64) in Render Dashboard
+      - key: M3_ASSESSMENT_SERVICE_URL
+        fromService:
+          type: web
+          name: lurnkode-assessment
+          property: hostport
+      - key: M4_RAG_SERVICE_URL
+        fromService:
+          type: web
+          name: lurnkode-rag
+          property: hostport
+
+  # 2. M3 Assessment Microservice
+  - type: web
+    name: lurnkode-assessment
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/assessment-service/Dockerfile
+    dockerContext: ./apps/assessment-service
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lurnkode-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: lurnkode-redis
+          property: connectionString
+      - key: M2_COURSE_SERVICE_URL
+        fromService:
+          type: web
+          name: lurnkode-api
+          property: hostport
+      - key: M2_REQUEST_TIMEOUT_MS
+        value: "5000"
+      - key: M2_INTERNAL_SERVICE_KEY
+        fromService:
+          type: web
+          name: lurnkode-api
+          envVarKey: INTERNAL_SERVICE_KEY
+      - key: INTERNAL_SERVICE_TOKEN
+        generateValue: true
+      - key: M1_JWKS_URL
+        sync: false # Set to https://<your-api-service>.onrender.com/.well-known/jwks.json
+      - key: JWT_ISSUER
+        value: https://lurnkode.render/m1
+      - key: JWT_AUDIENCE
+        value: lurnkode-api
+      - key: M6_JUDGE_URL
+        sync: false # Set to https://<your-judge-service>.onrender.com
+      - key: M6_SERVICE_TOKEN
+        sync: false # Must match token configured in lurnkode-judge SERVICE_TOKENS
+      - key: M6_CALLBACK_TOKEN
+        sync: false # Must match CALLBACK_TOKEN in lurnkode-judge
+
+  # 3. M4 RAG AI Tutor Service
+  - type: web
+    name: lurnkode-rag
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/rag-service/Dockerfile
+    dockerContext: ./apps/rag-service
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: M4_DATABASE_URL
+        fromDatabase:
+          name: lurnkode-db
+          property: connectionString
+      - key: M2_BASE_URL
+        sync: false # Set to https://<your-api-service>.onrender.com
+      - key: M1_JWKS_URL
+        sync: false # Set to https://<your-api-service>.onrender.com/.well-known/jwks.json
+      - key: JWT_ISSUER
+        value: https://lurnkode.render/m1
+      - key: JWT_AUDIENCE
+        value: lurnkode-api
+      - key: INTERNAL_SERVICE_KEY
+        fromService:
+          type: web
+          name: lurnkode-api
+          envVarKey: INTERNAL_SERVICE_KEY
+      - key: GEMINI_API_KEY
+        sync: false # Set Gemini API Key in Render Dashboard
+      - key: GEMINI_LLM_MODEL
+        value: gemini-3.5-flash-lite
+
+  # 4. M6 Code Judge (Combined API + Dispatcher + Hardened Subprocess Worker)
+  - type: web
+    name: lurnkode-judge
+    runtime: docker
+    plan: free
+    dockerfilePath: ./m6-judge/Dockerfile.render
+    dockerContext: ./m6-judge
+    healthCheckPath: /ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: M6_COMBINED_MODE
+        value: "true"
+      - key: M6_SANDBOX_MODE
+        value: subprocess
+      - key: M6_TIMEOUT_MULTIPLIER
+        value: "1.5"
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: M6_REDIS_PREFIX
+        value: m6
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lurnkode-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: lurnkode-redis
+          property: connectionString
+      - key: SERVICE_TOKENS
+        sync: false # e.g. m3:<strong-token>:submit,read
+      - key: CALLBACK_URL
+        sync: false # Set to https://<your-assessment-service>.onrender.com/internal/v1/judge-results
+      - key: CALLBACK_TOKEN
+        sync: false # Must match M6_CALLBACK_TOKEN in lurnkode-assessment
+
+  # 5. M5 Next.js Web Frontend
+  - type: web
+    name: lurnkode-ui
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/web/lurnkode-ui/Dockerfile
+    dockerContext: ./apps/web/lurnkode-ui
+    healthCheckPath: /auth/login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_URL
+        sync: false # Set to https://<your-api-service>.onrender.com
+      - key: INTERNAL_API_URL
+        sync: false # Set to https://<your-api-service>.onrender.com
