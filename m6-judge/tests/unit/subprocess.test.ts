@@ -78,14 +78,18 @@ describe("hardened subprocess sandbox (Render Free mode)", () => {
 
     const intervals = results.map((r) => {
       expect(r.exitCode).toBe(0);
-      const [s, e] = r.stdout.toString("utf8").trim().split(",").map(Number);
+      const [s = 0, e = 0] = r.stdout.toString("utf8").trim().split(",").map(Number);
+      expect(Number.isFinite(s)).toBe(true);
+      expect(Number.isFinite(e)).toBe(true);
       return { s, e };
     });
 
     // Sort by start time and verify intervals never overlap (strictly serialized execution)
     intervals.sort((a, b) => a.s - b.s);
     for (let i = 1; i < intervals.length; i++) {
-      expect(intervals[i].s).toBeGreaterThanOrEqual(intervals[i - 1].e - 0.02);
+      const curr = intervals[i]!;
+      const prev = intervals[i - 1]!;
+      expect(curr.s).toBeGreaterThanOrEqual(prev.e - 0.02);
     }
   });
 });
