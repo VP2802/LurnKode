@@ -47,8 +47,35 @@ export function ManualSubmissionsPanel({
   };
 
   useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let active = true;
+    assignmentsApi
+      .listCourseSubmissions(courseId)
+      .then((rows) => {
+        if (!active) return;
+        setError(null);
+        setSubmissions(rows);
+        const scores: Record<string, string> = {};
+        const maxes: Record<string, string> = {};
+        const fbs: Record<string, string> = {};
+        for (const r of rows) {
+          scores[r.id] = r.score !== null && r.score !== undefined ? String(r.score) : "";
+          maxes[r.id] = String(r.maxScore ?? 100);
+          fbs[r.id] = r.feedback ?? "";
+        }
+        setDraftScores(scores);
+        setDraftMaxScores(maxes);
+        setDraftFeedback(fbs);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Could not load manual assignment submissions.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [courseId]);
 
   const handleDownload = async (sub: ManualSubmissionSummary) => {

@@ -116,12 +116,11 @@ export function LessonSubmissionCard({
   useEffect(() => {
     if (!lessonId || !courseId) return;
     let active = true;
-    setIsLoadingHistory(true);
-    setErrorMsg(null);
     assignmentsApi
       .listMyLessonSubmissions(lessonId)
       .then((rows) => {
         if (!active) return;
+        setErrorMsg(null);
         setAttempts(rows.map(mapSummary));
       })
       .catch((err) => {

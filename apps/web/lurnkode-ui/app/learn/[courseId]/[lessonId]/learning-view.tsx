@@ -90,7 +90,6 @@ export function LearningView({
   useEffect(() => {
     if (materials.length === 0) {
       let isMounted = true;
-      setAccessStatus("checking");
       enrollmentsApi
         .accessLesson(lesson.id)
         .then((raw) => {
@@ -132,8 +131,6 @@ export function LearningView({
       return () => {
         isMounted = false;
       };
-    } else {
-      setAccessStatus("granted");
     }
   }, [lesson.id, materials.length]);
 

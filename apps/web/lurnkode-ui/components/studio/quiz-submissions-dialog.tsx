@@ -62,9 +62,19 @@ export function QuizSubmissionsDialog({
 
   useEffect(() => {
     if (!isOpen || !liveAssessment) return;
-    void loadLive();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, liveAssessment?.id]);
+    let active = true;
+    assessmentsApi
+      .listAssessmentAttempts(liveAssessment.id)
+      .then((rows) => {
+        if (active) setLiveAttempts(rows);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, liveAssessment]);
 
   if (!isOpen || (!quiz && !liveAssessment)) return null;
 
