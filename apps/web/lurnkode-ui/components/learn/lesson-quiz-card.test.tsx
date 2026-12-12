@@ -1,151 +1,169 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LessonQuizCard } from "./lesson-quiz-card";
 
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  cleanup();
+  globalThis.fetch = originalFetch;
+  window.sessionStorage.clear();
+});
+
 describe("LessonQuizCard", () => {
-  const originalFetch = globalThis.fetch;
+  test("loads live M3 MCQ quiz, allows answering & submitting, and invokes onQuizCompleted", async () => {
+    let completedPassed = false;
+    const startedAt = new Date(Date.now() - 120_000).toISOString(); // 2 minutes elapsed
 
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    cleanup();
-    globalThis.fetch = originalFetch;
-    localStorage.clear();
-  });
-
-  it("loads MCQ quiz, allows answering & submitting, and invokes onQuizCompleted", async () => {
-    const completedResults: boolean[] = [];
-
-    globalThis.fetch = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
       const method = init?.method ?? "GET";
 
-      if (url.endsWith("/api/v1/lessons/l-1/quiz") && method === "GET") {
+      if (url.includes("/learner/assessments/course/c1")) {
         return new Response(
-          JSON.stringify({
-            data: {
-              lessonId: "l-1",
-              passingScore: 70,
-              totalPoints: 10,
-              questions: [
-                {
-                  id: "q-1",
-                  lessonId: "l-1",
-                  question: "What is the time complexity of binary search?",
-                  options: ["O(n)", "O(log n)"],
-                  orderIndex: 1,
-                  points: 10,
-                },
-              ],
-            },
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
+          JSON.stringify([{ id: "asm-1", courseId: "c1", title: "Big-O Quiz", status: "published", timeLimitSec: 1800, maxAttempts: 3 }]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-
-      if (url.endsWith("/api/v1/lessons/l-1/quiz/attempts/me") && method === "GET") {
-        return new Response(JSON.stringify({ data: [] }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-
-      if (url.endsWith("/api/v1/lessons/l-1/quiz/attempts") && method === "POST") {
+      if (url.endsWith("/learner/assessments/asm-1")) {
         return new Response(
           JSON.stringify({
-            data: {
-              id: "att-1",
-              lessonId: "l-1",
-              learnerId: "u-1",
-              score: 10,
-              maxScore: 10,
-              percentage: 100,
-              passed: true,
-              answers: [
-                {
-                  questionId: "q-1",
-                  selectedOptionIndex: 1,
-                  correctOptionIndex: 1,
-                  isCorrect: true,
-                  pointsEarned: 10,
-                  explanation: "Halving the search space takes log2(n) steps.",
+            id: "asm-1",
+            courseId: "c1",
+            title: "Big-O Quiz",
+            timeLimitSec: 1800,
+            maxAttempts: 3,
+            items: [
+              {
+                id: "q1",
+                assessmentId: "asm-1",
+                type: "mcq",
+                title: "Binary Search",
+                prompt: "Worst-case complexity of binary search?",
+                points: 5,
+                sortOrder: 1,
+                mcqPayload: {
+                  mcqType: "single",
+                  options: [
+                    { id: "opt-1", text: "O(1)" },
+                    { id: "opt-2", text: "O(log n)" },
+                  ],
                 },
-              ],
-              submittedAt: "2026-01-01T00:00:00Z",
-            },
+              },
+            ],
           }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-
-      return new Response(JSON.stringify({ data: null }), { status: 404 });
+      if (url.includes("/active-attempt")) {
+        return new Response(JSON.stringify(null), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (url.endsWith("/attempts") && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            attempt: { id: "att-1", assessmentId: "asm-1", userId: "u1", status: "in_progress", score: 0, maxScore: 5, startedAt },
+            items: [
+              {
+                id: "q1",
+                assessmentId: "asm-1",
+                type: "mcq",
+                title: "Binary Search",
+                prompt: "Worst-case complexity of binary search?",
+                points: 5,
+                sortOrder: 1,
+                mcqPayload: {
+                  mcqType: "single",
+                  options: [
+                    { id: "opt-1", text: "O(1)" },
+                    { id: "opt-2", text: "O(log n)" },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/answers") && method === "POST") {
+        return new Response(
+          JSON.stringify({ itemId: "q1", score: 5, maxScore: 5, isCorrect: true }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/finish") && method === "POST") {
+        return new Response(
+          JSON.stringify({ id: "att-1", assessmentId: "asm-1", userId: "u1", status: "completed", score: 5, maxScore: 5, startedAt }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
     }) as unknown as typeof fetch;
 
     render(
       <LessonQuizCard
-        courseId="c-1"
-        lessonId="l-1"
-        lessonTitle="Binary Search"
-        onQuizCompleted={(passed) => completedResults.push(passed)}
-      />
+        courseId="c1"
+        lessonId="l1"
+        lessonTitle="Big-O"
+        onQuizCompleted={(passed) => {
+          completedPassed = passed;
+        }}
+      />,
     );
 
-    const startBtn = await screen.findByRole("button", { name: /start quiz/i });
+    const startBtn = await screen.findByRole("button", { name: /Start Quiz/i });
     fireEvent.click(startBtn);
 
-    expect(
-      await screen.findByText("What is the time complexity of binary search?")
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/Worst-case complexity of binary search\?/i)).toBeTruthy();
+      // Anti-cheat timer should reflect ~28:00 remaining, NOT 30:00
+      expect(screen.queryByText("30:00")).toBeNull();
+    });
 
     fireEvent.click(screen.getByText("O(log n)"));
-    fireEvent.click(screen.getByRole("button", { name: /submit quiz/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Submit Quiz/i }));
 
     await waitFor(() => {
-      expect(completedResults).toEqual([true]);
+      expect(screen.getByText(/Result: PASSED/i)).toBeTruthy();
+      expect(completedPassed).toBe(true);
     });
-    expect(screen.getByText(/100%/)).toBeInTheDocument();
   });
 
-  it("handles SEQUENTIAL_PREREQUISITE_FAILED and error retry", async () => {
-    const blockedMessages: string[] = [];
-    let attemptCount = 0;
+  test("shows clear alert on 409 ATTEMPT_LIMIT_REACHED instead of failing silently", async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
 
-    globalThis.fetch = mock(async () => {
-      attemptCount += 1;
-      if (attemptCount === 1) {
+      if (url.includes("/learner/assessments/course/c1")) {
         return new Response(
-          JSON.stringify({
-            error: { code: "SERVICE_UNAVAILABLE", message: "Quiz service down" },
-          }),
-          { status: 503, headers: { "Content-Type": "application/json" } }
+          JSON.stringify([{ id: "asm-1", courseId: "c1", title: "Big-O Quiz", status: "published", timeLimitSec: 1800, maxAttempts: 3 }]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-      return new Response(
-        JSON.stringify({
-          error: {
-            code: "SEQUENTIAL_PREREQUISITE_FAILED",
-            message: "Complete Lesson 1 first",
-          },
-        }),
-        { status: 403, headers: { "Content-Type": "application/json" } }
-      );
+      if (url.endsWith("/learner/assessments/asm-1")) {
+        return new Response(
+          JSON.stringify({ id: "asm-1", courseId: "c1", title: "Big-O Quiz", timeLimitSec: 1800, maxAttempts: 3, items: [] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/active-attempt")) {
+        return new Response(JSON.stringify(null), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (url.endsWith("/attempts") && method === "POST") {
+        return new Response(
+          JSON.stringify({ error: { code: "ATTEMPT_LIMIT_REACHED", message: "Maximum attempt limit (3) reached" } }),
+          { status: 409, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
     }) as unknown as typeof fetch;
 
-    render(
-      <LessonQuizCard
-        courseId="c-1"
-        lessonId="l-2"
-        lessonTitle="Lesson 2"
-        onSequentialBlocked={(msg) => blockedMessages.push(msg)}
-      />
-    );
+    render(<LessonQuizCard courseId="c1" lessonId="l1" lessonTitle="Big-O" />);
 
-    expect(await screen.findByText("Quiz service down")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    const startBtn = await screen.findByRole("button", { name: /Start Quiz/i });
+    fireEvent.click(startBtn);
 
-    expect(await screen.findByText("Complete Lesson 1 first")).toBeInTheDocument();
-    expect(blockedMessages).toEqual(["Complete Lesson 1 first"]);
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("Maximum attempt limit");
+    });
   });
 });

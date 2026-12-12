@@ -433,7 +433,7 @@ export default function CourseCatalogPage() {
                 : "bg-border text-muted-foreground"
             }`}
           >
-            {statusCounts.all}
+            {isClientPaginated ? statusCounts.all : Math.max(paginationMeta.totalItems, statusCounts.all)}
           </span>
         </button>
 

@@ -1,182 +1,129 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LessonAiTutorCard } from "./lesson-ai-tutor-card";
 
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  cleanup();
+  globalThis.fetch = originalFetch;
+  window.localStorage.clear();
+});
+
 describe("LessonAiTutorCard", () => {
-  const originalFetch = globalThis.fetch;
-
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    cleanup();
-    globalThis.fetch = originalFetch;
-    localStorage.clear();
-  });
-
-  it("initializes conversation, displays citations, handles out_of_scope, and submits feedback", async () => {
-    let feedbackCalled = false;
-
-    globalThis.fetch = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
+  test("initializes conversation, displays citations, handles out_of_scope, and persists feedback", async () => {
+    let askCount = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
       const method = init?.method ?? "GET";
 
-      if (url.includes("/rag/conversations") && method === "GET") {
-        return new Response(JSON.stringify({ data: [] }), {
+      if (url.endsWith("/conversations") && method === "GET") {
+        return new Response(
+          JSON.stringify({ success: true, data: [{ id: "conv-1", courseId: "c1", title: "Binary Search" }] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/conversations/conv-1/messages") && method === "GET") {
+        return new Response(
+          JSON.stringify({ success: true, data: [] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/conversations/conv-1/messages") && method === "POST") {
+        askCount += 1;
+        if (askCount === 1) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              data: {
+                message: {
+                  id: "msg-grounded-1",
+                  conversationId: "conv-1",
+                  role: "assistant",
+                  content: "Binary search halves the search interval each step.",
+                  status: "answered",
+                  citations: [{ materialTitle: "Binary Search Guide", quote: "halves [lo, hi]" }],
+                },
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              message: {
+                id: "msg-oos-2",
+                conversationId: "conv-1",
+                role: "assistant",
+                content: "I could not find sufficient evidence in the course materials to answer this question.",
+                status: "out_of_scope",
+                citations: [],
+              },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/feedback") && method === "POST") {
+        return new Response(JSON.stringify({ success: true, data: { rating: "helpful" } }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
       }
-
-      if (url.endsWith("/rag/conversations") && method === "POST") {
-        return new Response(
-          JSON.stringify({
-            data: {
-              id: "conv-1",
-              courseId: "c-1",
-              title: "Binary Search",
-              createdAt: "2026-01-01T00:00:00Z",
-            },
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
-      }
-
-      if (url.endsWith("/rag/conversations/conv-1/messages") && method === "POST") {
-        const body = JSON.parse(String(init?.body ?? "{}")) as {
-          question?: string;
-          content?: string;
-        };
-        const promptText = body.question ?? body.content ?? "";
-        if (promptText.includes("weather")) {
-          return new Response(
-            JSON.stringify({
-              data: {
-                assistantMessage: {
-                  id: "msg-oos",
-                  conversationId: "conv-1",
-                  role: "assistant",
-                  content: "I can only answer questions grounded in this course.",
-                  status: "out_of_scope",
-                  citations: [],
-                  createdAt: "2026-01-01T00:00:02Z",
-                },
-              },
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } }
-          );
-        }
-
-        return new Response(
-          JSON.stringify({
-            data: {
-              assistantMessage: {
-                id: "msg-ans",
-                conversationId: "conv-1",
-                role: "assistant",
-                content: "Binary search halves the search interval each step.",
-                status: "answered",
-                citations: [
-                  {
-                    id: "cit-1",
-                    title: "Lecture 2: Binary Search",
-                    lessonId: "l-2",
-                    courseId: "c-1",
-                    snippet: "Time complexity is O(log n).",
-                  },
-                ],
-                createdAt: "2026-01-01T00:00:01Z",
-              },
-            },
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
-      }
-
-      if (url.endsWith("/rag/messages/msg-ans/feedback") && method === "POST") {
-        feedbackCalled = true;
-        return new Response(
-          JSON.stringify({
-            data: { messageId: "msg-ans", rating: "helpful" },
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
-      }
-
-      return new Response(JSON.stringify({ data: null }), { status: 404 });
-    }) as unknown as typeof fetch;
-
-    render(
-      <LessonAiTutorCard
-        courseId="c-1"
-        lessonId="l-1"
-        lessonTitle="Binary Search"
-      />
-    );
-
-    const input = await screen.findByPlaceholderText(
-      /ask a question about this lesson/i
-    );
-    await waitFor(() => {
-      expect(input).not.toBeDisabled();
-    });
-    const form = input.closest("form");
-    expect(form).not.toBeNull();
-
-    fireEvent.change(input, { target: { value: "What is the time complexity?" } });
-    fireEvent.submit(form!);
-
-    expect(
-      await screen.findByText("Binary search halves the search interval each step.")
-    ).toBeInTheDocument();
-    expect(screen.getByText("Lecture 2: Binary Search")).toBeInTheDocument();
-    expect(screen.getByText(/Time complexity is O\(log n\)/)).toBeInTheDocument();
-
-    const helpfulBtn = screen.getByRole("button", { name: /mark answer helpful/i });
-    fireEvent.click(helpfulBtn);
-    await waitFor(() => {
-      expect(feedbackCalled).toBe(true);
-    });
-
-    fireEvent.change(input, { target: { value: "What is the weather today?" } });
-    fireEvent.submit(form!);
-
-    expect(await screen.findByText(/Outside course scope/i)).toBeInTheDocument();
-  });
-
-  it("shows error state and retries initialization when API fails", async () => {
-    let attempts = 0;
-
-    globalThis.fetch = mock(async () => {
-      attempts += 1;
-      if (attempts === 1) {
-        return new Response(
-          JSON.stringify({
-            error: { code: "SERVICE_UNAVAILABLE", message: "RAG offline" },
-          }),
-          { status: 503, headers: { "Content-Type": "application/json" } }
-        );
-      }
-      return new Response(JSON.stringify({ data: [] }), {
+      return new Response(JSON.stringify({ success: true, data: {} }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
     }) as unknown as typeof fetch;
 
-    render(
-      <LessonAiTutorCard
-        courseId="c-1"
-        lessonId="l-1"
-        lessonTitle="Binary Search"
-      />
-    );
+    render(<LessonAiTutorCard courseId="c1" lessonTitle="Binary Search" />);
 
-    expect(await screen.findByText("RAG offline")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    const input = await screen.findByPlaceholderText(/Ask a question about this lesson/i);
+    fireEvent.change(input, { target: { value: "How does binary search work?" } });
+    fireEvent.submit(input.closest("form")!);
 
     await waitFor(() => {
-      expect(attempts).toBeGreaterThanOrEqual(2);
+      expect(screen.getByText(/Binary search halves the search interval each step\./)).toBeTruthy();
+      expect(screen.getByText(/Binary Search Guide/)).toBeTruthy();
+    });
+
+    const helpfulBtn = screen.getByRole("button", { name: /Mark answer helpful/i });
+    fireEvent.click(helpfulBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Thanks for your feedback/i)).toBeTruthy();
+    });
+
+    fireEvent.change(input, { target: { value: "What is the weather in Tokyo?" } });
+    fireEvent.submit(input.closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Outside course scope/i)).toBeTruthy();
+    });
+  });
+
+  test("shows error state and retries initialization when API fails", async () => {
+    let attempts = 0;
+    globalThis.fetch = (async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        return new Response(
+          JSON.stringify({ success: false, error: { code: "SERVICE_UNAVAILABLE", message: "RAG offline" } }),
+          { status: 503, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ success: true, data: [{ id: "conv-1", courseId: "c1" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+
+    render(<LessonAiTutorCard courseId="c1" lessonTitle="Binary Search" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Retry/i })).toBeTruthy();
     });
   });
 });

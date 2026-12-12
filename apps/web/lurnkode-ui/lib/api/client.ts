@@ -253,7 +253,7 @@ async function executeRequest<T>(
     if (
       json &&
       typeof json === "object" &&
-      "success" in json &&
+      !Array.isArray(json) &&
       "data" in json
     ) {
       return {

@@ -15,7 +15,8 @@ COPY tsconfig.json ./
 ENV NODE_ENV=production
 ENV M6_COMBINED_MODE=true
 ENV M6_SANDBOX_MODE=subprocess
-ENV M6_TIMEOUT_MULTIPLIER=1.5
+ENV M6_TIMEOUT_MULTIPLIER=2
+ENV M6_COMPILE_TIMEOUT_MS=60000
 ENV DB_POOL_MAX=5
 
 # Run as non-root user so learner code cannot write or modify app files

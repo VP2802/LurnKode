@@ -155,7 +155,9 @@ services:
       - key: M6_SANDBOX_MODE
         value: subprocess
       - key: M6_TIMEOUT_MULTIPLIER
-        value: "1.5"
+        value: "2"
+      - key: M6_COMPILE_TIMEOUT_MS
+        value: "60000"
       - key: DB_POOL_MAX
         value: "5"
       - key: M6_REDIS_PREFIX
