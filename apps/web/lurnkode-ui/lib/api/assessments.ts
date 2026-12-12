@@ -29,7 +29,11 @@ export interface LiveAssessmentItem {
     language: string;
     starterCode?: string;
     limits: { cpu: number; memoryMb: number; timeoutMs: number };
-    sampleTestCases?: Array<{ id: string; input: string; expectedOutput: string }>;
+    sampleTestCases?: Array<{
+      id: string;
+      input: string;
+      expectedOutput: string;
+    }>;
   };
 }
 
@@ -49,7 +53,13 @@ export interface LiveAssessmentAttempt {
   id: string;
   assessmentId: string;
   userId: string;
-  status: "in_progress" | "submitted" | "grading" | "completed" | "failed" | "abandoned";
+  status:
+    | "in_progress"
+    | "submitted"
+    | "grading"
+    | "completed"
+    | "failed"
+    | "abandoned";
   score: number;
   maxScore: number;
   startedAt: string;
@@ -162,11 +172,14 @@ export const assessmentsApi = {
   async listByCourse(courseId: string): Promise<LiveAssessmentSummary[]> {
     try {
       const list = await apiClient<LiveAssessmentSummary[]>(
-        `${GW_PREFIX}/learner/assessments/course/${encodeURIComponent(courseId)}`
+        `${GW_PREFIX}/learner/assessments/course/${encodeURIComponent(courseId)}`,
       );
       return Array.isArray(list) ? list : [];
     } catch (err) {
-      console.warn("[assessmentsApi.listByCourse] Failed to reach M3 via M1 Gateway:", err);
+      console.warn(
+        "[assessmentsApi.listByCourse] Failed to reach M3 via M1 Gateway:",
+        err,
+      );
       return [];
     }
   },
@@ -184,10 +197,12 @@ export const assessmentsApi = {
   /**
    * Fetches sanitized assessment metadata + items for learner preview.
    */
-  async getAssessment(assessmentId: string): Promise<LiveAssessmentSummary | null> {
+  async getAssessment(
+    assessmentId: string,
+  ): Promise<LiveAssessmentSummary | null> {
     try {
       return await apiClient<LiveAssessmentSummary>(
-        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}`
+        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}`,
       );
     } catch (err) {
       console.warn("[assessmentsApi.getAssessment] Failed:", err);
@@ -198,10 +213,12 @@ export const assessmentsApi = {
   /**
    * Retrieves an existing in_progress attempt for the learner so the UI can resume after reload.
    */
-  async getActiveAttempt(assessmentId: string): Promise<StartAttemptResponse | null> {
+  async getActiveAttempt(
+    assessmentId: string,
+  ): Promise<StartAttemptResponse | null> {
     try {
       return await apiClient<StartAttemptResponse | null>(
-        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}/active-attempt`
+        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}/active-attempt`,
       );
     } catch {
       return null;
@@ -219,7 +236,7 @@ export const assessmentsApi = {
     try {
       return await apiClient<StartAttemptResponse>(
         `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}/attempts`,
-        { method: "POST", body: JSON.stringify({}) }
+        { method: "POST", body: JSON.stringify({}) },
       );
     } catch (err) {
       const statusCode =
@@ -261,14 +278,14 @@ export const assessmentsApi = {
   async submitMcq(
     attemptId: string,
     itemId: string,
-    selectedOptionIds: string[]
+    selectedOptionIds: string[],
   ): Promise<SubmitMcqResponse> {
     return apiClient<SubmitMcqResponse>(
       `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/answers`,
       {
         method: "POST",
         body: JSON.stringify({ itemId, selectedOptionIds }),
-      }
+      },
     );
   },
 
@@ -279,14 +296,14 @@ export const assessmentsApi = {
     attemptId: string,
     itemId: string,
     language: string,
-    sourceCode: string
+    sourceCode: string,
   ): Promise<SubmitCodeResponse> {
     return apiClient<SubmitCodeResponse>(
       `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/code-submissions`,
       {
         method: "POST",
         body: JSON.stringify({ itemId, language, sourceCode }),
-      }
+      },
     );
   },
 
@@ -296,40 +313,50 @@ export const assessmentsApi = {
   async finishAttempt(attemptId: string): Promise<LiveAssessmentAttempt> {
     return apiClient<LiveAssessmentAttempt>(
       `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/finish`,
-      { method: "POST", body: JSON.stringify({}) }
+      { method: "POST", body: JSON.stringify({}) },
     );
   },
 
   /**
    * Instructor: Creates a draft assessment on M3 via M1 Gateway.
    */
-  async createAssessment(payload: CreateAssessmentPayload): Promise<LiveAssessmentSummary> {
-    return apiClient<LiveAssessmentSummary>(`${GW_PREFIX}/instructor/assessments`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+  async createAssessment(
+    payload: CreateAssessmentPayload,
+  ): Promise<LiveAssessmentSummary> {
+    return apiClient<LiveAssessmentSummary>(
+      `${GW_PREFIX}/instructor/assessments`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
   },
 
   /**
    * Instructor: Adds an MCQ or Programming item to a draft assessment.
    */
-  async addItem(assessmentId: string, payload: AddAssessmentItemPayload): Promise<LiveAssessmentItem> {
+  async addItem(
+    assessmentId: string,
+    payload: AddAssessmentItemPayload,
+  ): Promise<LiveAssessmentItem> {
     return apiClient<LiveAssessmentItem>(
       `${GW_PREFIX}/instructor/assessments/${encodeURIComponent(assessmentId)}/items`,
       {
         method: "POST",
         body: JSON.stringify(payload),
-      }
+      },
     );
   },
 
   /**
    * Instructor: Publishes a draft assessment so enrolled learners can attempt it.
    */
-  async publishAssessment(assessmentId: string): Promise<LiveAssessmentSummary> {
+  async publishAssessment(
+    assessmentId: string,
+  ): Promise<LiveAssessmentSummary> {
     return apiClient<LiveAssessmentSummary>(
       `${GW_PREFIX}/instructor/assessments/${encodeURIComponent(assessmentId)}/publish`,
-      { method: "POST", body: JSON.stringify({}) }
+      { method: "POST", body: JSON.stringify({}) },
     );
   },
 };

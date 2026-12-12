@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LessonContentCard } from "@/components/learn/lesson-content-card";
-// import { LessonSubmissionCard } from "@/components/learn/lesson-submission-card";
+import { LessonSubmissionCard } from "@/components/learn/lesson-submission-card";
 import { LessonQuizCard } from "@/components/learn/lesson-quiz-card";
-import { LessonAiTutor } from "@/components/learn/lesson-ai-tutor";
+import { LessonAiTutorCard } from "@/components/learn/lesson-ai-tutor-card";
 import { LessonSwitcher } from "@/components/learn/lesson-switcher";
-import { enrollmentsApi } from "@/lib/api";
+import { ApiClientError, enrollmentsApi } from "@/lib/api";
 import { Course, Lesson, User, Material } from "@/lib/db/schema";
-// import { Award, FileEdit } from "lucide-react";
+import { Award, Code2, Sparkles } from "lucide-react";
 
 interface LearningViewProps {
   course: Course;
@@ -31,8 +31,20 @@ export function LearningView({
   const [hasEnrollment, setHasEnrollment] = useState(false);
   const [lastAccessedRank, setLastAccessedRank] = useState(0);
   const [materialsError, setMaterialsError] = useState<string | null>(null);
-  // const [assessmentTab, setAssessmentTab] = useState<"quiz" | "manual">("quiz");
+  const [assessmentTab, setAssessmentTab] = useState<"quiz" | "code" | "tutor">(
+    "quiz",
+  );
   const [fetchedMaterials, setFetchedMaterials] = useState<Material[]>([]);
+
+  useEffect(() => {
+    const handleOpenAiTutor = () => {
+      setAssessmentTab("tutor");
+    };
+    window.addEventListener("lurnkode:open-ai-tutor", handleOpenAiTutor);
+    return () => {
+      window.removeEventListener("lurnkode:open-ai-tutor", handleOpenAiTutor);
+    };
+  }, []);
 
   // Synchronize completion status with live backend enrollment
   useEffect(() => {
@@ -42,12 +54,16 @@ export function LearningView({
       .then((myEnrollments) => {
         if (!isMounted) return;
         const myEnrollment = myEnrollments.find(
-          (e) => e.courseId === course.id || e.courseId === course.id.replace("c-", "")
+          (e) =>
+            e.courseId === course.id ||
+            e.courseId === course.id.replace("c-", ""),
         );
         if (myEnrollment) {
           setHasEnrollment(true);
           const currentIdx = allLessons.findIndex((l) => l.id === lesson.id);
-          const lastIdx = allLessons.findIndex((l) => l.id === myEnrollment.lastAccessedLessonId);
+          const lastIdx = allLessons.findIndex(
+            (l) => l.id === myEnrollment.lastAccessedLessonId,
+          );
           const rank = lastIdx + 1;
           setLastAccessedRank(rank);
           setIsCompleted(currentIdx !== -1 && currentIdx < rank);
@@ -83,12 +99,25 @@ export function LearningView({
                 content: m.textContent || "",
                 is_rag_source: m.isRagSource,
                 created_at: m.createdAt,
-              }))
+              })),
             );
           }
         })
-        .catch(() => {
-          if (isMounted) setMaterialsError("Lesson content is unavailable. Enroll in the course and complete earlier lessons to unlock it.");
+        .catch((err) => {
+          if (!isMounted) return;
+          if (
+            err instanceof ApiClientError &&
+            err.code === "SEQUENTIAL_PREREQUISITE_FAILED"
+          ) {
+            setMaterialsError(
+              err.message ||
+                "Previous lesson must be completed before accessing this lesson.",
+            );
+          } else {
+            setMaterialsError(
+              "Lesson content is unavailable. Enroll in the course and complete earlier lessons to unlock it.",
+            );
+          }
         });
 
       return () => {
@@ -99,23 +128,49 @@ export function LearningView({
 
   const activeMaterials = materials.length > 0 ? materials : fetchedMaterials;
 
-  const handleToggleComplete = async () => {
+  const handleToggleComplete = useCallback(async () => {
     try {
       await enrollmentsApi.completeLesson(lesson.id);
-      const currentRank = allLessons.findIndex((item) => item.id === lesson.id) + 1;
+      const currentRank =
+        allLessons.findIndex((item) => item.id === lesson.id) + 1;
       setLastAccessedRank((rank) => Math.max(rank, currentRank));
       setIsCompleted(true);
     } catch (err) {
-      console.error("Failed to mark lesson complete via API", err);
+      if (
+        err instanceof ApiClientError &&
+        err.code === "SEQUENTIAL_PREREQUISITE_FAILED"
+      ) {
+        setMaterialsError(
+          err.message ||
+            "Previous lesson must be completed before marking this lesson complete.",
+        );
+      }
     }
-  };
+  }, [allLessons, lesson.id]);
+
+  const handleAssessmentPassed = useCallback(
+    (passed: boolean) => {
+      if (passed) {
+        void handleToggleComplete();
+      }
+    },
+    [handleToggleComplete],
+  );
+
+  const handleSequentialBlocked = useCallback((message: string) => {
+    setMaterialsError(message);
+  }, []);
 
   const cleanCourseId = course.id;
   const lessonOrderIndex = lesson.displayIndex || String(lesson.order_index);
 
-  // Find document/theory material if available
-  const docMaterial = activeMaterials.find((m) => m.type === "markdown");
-  const materialContent = docMaterial?.content || undefined;
+  // Combine all markdown materials for this lesson so newly added sections are displayed
+  const markdownSections = activeMaterials
+    .filter((m) => m.type === "markdown")
+    .map((m) => (m.content ?? "").trim())
+    .filter((text) => text.length > 0);
+  const materialContent =
+    markdownSections.length > 0 ? markdownSections.join("\n\n---\n\n") : undefined;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -154,74 +209,80 @@ export function LearningView({
           </div>
         </div>
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Left Column: Material Reader & Discussion */}
-        <LessonContentCard
-          lessonId={lesson.id}
-          lessonIndex={lessonOrderIndex}
-          lessonTitle={lesson.title}
-          instructorName={instructor.name}
-          isCompleted={isCompleted}
-          onToggleComplete={handleToggleComplete}
-          markdownContent={materialContent}
-        />
-
-        {/* Right Column: Assessment Workspace (Quiz) */}
-        <div className="space-y-4">
-          {/* Active Assessment Panel */}
-          <LessonQuizCard
-            courseId={course.id}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* Left Column: Material Reader & Discussion */}
+          <LessonContentCard
             lessonId={lesson.id}
+            lessonIndex={lessonOrderIndex}
             lessonTitle={lesson.title}
-            onQuizCompleted={(passed) => {
-              if (passed) {
-                setIsCompleted(true);
-              }
-            }}
+            instructorName={instructor.name}
+            isCompleted={isCompleted}
+            onToggleComplete={handleToggleComplete}
+            markdownContent={materialContent}
           />
 
-          {/* Course-grounded AI Tutor (M4 RAG via M1 Gateway) */}
-          <LessonAiTutor
-            courseId={course.id}
-            courseTitle={course.title}
-            lessonTitle={lesson.title}
-          />
+          {/* Right Column: Assessment Workspace (MCQ Quiz & Docker Code Judge) */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-1 p-1 rounded-xl border border-border bg-muted/40 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setAssessmentTab("quiz")}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
+                  assessmentTab === "quiz"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Award className="size-4 text-primary" />
+                <span>MCQ Quiz</span>
+              </button>
 
-          {/* Temporarily commented out manual submission & mode switcher
-          <div className="flex items-center gap-1 p-1 rounded-xl border bg-muted/40 text-xs font-semibold">
-            <button
-              onClick={() => setAssessmentTab("quiz")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
-                assessmentTab === "quiz"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Award className="h-4 w-4 text-primary" />
-              <span>Auto-graded Quiz</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setAssessmentTab("code")}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
+                  assessmentTab === "code"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Code2 className="size-4 text-primary" />
+                <span>Code Judge</span>
+              </button>
 
-            <button
-              onClick={() => setAssessmentTab("manual")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
-                assessmentTab === "manual"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <FileEdit className="h-4 w-4 text-primary" />
-              <span>Assignment Submission</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setAssessmentTab("tutor")}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
+                  assessmentTab === "tutor"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Sparkles className="size-4 text-ai-purple" />
+                <span>AI Tutor</span>
+              </button>
+            </div>
+
+            {assessmentTab === "quiz" ? (
+              <LessonQuizCard
+                courseId={course.id}
+                lessonId={lesson.id}
+                lessonTitle={lesson.title}
+                onQuizCompleted={handleAssessmentPassed}
+              />
+            ) : assessmentTab === "code" ? (
+              <LessonSubmissionCard lessonTitle={lesson.title} />
+            ) : (
+              <LessonAiTutorCard
+                key={`${course.id}-${lesson.id}`}
+                courseId={course.id}
+                lessonId={lesson.id}
+                lessonTitle={lesson.title}
+              />
+            )}
           </div>
-
-          {assessmentTab === "quiz" ? (
-            <LessonQuizCard ... />
-          ) : (
-            <LessonSubmissionCard lessonTitle={lesson.title} />
-          )}
-          */}
         </div>
-      </div>
       )}
     </div>
   );

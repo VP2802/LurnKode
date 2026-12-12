@@ -54,8 +54,21 @@ export function QuizManagerView({ course, hierarchy }: QuizManagerViewProps) {
   };
 
   useEffect(() => {
-    void refreshQuizzes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let active = true;
+    assessmentsApi
+      .listByCourse(course.id)
+      .then((live) => {
+        if (!active) return;
+        setQuizzes([...mockDb.getQuizzes(course.id)]);
+        setLiveAssessments(live);
+      })
+      .finally(() => {
+        if (active) setIsLoadingLive(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [course.id]);
 
   const handleOpenCreate = () => {

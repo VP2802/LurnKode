@@ -23,9 +23,17 @@ export interface Chapter {
   lessons: Lesson[];
 }
 
+export interface CoursePrerequisite {
+  id: string;
+  title: string;
+  description?: string;
+  isCompleted?: boolean;
+}
+
 export interface CourseDetail extends Course {
   overallProgress: number; // percentage (e.g. 33)
   chapters: Chapter[];
+  prerequisites?: CoursePrerequisite[];
 }
 
 export interface Course {
@@ -37,6 +45,8 @@ export interface Course {
   status: CourseStatus;
   thumbnailUrl?: string;
   progress?: number;
+  categoryId?: string | null;
   category?: string;
+  prerequisites?: CoursePrerequisite[];
   createdAt?: string;
 }

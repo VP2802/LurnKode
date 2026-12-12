@@ -421,7 +421,7 @@ export function LessonContentCard({
                 {/* Reply Input Box */}
                 {replyingToId === c.id && (
                   <div className="pl-6 mt-2 flex gap-2">
-                    <input
+                    <input autoComplete="off"
                       type="text"
                       placeholder="Write a reply..."
                       value={replyText}

@@ -110,6 +110,38 @@ services:
     networks:
       - lurnkode-network
 
+  assessment-service:
+    profiles: ["assess"]
+    build:
+      context: ./apps/assessment-service
+      target: runner
+    env_file:
+      - path: ./apps/assessment-service/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 4003
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://lurnkode_user:lurnkode_password@postgres:5432/lurnkode_db
+      REDIS_URL: redis://redis:6379
+      M2_COURSE_SERVICE_URL: http://api:8000
+      M2_INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-lurnkode_internal_secret_key_m4}
+      INTERNAL_SERVICE_TOKEN: ${M3_INTERNAL_SERVICE_TOKEN:-lurnkode_m3_internal_secret_token}
+      M1_JWKS_URL: http://api:8000/.well-known/jwks.json
+      JWT_ISSUER: https://lurnkode.local/m1
+      JWT_AUDIENCE: lurnkode-api
+    ports:
+      - "127.0.0.1:4003:4003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      api:
+        condition: service_started
+    networks:
+      - lurnkode-network
+
 networks:
   lurnkode-network:
     name: lurnkode-network

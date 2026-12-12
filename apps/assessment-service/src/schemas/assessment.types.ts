@@ -54,6 +54,7 @@ export interface ProgrammingPayload {
 export interface Assessment {
   id: string;
   courseId: string; // Logical reference to M2 Course
+  lessonId?: string; // Optional logical reference to M2 Lesson
   title: string;
   description?: string;
   status: AssessmentStatus;

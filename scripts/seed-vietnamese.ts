@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { hashPassword } from "../apps/api/src/utils/password";
+import { hashPasswordWithM1 } from "../apps/api/src/services/user.service";
 
 const DB_URL =
   process.env.DATABASE_URL ||
@@ -10,7 +10,7 @@ async function seed() {
   const pool = new Pool({ connectionString: DB_URL });
 
   try {
-    const passwordHash = await hashPassword("LurnKode@2026!");
+    const passwordHash = await hashPasswordWithM1("LurnKode@2026!");
 
     // 1. Seed Instructors
     const instructorsData = [
@@ -39,15 +39,17 @@ async function seed() {
          VALUES ($1, $2, $3, $4, 'active')
          ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name, role = 'Instructor'
          RETURNING id`,
-        [inst.email, passwordHash, inst.fullName, inst.role]
+        [inst.email, passwordHash, inst.fullName, inst.role],
       );
       const userId = userRes.rows[0].id;
       await pool.query(
         `INSERT INTO instructors (id) VALUES ($1) ON CONFLICT (id) DO NOTHING`,
-        [userId]
+        [userId],
       );
       instructorMap.set(inst.email, userId);
-      console.log(`  👤 Instructor: ${inst.fullName} (${inst.email}) -> ${userId}`);
+      console.log(
+        `  👤 Instructor: ${inst.fullName} (${inst.email}) -> ${userId}`,
+      );
     }
 
     // 2. Seed Courses Data
@@ -63,11 +65,13 @@ async function seed() {
             orderIndex: 1,
             lessons: [
               {
-                title: "Bài 1: Giới thiệu Big-O Notation & Phân tích Thuật toán",
+                title:
+                  "Bài 1: Giới thiệu Big-O Notation & Phân tích Thuật toán",
                 orderIndex: 1,
                 materials: [
                   {
-                    title: "Lý thuyết: Phân tích độ phức tạp thời gian và không gian",
+                    title:
+                      "Lý thuyết: Phân tích độ phức tạp thời gian và không gian",
                     type: "markdown",
                     isRagSource: true,
                     textContent: `# Tổng quan về Big-O Notation
@@ -88,11 +92,13 @@ Big-O Notation là công cụ toán học dùng để mô tả giới hạn trê
                 ],
               },
               {
-                title: "Bài 2: Mảng động (Dynamic Array) & Kỹ thuật Two Pointers",
+                title:
+                  "Bài 2: Mảng động (Dynamic Array) & Kỹ thuật Two Pointers",
                 orderIndex: 2,
                 materials: [
                   {
-                    title: "Thực hành: Kỹ thuật Two Pointers trong xử lý chuỗi và mảng",
+                    title:
+                      "Thực hành: Kỹ thuật Two Pointers trong xử lý chuỗi và mảng",
                     type: "markdown",
                     isRagSource: true,
                     textContent: `# Kỹ thuật Two Pointers (Hai con trỏ)
@@ -110,7 +116,8 @@ Kỹ thuật Hai con trỏ là phương pháp tối ưu cực kỳ phổ biến 
             ],
           },
           {
-            title: "Chương 2: Cấu trúc Dữ liệu Tuyến tính (Linked List, Stack, Queue)",
+            title:
+              "Chương 2: Cấu trúc Dữ liệu Tuyến tính (Linked List, Stack, Queue)",
             orderIndex: 2,
             lessons: [
               {
@@ -146,7 +153,8 @@ Khác với mảng lưu trữ các phần tử tại các ô nhớ liên tục, 
             orderIndex: 1,
             lessons: [
               {
-                title: "Bài 1: Khác biệt giữa Server Components và Client Components",
+                title:
+                  "Bài 1: Khác biệt giữa Server Components và Client Components",
                 orderIndex: 1,
                 materials: [
                   {
@@ -170,7 +178,8 @@ Next.js App Router áp dụng triết lý Server-First: Mọi component mặc đ
                 ],
               },
               {
-                title: "Bài 2: Tối ưu dữ liệu với Server Actions & Revalidation",
+                title:
+                  "Bài 2: Tối ưu dữ liệu với Server Actions & Revalidation",
                 orderIndex: 2,
                 materials: [
                   {
@@ -198,7 +207,8 @@ Server Actions cho phép client gọi các hàm async chạy trên server mà kh
             orderIndex: 1,
             lessons: [
               {
-                title: "Bài 1: Thiết kế Lược đồ & Các quy tắc Chuẩn hóa Dữ liệu",
+                title:
+                  "Bài 1: Thiết kế Lược đồ & Các quy tắc Chuẩn hóa Dữ liệu",
                 orderIndex: 1,
                 materials: [
                   {
@@ -226,7 +236,8 @@ Chuẩn hóa (Normalization) là quá trình tổ chức các bảng nhằm gi�
             orderIndex: 1,
             lessons: [
               {
-                title: "Bài 1: Tổng quan Kiến trúc Retrieval-Augmented Generation",
+                title:
+                  "Bài 1: Tổng quan Kiến trúc Retrieval-Augmented Generation",
                 orderIndex: 1,
                 materials: [
                   {
@@ -257,7 +268,7 @@ RAG là kỹ thuật tăng cường khả năng của Large Language Models (LLM
       // Check if course already exists
       const existingCourseRes = await pool.query(
         "SELECT id FROM courses WHERE title = $1",
-        [c.title]
+        [c.title],
       );
 
       let courseId: string;
@@ -265,7 +276,7 @@ RAG là kỹ thuật tăng cường khả năng của Large Language Models (LLM
         courseId = existingCourseRes.rows[0].id;
         await pool.query(
           "UPDATE courses SET description = $1, status = 'published', instructor_id = $2 WHERE id = $3",
-          [c.description, instructorId, courseId]
+          [c.description, instructorId, courseId],
         );
         console.log(`  🔄 Updated Course: "${c.title}" -> ${courseId}`);
       } else {
@@ -273,7 +284,7 @@ RAG là kỹ thuật tăng cường khả năng của Large Language Models (LLM
           `INSERT INTO courses (instructor_id, title, description, status)
            VALUES ($1, $2, $3, 'published')
            RETURNING id`,
-          [instructorId, c.title, c.description]
+          [instructorId, c.title, c.description],
         );
         courseId = insertRes.rows[0].id;
         console.log(`  ✨ Created Course: "${c.title}" -> ${courseId}`);
@@ -285,7 +296,7 @@ RAG là kỹ thuật tăng cường khả năng của Large Language Models (LLM
            VALUES ($1, $2, $3)
            ON CONFLICT (course_id, order_index) DO UPDATE SET title = EXCLUDED.title
            RETURNING id`,
-          [courseId, ch.title, ch.orderIndex]
+          [courseId, ch.title, ch.orderIndex],
         );
         const chapterId = chRes.rows[0].id;
 
@@ -295,7 +306,7 @@ RAG là kỹ thuật tăng cường khả năng của Large Language Models (LLM
              VALUES ($1, $2, $3)
              ON CONFLICT (chapter_id, order_index) DO UPDATE SET title = EXCLUDED.title
              RETURNING id`,
-            [chapterId, les.title, les.orderIndex]
+            [chapterId, les.title, les.orderIndex],
           );
           const lessonId = lesRes.rows[0].id;
 
@@ -304,7 +315,7 @@ RAG là kỹ thuật tăng cường khả năng của Large Language Models (LLM
               `INSERT INTO materials (lesson_id, type, title, text_content, is_rag_source)
                VALUES ($1, $2, $3, $4, $5)
                ON CONFLICT DO NOTHING`,
-              [lessonId, mat.type, mat.title, mat.textContent, mat.isRagSource]
+              [lessonId, mat.type, mat.title, mat.textContent, mat.isRagSource],
             );
           }
         }

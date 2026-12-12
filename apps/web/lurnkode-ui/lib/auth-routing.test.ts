@@ -9,7 +9,7 @@ describe("auth routing", () => {
   it("uses the existing home route for each internal role", () => {
     expect(getDefaultRouteForRole("Learner")).toBe("/course/catalog");
     expect(getDefaultRouteForRole("Instructor")).toBe("/studio/courses");
-    expect(getDefaultRouteForRole("Admin")).toBe("/studio/courses");
+    expect(getDefaultRouteForRole("Admin")).toBe("/admin");
   });
 
   it("allows only local application paths as post-login targets", () => {

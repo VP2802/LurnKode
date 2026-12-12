@@ -4,6 +4,7 @@
 # Dependencies
 node_modules/
 /m6-judge/node_modules/
+/report/
 
 # Environment files and secrets
 .env

@@ -100,7 +100,7 @@ export default function LoginPage() {
         )}
 
         {/* Standard Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
           <div className="space-y-1.5">
             <label
               htmlFor="email"

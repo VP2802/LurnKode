@@ -27,6 +27,7 @@ export const assessments = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     courseId: varchar("course_id", { length: 255 }).notNull(), // Logical reference to M2 Course
+    lessonId: varchar("lesson_id", { length: 255 }), // Optional logical reference to M2 Lesson
     title: varchar("title", { length: 255 }).notNull(),
     description: text("description"),
     status: varchar("status", { length: 32 }).notNull().default("draft"), // draft | published | archived
@@ -38,6 +39,7 @@ export const assessments = pgTable(
   },
   (table) => [
     index("assessments_course_id_idx").on(table.courseId),
+    index("assessments_lesson_id_idx").on(table.lessonId),
     index("assessments_status_idx").on(table.status),
   ]
 );

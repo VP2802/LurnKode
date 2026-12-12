@@ -44,11 +44,16 @@ const RAG_PREFIX = "/api/v1/rag";
 
 export const ragApi = {
   async listConversations(): Promise<RagConversation[]> {
-    const res = await apiClient<RagConversation[]>(`${RAG_PREFIX}/conversations`);
+    const res = await apiClient<RagConversation[]>(
+      `${RAG_PREFIX}/conversations`,
+    );
     return Array.isArray(res) ? res : [];
   },
 
-  async createConversation(courseId: string, title?: string): Promise<RagConversation> {
+  async createConversation(
+    courseId: string,
+    title?: string,
+  ): Promise<RagConversation> {
     return apiClient<RagConversation>(`${RAG_PREFIX}/conversations`, {
       method: "POST",
       body: JSON.stringify({ courseId, title: title ?? null }),
@@ -57,30 +62,36 @@ export const ragApi = {
 
   async listMessages(conversationId: string): Promise<RagMessage[]> {
     const res = await apiClient<RagMessage[]>(
-      `${RAG_PREFIX}/conversations/${encodeURIComponent(conversationId)}/messages`
+      `${RAG_PREFIX}/conversations/${encodeURIComponent(conversationId)}/messages`,
     );
     return Array.isArray(res) ? res : [];
   },
 
-  async askQuestion(conversationId: string, question: string): Promise<RagMessage> {
+  async askQuestion(
+    conversationId: string,
+    question: string,
+  ): Promise<RagMessage> {
     const res = await apiClient<{ message?: RagMessage } & Partial<RagMessage>>(
       `${RAG_PREFIX}/conversations/${encodeURIComponent(conversationId)}/messages`,
       {
         method: "POST",
         body: JSON.stringify({ question }),
-      }
+      },
     );
     if (res?.message) return res.message;
     return res as RagMessage;
   },
 
-  async sendFeedback(messageId: string, rating: "helpful" | "unhelpful"): Promise<void> {
+  async sendFeedback(
+    messageId: string,
+    rating: "helpful" | "unhelpful",
+  ): Promise<void> {
     await apiClient<{ rating: string }>(
       `${RAG_PREFIX}/messages/${encodeURIComponent(messageId)}/feedback`,
       {
         method: "POST",
         body: JSON.stringify({ rating }),
-      }
+      },
     );
   },
 };

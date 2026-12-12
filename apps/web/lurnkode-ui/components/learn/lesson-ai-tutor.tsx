@@ -37,7 +37,6 @@ export function LessonAiTutor({ courseId, courseTitle, lessonTitle }: LessonAiTu
   // Restore latest conversation for this course on mount / reload
   useEffect(() => {
     let active = true;
-    setIsRestoring(true);
     ragApi
       .listConversations()
       .then(async (convs) => {

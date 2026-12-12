@@ -88,6 +88,8 @@ function LessonQuizCardContent({
   } | null>(null);
   const [liveAttemptId, setLiveAttemptId] = useState<string | null>(null);
   const [isLiveM3, setIsLiveM3] = useState<boolean>(false);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
+  const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -152,8 +154,6 @@ function LessonQuizCardContent({
 
   // Taking state
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
-  const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [timeSpent, setTimeSpent] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -174,7 +174,7 @@ function LessonQuizCardContent({
         }
         let earnedScore = 0;
         let totalMaxScore = 0;
-        const feedbackByItem = new Map<string, any>();
+        const feedbackByItem = new Map<string, QuizAttempt["feedback"][number]>();
         let hasCodeSubmission = false;
 
         for (const q of quiz.questions) {
@@ -278,7 +278,7 @@ function LessonQuizCardContent({
 
         const feedbackList = quiz.questions
           .map((q) => feedbackByItem.get(q.id))
-          .filter(Boolean);
+          .filter((f): f is QuizAttempt["feedback"][number] => Boolean(f));
         const finalScore = typeof finishRes.score === "number" ? finishRes.score : earnedScore;
         const finalMax = finishRes.maxScore || totalMaxScore || 1;
         const percentage = Math.round((finalScore / finalMax) * 100);
@@ -392,11 +392,12 @@ function LessonQuizCardContent({
                 id: item.id,
                 quiz_id: liveAssessment.id,
                 prompt: item.prompt,
-                type: (item.type === "programming"
-                  ? "programming"
-                  : item.type === "mcq" && item.mcqPayload?.mcqType === "multiple"
-                  ? "multiple_choice"
-                  : "single_choice") as any,
+                type:
+                  item.type === "programming"
+                    ? "programming"
+                    : item.type === "mcq" && item.mcqPayload?.mcqType === "multiple"
+                    ? "multiple_choice"
+                    : "single_choice",
                 points: item.points,
                 options: item.mcqPayload?.options?.map((opt) => ({
                   id: opt.id,

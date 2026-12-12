@@ -14,7 +14,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Course, MaterialType } from "@/lib/db/schema";
-import { coursesApi } from "@/lib/api";
+import {
+  ApiClientError,
+  BackendCategory,
+  categoriesApi,
+  coursesApi,
+} from "@/lib/api";
 
 type BuilderStep = 1 | 2 | 3 | 4;
 
@@ -57,49 +62,100 @@ function CourseBuilderModalContent({
   onSaved: (course: Course) => void;
 }) {
   const [step, setStep] = useState<BuilderStep>(1);
+  const [maxUnlockedStep, setMaxUnlockedStep] = useState<BuilderStep>(
+    courseId ? 4 : 1,
+  );
 
   // Step 1: Basic Info
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [status, setStatus] = useState<"draft" | "published" | "archived">("draft");
+  const [categoryId, setCategoryId] = useState<string>("");
+  const [categories, setCategories] = useState<BackendCategory[]>([]);
+  const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [status, setStatus] = useState<"draft" | "published" | "archived">(
+    "draft",
+  );
 
   // Step 2 & 3: Curriculum & Materials
   const [chapters, setChapters] = useState<ChapterFormItem[]>([]);
-  const [baselineChapters, setBaselineChapters] = useState<ChapterFormItem[]>([]);
+  const [baselineChapters, setBaselineChapters] = useState<ChapterFormItem[]>(
+    [],
+  );
+
+  // Load course categories from M2 Backend API
+  useEffect(() => {
+    let isMounted = true;
+
+    categoriesApi
+      .list()
+      .then((list) => {
+        if (isMounted) {
+          setCategories(Array.isArray(list) ? list : []);
+          setCategoriesError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (isMounted) {
+          setCategories([]);
+          setCategoriesError(
+            err instanceof ApiClientError && err.message
+              ? err.message
+              : "Could not load categories. You can still save as Uncategorized.",
+          );
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsCategoriesLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Load existing course details from Backend API if editing
   useEffect(() => {
     if (!courseId) return;
+    let isMounted = true;
+
     coursesApi
       .getById(courseId)
       .then((detail) => {
-        if (!detail) return;
+        if (!isMounted || !detail) return;
         setTitle(detail.title);
         setDescription(detail.description || "");
+        setCategoryId(detail.categoryId ?? "");
         if (detail.status === "published") setStatus("published");
         if (detail.chapters && detail.chapters.length > 0) {
           const loadedChapters = detail.chapters.map((ch) => ({
-              id: ch.id,
-              title: ch.title,
-              order_index: ch.orderIndex,
-              lessons: (ch.lessons || []).map((l) => ({
-                id: l.id,
-                title: l.title,
-                order_index: l.orderIndex,
-                materials: (l.materials || []).map((m) => ({
-                  id: m.id,
-                  title: m.title,
-                  type: m.type as MaterialType,
-                  content: m.textContent || m.contentUrl || "",
-                  is_rag_source: m.isRagSource,
-                })),
+            id: ch.id,
+            title: ch.title,
+            order_index: ch.orderIndex,
+            lessons: (ch.lessons || []).map((l) => ({
+              id: l.id,
+              title: l.title,
+              order_index: l.orderIndex,
+              materials: (l.materials || []).map((m) => ({
+                id: m.id,
+                title: m.title,
+                type: m.type as MaterialType,
+                content: m.textContent || m.contentUrl || "",
+                is_rag_source: m.isRagSource,
               })),
-            }));
+            })),
+          }));
           setChapters(loadedChapters);
           setBaselineChapters(loadedChapters);
         }
       })
       .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
   }, [courseId]);
 
   const [selectedLessonForMaterial, setSelectedLessonForMaterial] = useState<{
@@ -210,7 +266,7 @@ function CourseBuilderModalContent({
                   materials: [
                     ...l.materials,
                     {
-                    title: "",
+                      title: "",
                       type: "markdown",
                       content: "",
                       is_rag_source: true,
@@ -272,7 +328,8 @@ function CourseBuilderModalContent({
                   materials: l.materials.map((m, k) => {
                     if (k !== matIdx) return m;
                     const updated = { ...m, [field]: val };
-                    if (field === "type" && val !== "markdown") updated.is_rag_source = false;
+                    if (field === "type" && val !== "markdown")
+                      updated.is_rag_source = false;
                     return updated;
                   }),
                 };
@@ -300,8 +357,9 @@ function CourseBuilderModalContent({
       setFormError("Please enter a course title.");
       return;
     }
-    setFormError(null);
-    setStep((prev) => Math.min(4, prev + 1) as BuilderStep);
+    const nextStep = Math.min(4, step + 1) as BuilderStep;
+    setStep(nextStep);
+    setMaxUnlockedStep((prev) => Math.max(prev, nextStep) as BuilderStep);
   };
 
   // Submit / Save
@@ -327,6 +385,7 @@ function CourseBuilderModalContent({
         const newCourse = await coursesApi.create({
           title: title.trim(),
           description: description.trim(),
+          categoryId: categoryId || undefined,
         });
         if (newCourse?.id) {
           savedCourseId = newCourse.id;
@@ -341,70 +400,122 @@ function CourseBuilderModalContent({
           title: title.trim(),
           description: description.trim(),
           status: finalStatus === "published" ? "published" : "draft",
+          categoryId: categoryId || null,
         });
       }
 
-      const currentChapterIds = new Set(chapters.map((chapter) => chapter.id).filter((id): id is string => Boolean(id && !id.startsWith("ch-new-"))));
+      const currentChapterIds = new Set(
+        chapters
+          .map((chapter) => chapter.id)
+          .filter((id): id is string =>
+            Boolean(id && !id.startsWith("ch-new-")),
+          ),
+      );
       for (const [chIdx, chapter] of chapters.entries()) {
-        const savedChapter = chapter.id && !chapter.id.startsWith("ch-new-") && !isNewCourse
-          ? await coursesApi.updateChapter(chapter.id, { title: chapter.title, orderIndex: chIdx + 1 })
-          : await coursesApi.createChapter(savedCourseId!, { title: chapter.title, orderIndex: chIdx + 1 });
-        const currentLessonIds = new Set(chapter.lessons.map((lesson) => lesson.id).filter((id): id is string => Boolean(id && !id.startsWith("les-new-"))));
+        const savedChapter =
+          chapter.id && !chapter.id.startsWith("ch-new-") && !isNewCourse
+            ? await coursesApi.updateChapter(chapter.id, {
+                title: chapter.title,
+                orderIndex: chIdx + 1,
+              })
+            : await coursesApi.createChapter(savedCourseId!, {
+                title: chapter.title,
+                orderIndex: chIdx + 1,
+              });
+        const currentLessonIds = new Set(
+          chapter.lessons
+            .map((lesson) => lesson.id)
+            .filter((id): id is string =>
+              Boolean(id && !id.startsWith("les-new-")),
+            ),
+        );
         for (const [lesIdx, lesson] of chapter.lessons.entries()) {
-          const savedLesson = lesson.id && !lesson.id.startsWith("les-new-") && !isNewCourse
-            ? await coursesApi.updateLesson(lesson.id, { title: lesson.title, orderIndex: lesIdx + 1 })
-            : await coursesApi.createLesson(savedChapter.id, { title: lesson.title, orderIndex: lesIdx + 1 });
-          const currentMaterialIds = new Set(lesson.materials.map((material) => material.id).filter((id): id is string => Boolean(id)));
+          const savedLesson =
+            lesson.id && !lesson.id.startsWith("les-new-") && !isNewCourse
+              ? await coursesApi.updateLesson(lesson.id, {
+                  title: lesson.title,
+                  orderIndex: lesIdx + 1,
+                })
+              : await coursesApi.createLesson(savedChapter.id, {
+                  title: lesson.title,
+                  orderIndex: lesIdx + 1,
+                });
+          const currentMaterialIds = new Set(
+            lesson.materials
+              .map((material) => material.id)
+              .filter((id): id is string => Boolean(id)),
+          );
           for (const material of lesson.materials) {
             const materialPayload = {
               type: material.type,
               title: material.title,
-              contentUrl: material.type === "markdown" ? undefined : material.content,
-              textContent: material.type === "markdown" ? material.content : undefined,
+              contentUrl:
+                material.type === "markdown" ? undefined : material.content,
+              textContent:
+                material.type === "markdown" ? material.content : undefined,
               isRagSource: material.is_rag_source,
             };
-            if (material.id && !isNewCourse) await coursesApi.updateMaterial(material.id, materialPayload);
-            else await coursesApi.createMaterial(savedLesson.id, materialPayload);
+            if (material.id && !isNewCourse)
+              await coursesApi.updateMaterial(material.id, materialPayload);
+            else
+              await coursesApi.createMaterial(savedLesson.id, materialPayload);
           }
-          const baselineLesson = baselineChapters.flatMap((item) => item.lessons).find((item) => item.id === lesson.id);
+          const baselineLesson = baselineChapters
+            .flatMap((item) => item.lessons)
+            .find((item) => item.id === lesson.id);
           if (baselineLesson) {
             for (const material of baselineLesson.materials) {
-              if (material.id && !currentMaterialIds.has(material.id)) await coursesApi.deleteMaterial(material.id);
+              if (material.id && !currentMaterialIds.has(material.id))
+                await coursesApi.deleteMaterial(material.id);
             }
           }
         }
         if (!isNewCourse) {
-          const baselineChapter = baselineChapters.find((item) => item.id === chapter.id);
+          const baselineChapter = baselineChapters.find(
+            (item) => item.id === chapter.id,
+          );
           for (const oldLesson of baselineChapter?.lessons || []) {
-            if (oldLesson.id && !currentLessonIds.has(oldLesson.id)) await coursesApi.deleteLesson(oldLesson.id);
+            if (oldLesson.id && !currentLessonIds.has(oldLesson.id))
+              await coursesApi.deleteLesson(oldLesson.id);
           }
         }
       }
       if (!isNewCourse) {
         for (const oldChapter of baselineChapters) {
-          if (oldChapter.id && !currentChapterIds.has(oldChapter.id)) await coursesApi.deleteChapter(oldChapter.id);
+          if (oldChapter.id && !currentChapterIds.has(oldChapter.id))
+            await coursesApi.deleteChapter(oldChapter.id);
         }
       }
       if (finalStatus === "published" && savedCourse?.status !== "published") {
-        savedCourse = await coursesApi.update(savedCourseId!, { status: "published" });
+        savedCourse = await coursesApi.update(savedCourseId!, {
+          status: "published",
+        });
       }
       if (finalStatus === "draft" && savedCourse?.status === "published") {
-        savedCourse = await coursesApi.update(savedCourseId!, { status: "draft" });
+        savedCourse = await coursesApi.update(savedCourseId!, {
+          status: "draft",
+        });
       }
+      const resolvedCategoryName =
+        savedCourse!.categoryName ??
+        categories.find((c) => c.id === categoryId)?.name ??
+        "Uncategorized";
       const savedCourseView: Course = {
         id: savedCourse!.id,
         instructor_id: savedCourse!.instructorId,
         title: savedCourse!.title,
         description: savedCourse!.description,
         status: savedCourse!.status,
-        category: "",
+        category: resolvedCategoryName,
         created_at: savedCourse!.createdAt,
       };
       onSaved(savedCourseView);
       onClose();
     } catch (err) {
       console.error("Failed to save course to Backend API", err);
-      setFormError("Course could not be saved. Please check the API connection and try again.");
+      alert(
+        "Course could not be saved. Please check the API connection and try again.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -437,7 +548,8 @@ function CourseBuilderModalContent({
                 {courseId ? "Edit Course" : "Create New Course"}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Manage course details, chapters, lessons, and learning materials.
+                Manage course details, chapters, lessons, and learning
+                materials.
               </p>
             </div>
           </div>
@@ -452,61 +564,39 @@ function CourseBuilderModalContent({
 
         {/* Multi-step Navigation Pills */}
         <div className="flex border-b px-6 text-xs sm:text-sm font-medium bg-background overflow-x-auto scrollbar-none">
-          <button
-            onClick={() => setStep(1)}
-            className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-              step === 1
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
-              1
-            </span>
-            <span>Basic Info</span>
-          </button>
-
-          <button
-            onClick={() => setStep(2)}
-            className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-              step === 2
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
-              2
-            </span>
-            <span>Curriculum Structure</span>
-          </button>
-
-          <button
-            onClick={() => setStep(3)}
-            className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-              step === 3
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
-              3
-            </span>
-            <span>Materials &amp; AI Tutor</span>
-          </button>
-
-          <button
-            onClick={() => setStep(4)}
-            className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-              step === 4
-                ? "border-primary text-primary font-semibold"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
-              4
-            </span>
-            <span>Review &amp; Publish</span>
-          </button>
+          {(
+            [
+              { id: 1, label: "Basic Info" },
+              { id: 2, label: "Curriculum Structure" },
+              { id: 3, label: "Materials & AI Tutor" },
+              { id: 4, label: "Review & Publish" },
+            ] as const
+          ).map((tab) => {
+            const isLocked = tab.id > maxUnlockedStep;
+            const isActive = step === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                disabled={isLocked}
+                onClick={() => {
+                  if (!isLocked) setStep(tab.id);
+                }}
+                className={`py-3 px-4 border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
+                  isActive
+                    ? "border-primary text-primary font-semibold"
+                    : isLocked
+                      ? "border-transparent text-muted-foreground/50 cursor-not-allowed"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold">
+                  {tab.id}
+                </span>
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Body content per step */}
@@ -528,6 +618,7 @@ function CourseBuilderModalContent({
                   Course Title <span className="text-destructive">*</span>
                 </label>
                 <input
+                  autoComplete="off"
                   type="text"
                   value={title}
                   onChange={(e) => {
@@ -550,6 +641,39 @@ function CourseBuilderModalContent({
                   placeholder="Summarize course syllabus, target students, prerequisites, and expected competencies..."
                   className="w-full rounded-lg border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary leading-relaxed"
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="course-builder-category"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  Category
+                </label>
+                <select
+                  id="course-builder-category"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  disabled={isCategoriesLoading}
+                  className="w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
+                >
+                  <option value="">Uncategorized</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+                {categoriesError ? (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    {categoriesError}
+                  </p>
+                ) : !isCategoriesLoading && categories.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    No categories available yet. Course will be saved as
+                    Uncategorized.
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5 pt-2">
@@ -650,6 +774,7 @@ function CourseBuilderModalContent({
                           {chIdx + 1}
                         </span>
                         <input
+                          autoComplete="off"
                           type="text"
                           value={ch.title}
                           onChange={(e) =>
@@ -694,6 +819,7 @@ function CourseBuilderModalContent({
                               {chIdx + 1}.{lesIdx + 1}
                             </span>
                             <input
+                              autoComplete="off"
                               type="text"
                               value={les.title}
                               onChange={(e) =>
@@ -851,6 +977,7 @@ function CourseBuilderModalContent({
                               </select>
 
                               <input
+                                autoComplete="off"
                                 type="text"
                                 value={mat.title}
                                 onChange={(e) =>
@@ -910,6 +1037,7 @@ function CourseBuilderModalContent({
                               />
                             ) : (
                               <input
+                                autoComplete="off"
                                 type="text"
                                 value={mat.content}
                                 onChange={(e) =>
@@ -1120,7 +1248,9 @@ function CourseBuilderModalContent({
                   className="text-xs gap-1.5"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  <span>{courseId ? "Save as Draft / Unpublish" : "Save as Draft"}</span>
+                  <span>
+                    {courseId ? "Save as Draft / Unpublish" : "Save as Draft"}
+                  </span>
                 </Button>
 
                 <Button
@@ -1135,8 +1265,8 @@ function CourseBuilderModalContent({
                     {isSubmitting
                       ? "Saving..."
                       : courseId
-                      ? "Save & Publish"
-                      : "Publish Course"}
+                        ? "Save & Publish"
+                        : "Publish Course"}
                   </span>
                 </Button>
               </>

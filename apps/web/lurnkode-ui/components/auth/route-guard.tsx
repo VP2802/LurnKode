@@ -16,11 +16,13 @@ function RouteGuardContent({ children }: { children: React.ReactNode }) {
   const isRoot = pathname === "/";
   const isPublic = isPublicAuthRoute(pathname);
   const isInstructorRoute = pathname === "/studio" || pathname.startsWith("/studio/");
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const mustRedirect =
     !isLoading &&
     ((!user && (isRoot || !isPublic)) ||
       (Boolean(user) && (isRoot || isPublic)) ||
-      (user?.role === "Learner" && isInstructorRoute));
+      (Boolean(user) && user?.role !== "Instructor" && isInstructorRoute) ||
+      (Boolean(user) && user?.role !== "Admin" && isAdminRoute));
 
   useEffect(() => {
     if (isLoading) return;
@@ -36,8 +38,13 @@ function RouteGuardContent({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (user?.role === "Learner" && isInstructorRoute) {
-      router.replace("/course/catalog");
+    if (user && user.role !== "Instructor" && isInstructorRoute) {
+      router.replace(getDefaultRouteForRole(user.role));
+      return;
+    }
+
+    if (user && user.role !== "Admin" && isAdminRoute) {
+      router.replace(getDefaultRouteForRole(user.role));
       return;
     }
 
@@ -48,7 +55,7 @@ function RouteGuardContent({ children }: { children: React.ReactNode }) {
       const returnTo = getSafeRedirectTarget(requestedTarget, user.role);
       router.replace(returnTo ?? getDefaultRouteForRole(user.role));
     }
-  }, [isInstructorRoute, isLoading, isPublic, isRoot, router, user]);
+  }, [isAdminRoute, isInstructorRoute, isLoading, isPublic, isRoot, router, user]);
 
   if (isLoading || mustRedirect) {
     return <AuthLoadingFallback />;

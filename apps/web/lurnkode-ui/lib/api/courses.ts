@@ -1,7 +1,9 @@
-import { apiClient } from "./client";
+import { apiClient, apiClientWithMeta } from "./client";
 import {
+  ApiMeta,
   BackendCourse,
   BackendCourseDetail,
+  BackendCoursePrerequisite,
   BackendChapter,
   BackendLesson,
   BackendMaterial,
@@ -9,10 +11,17 @@ import {
 
 export const coursesApi = {
   /**
-   * Danh sách khóa học đã xuất bản (public, có tìm kiếm và phân trang)
+   * Danh sách khóa học đã xuất bản (public, có tìm kiếm, lọc danh mục và phân trang)
    */
-  async listPublished(query?: { page?: number; limit?: number; search?: string }): Promise<BackendCourse[]> {
-    return apiClient<BackendCourse[]>("/api/v1/courses", { query });
+  async listPublished(query?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    categoryId?: string;
+    instructorId?: string;
+    status?: string;
+  }): Promise<{ data: BackendCourse[]; meta?: ApiMeta }> {
+    return apiClientWithMeta<BackendCourse[]>("/api/v1/courses", { query });
   },
 
   /** Courses owned by the authenticated instructor, including drafts. */
@@ -30,7 +39,11 @@ export const coursesApi = {
   /**
    * Tạo khóa học mới (Role: Instructor, Admin)
    */
-  async create(data: { title: string; description?: string }): Promise<BackendCourse> {
+  async create(data: {
+    title: string;
+    description?: string;
+    categoryId?: string;
+  }): Promise<BackendCourse> {
     return apiClient<BackendCourse>("/api/v1/courses", {
       method: "POST",
       body: JSON.stringify(data),
@@ -42,7 +55,12 @@ export const coursesApi = {
    */
   async update(
     courseId: string,
-    data: { title?: string; description?: string; status?: "draft" | "published" }
+    data: {
+      title?: string;
+      description?: string;
+      status?: "draft" | "published";
+      categoryId?: string | null;
+    }
   ): Promise<BackendCourse> {
     return apiClient<BackendCourse>(`/api/v1/courses/${courseId}`, {
       method: "PATCH",
@@ -156,6 +174,40 @@ export const coursesApi = {
     return apiClient<void>(`/api/v1/materials/${materialId}`, {
       method: "DELETE",
     });
+  },
+
+  // -------------------------------------------------------------
+  // Course Prerequisites Management
+  // -------------------------------------------------------------
+  async listPrerequisites(courseId: string): Promise<BackendCoursePrerequisite[]> {
+    return apiClient<BackendCoursePrerequisite[]>(
+      `/api/v1/courses/${courseId}/prerequisites`
+    );
+  },
+
+  async addPrerequisite(
+    courseId: string,
+    prerequisiteCourseId: string
+  ): Promise<BackendCoursePrerequisite> {
+    return apiClient<BackendCoursePrerequisite>(
+      `/api/v1/courses/${courseId}/prerequisites`,
+      {
+        method: "POST",
+        body: JSON.stringify({ prerequisiteCourseId }),
+      }
+    );
+  },
+
+  async removePrerequisite(
+    courseId: string,
+    prerequisiteCourseId: string
+  ): Promise<void> {
+    return apiClient<void>(
+      `/api/v1/courses/${courseId}/prerequisites/${prerequisiteCourseId}`,
+      {
+        method: "DELETE",
+      }
+    );
   },
 };
 
