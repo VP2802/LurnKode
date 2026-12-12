@@ -9,7 +9,7 @@
       \item \path{0000_salty_lady_vermin.sql}: Creates \texttt{users} (\texttt{user\_role}, \texttt{user\_status} enums) and \texttt{refresh\_sessions} with token-hash and family indexes.
       \item \path{0001_unique_black_bolt.sql}: Creates M2 core hierarchy (\texttt{instructors}, \texttt{learners}, \texttt{courses}, \texttt{chapters}, \texttt{lessons}, \texttt{materials}, \texttt{enrollments}, \texttt{discussions}, \texttt{notifications}).
       \item \path{0002_parallel_misty_knight.sql}: Introduces \texttt{categories} and links \path{courses.category_id} with \texttt{ON DELETE SET NULL}.
-      \item \path{0003_simple_bedlam.sql}: Adds \path{course_prerequisites} and polymorphic \path{content_reports} moderation tables.
+      \item \path{0003_simple_bedlam.sql}: Adds the \path{courses.prerequisites} text column and the polymorphic \path{content_reports} moderation table.
     \end{itemize}
   \item \textbf{M3, M4 \& M6 Schema Bootstrap:} M3 applies Drizzle schema migrations over \texttt{assessments}, \path{assessment_items}, \texttt{attempts}, \texttt{answers}, and \path{code_submissions}; M4 initializes the isolated \texttt{m4\_rag} schema with \texttt{pgvector} (\texttt{vector(768)} HNSW index) and conversation tables (\path{0001_conversations.sql}); M6 applies idempotent DDL (\path{m6-judge/src/db/migrate.ts}) for \path{judge_submissions}, \path{judge_payload_snapshots}, \path{judge_results}, \path{judge_outbox}, and \path{judge_events}.
 \end{itemize}
