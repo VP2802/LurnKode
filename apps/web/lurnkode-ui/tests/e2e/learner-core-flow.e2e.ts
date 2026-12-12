@@ -13,30 +13,36 @@ test.describe("E2E Smoke: Learner Core Flow", () => {
     await loginViaUi(page, E2E_CONFIG.learnerEmail, E2E_CONFIG.learnerPassword);
     await expect(page).toHaveURL(/\/course\/catalog/);
 
+    const searchQuery =
+      process.env.E2E_SEARCH_QUERY || "Introduction to Programming";
     const searchInput = page.getByPlaceholder(/search/i);
-    if (await searchInput.isVisible()) {
-      await searchInput.fill(
-        process.env.E2E_SEARCH_QUERY || "Introduction to Programming"
-      );
-    }
+    await expect(searchInput).toBeVisible({ timeout: 10_000 });
+    await searchInput.fill(searchQuery);
 
-    const firstCourseLink = page.locator('main a[href^="/course/"]').first();
-    await expect(firstCourseLink).toBeVisible({ timeout: 10_000 });
-    await firstCourseLink.click();
+    const targetCourseLink = page
+      .locator('main a[href^="/course/"]', { hasText: searchQuery })
+      .first();
+    await expect(targetCourseLink).toBeVisible({ timeout: 15_000 });
+    await targetCourseLink.click();
 
     await expect(page).toHaveURL(/\/course\/(?!catalog)[^/]+/);
 
     const enrollButton = page.getByRole("button", { name: /enroll now/i });
-    if (await enrollButton.isVisible()) {
-      await enrollButton.click();
-      await expect(enrollButton).toBeHidden({ timeout: 15_000 });
-    }
-
     const startOrContinueBtn = page
       .getByRole("button", {
         name: /start learning|continue learning|review course/i,
       })
       .first();
+
+    await expect(enrollButton.or(startOrContinueBtn)).toBeVisible({
+      timeout: 15_000,
+    });
+
+    if (await enrollButton.isVisible()) {
+      await enrollButton.click();
+      await expect(enrollButton).toBeHidden({ timeout: 15_000 });
+    }
+
     await expect(startOrContinueBtn).toBeVisible({ timeout: 15_000 });
     await startOrContinueBtn.click();
 

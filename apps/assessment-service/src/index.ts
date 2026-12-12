@@ -8,16 +8,16 @@
 
 import { env } from "./config/env";
 import { app } from "./app";
+import { assessmentRepository } from "./repositories/assessment.repository";
 import {
-  seedAssessment,
   DEMO_ASSESSMENT_ID,
   DEMO_MCQ_ITEM_ID,
   DEMO_CODE_ITEM_ID,
 } from "../scripts/seed-assessment";
 
-// Auto-seed demo quiz in development so the service is ready for demo out-of-the-box
-if (env.NODE_ENV !== "production") {
-  await seedAssessment();
+// Auto-seed demo quiz in development or when DEMO_AUTO_SEED=true
+if (env.DEMO_AUTO_SEED) {
+  await assessmentRepository.seedDefaultData();
 }
 
 app.listen({

@@ -18,5 +18,5 @@ ENV NODE_ENV=production
 ENV PORT=8000
 
 # 4. Tự động chạy migrations và khởi động server Elysia
-CMD ["sh", "-c", "bun run db:migrate && bun run src/index.ts"]
+CMD ["sh", "-c", "bun run db:migrate:prod && bun run src/index.ts"]
 
