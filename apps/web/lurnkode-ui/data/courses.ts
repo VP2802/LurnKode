@@ -14,6 +14,7 @@ export interface FetchCoursesQuery {
   categoryId?: string;
   instructorId?: string;
   status?: string;
+  includeEnrollments?: boolean;
 }
 
 export interface PaginatedCoursesResult {
@@ -29,10 +30,13 @@ export async function fetchCoursesPaginated(
 ): Promise<PaginatedCoursesResult> {
   const page = query?.page ?? 1;
   const limit = query?.limit ?? 20;
+  const shouldFetchEnrollments = query?.includeEnrollments ?? true;
 
   const [courseResult, myEnrollments] = await Promise.all([
     coursesApi.listPublished({ ...query, page, limit }),
-    enrollmentsApi.getMyEnrollments().catch(() => []),
+    shouldFetchEnrollments
+      ? enrollmentsApi.getMyEnrollments().catch(() => [])
+      : Promise.resolve([]),
   ]);
 
   const backendCourses = courseResult.data ?? [];

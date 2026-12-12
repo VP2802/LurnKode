@@ -111,6 +111,7 @@ export default function CourseCatalogPage() {
       limit: requestLimit,
       search: debouncedSearch || undefined,
       categoryId: selectedApiCategory ? selectedApiCategory.id : undefined,
+      includeEnrollments: user?.role === "Learner",
     })
       .then(({ courses: loadedCourses, meta }) => {
         if (isMounted) {

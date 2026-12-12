@@ -135,10 +135,7 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
       // Instructors & Admins: Fetch live chapters unlocked for preview
       if (user.role === "Instructor" || user.role === "Admin") {
         try {
-          const [rawDetail, rawPrereqs] = await Promise.all([
-            coursesApi.getById(course.id),
-            coursesApi.listPrerequisites(course.id).catch(() => []),
-          ]);
+          const rawDetail = await coursesApi.getById(course.id);
           if (isMounted && rawDetail) {
             const unlockedChapters: Chapter[] = rawDetail.chapters.map((ch) => ({
               id: ch.id,
@@ -157,10 +154,7 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
               })),
             }));
             setChapters(unlockedChapters);
-            const mergedPrereqs =
-              rawDetail.prerequisites && rawDetail.prerequisites.length > 0
-                ? rawDetail.prerequisites
-                : rawPrereqs;
+            const mergedPrereqs = rawDetail.prerequisites ?? [];
             if (mergedPrereqs.length > 0) {
               setPrerequisites(
                 mergedPrereqs.map((p) => adaptBackendCoursePrerequisite(p))
@@ -175,11 +169,11 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
 
       // Learner: Check enrolled courses
       try {
-        const [enrollments, rawDetail, rawPrereqs] = await Promise.all([
+        const [enrollments, rawDetail] = await Promise.all([
           enrollmentsApi.getMyEnrollments(),
           coursesApi.getById(course.id).catch(() => null),
-          coursesApi.listPrerequisites(course.id).catch(() => []),
         ]);
+        const rawPrereqs: NonNullable<typeof rawDetail>["prerequisites"] = [];
 
         if (!isMounted) return;
 

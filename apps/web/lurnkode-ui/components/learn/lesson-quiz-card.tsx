@@ -158,6 +158,7 @@ function LessonQuizCardContent({
   const [timeSpent, setTimeSpent] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [quizError, setQuizError] = useState<string | null>(null);
+  const [attemptLimitReached, setAttemptLimitReached] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleSubmitQuiz = async () => {
@@ -200,6 +201,21 @@ function LessonQuizCardContent({
                   explanation: `Submitted to M6 Sandbox (Job: ${codeSub.judgeJobId || codeSub.id}, Status: ${codeSub.status})`,
                 });
               } catch (err) {
+                const statusCode =
+                  typeof err === "object" && err !== null && "statusCode" in err
+                    ? (err as { statusCode?: number }).statusCode
+                    : undefined;
+                const msg = err instanceof Error ? err.message : String(err);
+                if (
+                  statusCode === 0 ||
+                  (typeof statusCode === "number" && statusCode >= 500) ||
+                  /unavailable/i.test(msg)
+                ) {
+                  // Do NOT finish the attempt on transient judge/service outages so the learner keeps their attempt.
+                  throw new Error(
+                    msg || "The code judge service is temporarily unavailable. Your attempt is still open—please try submitting again shortly."
+                  );
+                }
                 console.warn("Code submission error:", err);
                 feedbackByItem.set(q.id, {
                   question_id: q.id,
@@ -208,7 +224,7 @@ function LessonQuizCardContent({
                   correct_answers: ["AC"],
                   points_earned: 0,
                   max_points: q.points,
-                  explanation: `Code submission failed: ${err instanceof Error ? err.message : String(err)}`,
+                  explanation: `Code submission failed: ${msg}`,
                 });
               }
             }
@@ -416,11 +432,21 @@ function LessonQuizCardContent({
         }
       } catch (err) {
         console.warn("[LessonQuizCard] Start live attempt failed:", err);
-        setQuizError(
-          err instanceof Error
-            ? err.message
-            : "Could not start the assessment. Please try again."
-        );
+        const statusCode =
+          typeof err === "object" && err !== null && "statusCode" in err
+            ? (err as { statusCode?: number }).statusCode
+            : undefined;
+        const msg = err instanceof Error ? err.message : "Could not start the assessment. Please try again.";
+        if (statusCode === 409 || /attempt limit|ATTEMPT_LIMIT_REACHED/i.test(msg)) {
+          setAttemptLimitReached(true);
+          setQuizError(
+            msg && msg !== "Request failed"
+              ? msg
+              : "Maximum attempt limit reached for this assessment."
+          );
+        } else {
+          setQuizError(msg);
+        }
         return;
       } finally {
         setIsSubmitting(false);
@@ -838,10 +864,11 @@ function LessonQuizCardContent({
                 variant="outline"
                 size="sm"
                 onClick={handleStartQuiz}
+                disabled={isSubmitting || attemptLimitReached}
                 className="gap-1.5 text-xs bg-background hover:bg-accent"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>Retake Quiz</span>
+                <span>{attemptLimitReached ? "No Attempts Remaining" : "Retake Quiz"}</span>
               </Button>
             </div>
           </div>
