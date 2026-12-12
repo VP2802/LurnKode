@@ -361,6 +361,22 @@ export const assessmentsApi = {
   },
 
   /**
+   * Instructor/Admin: Lists all learner attempts for a given assessment.
+   */
+  async listAssessmentAttempts(
+    assessmentId: string,
+  ): Promise<LiveAssessmentAttempt[]> {
+    try {
+      const res = await apiClient<LiveAssessmentAttempt[]>(
+        `${GW_PREFIX}/instructor/assessments/${encodeURIComponent(assessmentId)}/attempts`,
+      );
+      return Array.isArray(res) ? res : [];
+    } catch {
+      return [];
+    }
+  },
+
+  /**
    * Instructor: Publishes a draft assessment so enrolled learners can attempt it.
    */
   async publishAssessment(

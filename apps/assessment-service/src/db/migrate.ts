@@ -44,7 +44,9 @@ export async function runMigrations(
       try {
         const db = drizzle(migrationClient);
         await migrate(db, { migrationsFolder });
-        // Idempotently ensure newer per-testcase I/O, compile_message, and manual assignment tables exist
+        // Idempotently ensure newer per-testcase I/O, compile_message, lesson_id, and manual assignment tables exist
+        await migrationClient`ALTER TABLE assessments ADD COLUMN IF NOT EXISTS lesson_id varchar(255)`;
+        await migrationClient`CREATE INDEX IF NOT EXISTS assessments_lesson_id_idx ON assessments (lesson_id)`;
         await migrationClient`ALTER TABLE code_submissions ADD COLUMN IF NOT EXISTS compile_message TEXT`;
         await migrationClient`ALTER TABLE test_results ADD COLUMN IF NOT EXISTS input TEXT`;
         await migrationClient`ALTER TABLE test_results ADD COLUMN IF NOT EXISTS expected_output TEXT`;

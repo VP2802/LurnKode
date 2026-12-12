@@ -1,6 +1,6 @@
 import { env } from "./config/env";
 import { createApp } from "./app";
-import { closeDatabaseConnection } from "./db";
+import { closeDatabaseConnection, pool } from "./db";
 import { logger } from "./utils/logger";
 
 // Export the constructed app for API tests and tooling that calls app.handle().
@@ -10,6 +10,13 @@ export const app = await createApp({
 });
 
 export async function startServer() {
+  try {
+    await pool.query("ALTER TABLE courses ADD COLUMN IF NOT EXISTS thumbnail_url TEXT");
+  } catch (err) {
+    logger.warn("Skipped courses.thumbnail_url ensure check", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
   app.listen({ port: env.PORT, hostname: env.HOST });
   const server = app.server;
   if (!server) throw new Error("HTTP server failed to start");

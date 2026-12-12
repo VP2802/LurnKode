@@ -24,7 +24,7 @@ import { ManualSubmissionsPanel } from "@/components/studio/manual-submissions-p
 import { LessonQuizCard } from "@/components/learn/lesson-quiz-card";
 import { Course, CourseWithHierarchy, Quiz } from "@/lib/db/schema";
 import { mockDb } from "@/lib/db/mock-db";
-import { assessmentsApi, LiveAssessmentSummary } from "@/lib/api/assessments";
+import { assessmentsApi, LiveAssessmentAttempt, LiveAssessmentSummary } from "@/lib/api/assessments";
 
 interface QuizManagerViewProps {
   course: Course;
@@ -36,19 +36,29 @@ export function QuizManagerView({ course, hierarchy }: QuizManagerViewProps) {
     mockDb.getQuizzes(course.id)
   );
   const [liveAssessments, setLiveAssessments] = useState<LiveAssessmentSummary[]>([]);
+  const [liveAttemptsByAssessment, setLiveAttemptsByAssessment] = useState<Record<string, LiveAssessmentAttempt[]>>({});
   const [isLoadingLive, setIsLoadingLive] = useState(true);
 
   // Dialog states
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
   const [editingQuiz, setEditingQuiz] = useState<Quiz | null>(null);
   const [submissionsQuiz, setSubmissionsQuiz] = useState<Quiz | null>(null);
+  const [submissionsLiveAssessment, setSubmissionsLiveAssessment] = useState<LiveAssessmentSummary | null>(null);
   const [previewQuiz, setPreviewQuiz] = useState<{ title: string; lessonId: string } | null>(null);
+
+  const loadLiveAttempts = async (assessments: LiveAssessmentSummary[]) => {
+    const entries = await Promise.all(
+      assessments.map(async (a) => [a.id, await assessmentsApi.listAssessmentAttempts(a.id)] as const)
+    );
+    return Object.fromEntries(entries);
+  };
 
   const refreshQuizzes = async () => {
     setQuizzes([...mockDb.getQuizzes(course.id)]);
     try {
       const live = await assessmentsApi.listByCourse(course.id);
       setLiveAssessments(live);
+      setLiveAttemptsByAssessment(await loadLiveAttempts(live));
     } finally {
       setIsLoadingLive(false);
     }
@@ -58,10 +68,12 @@ export function QuizManagerView({ course, hierarchy }: QuizManagerViewProps) {
     let active = true;
     assessmentsApi
       .listByCourse(course.id)
-      .then((live) => {
+      .then(async (live) => {
         if (!active) return;
         setQuizzes([...mockDb.getQuizzes(course.id)]);
         setLiveAssessments(live);
+        const attemptsMap = await loadLiveAttempts(live);
+        if (active) setLiveAttemptsByAssessment(attemptsMap);
       })
       .finally(() => {
         if (active) setIsLoadingLive(false);
@@ -100,6 +112,15 @@ export function QuizManagerView({ course, hierarchy }: QuizManagerViewProps) {
     totalSubmissions += stats.totalSubmissions;
     totalPassed += stats.attempts.filter((a) => a.passed).length;
     scoreSum += stats.attempts.reduce((acc, a) => acc + a.score, 0);
+  });
+
+  Object.values(liveAttemptsByAssessment).forEach((attempts) => {
+    totalSubmissions += attempts.length;
+    attempts.forEach((a) => {
+      scoreSum += a.score;
+      const pct = a.maxScore > 0 ? Math.round((a.score / a.maxScore) * 100) : 0;
+      if (a.status === "completed" && pct >= 70) totalPassed += 1;
+    });
   });
 
   const avgScore =
@@ -270,20 +291,33 @@ export function QuizManagerView({ course, hierarchy }: QuizManagerViewProps) {
                   </div>
 
                   <div className="flex items-center justify-between border-t border-border/80 pt-3.5 gap-2">
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      onClick={() =>
-                        setPreviewQuiz({
-                          title: assessment.title,
-                          lessonId: "preview",
-                        })
-                      }
-                      className="gap-1 text-xs"
-                    >
-                      <Eye className="h-3 w-3" />
-                      <span>Preview</span>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        onClick={() =>
+                          setPreviewQuiz({
+                            title: assessment.title,
+                            lessonId: "preview",
+                          })
+                        }
+                        className="gap-1 text-xs"
+                      >
+                        <Eye className="h-3 w-3" />
+                        <span>Preview</span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        onClick={() => setSubmissionsLiveAssessment(assessment)}
+                        className="gap-1 text-xs"
+                      >
+                        <Users className="h-3 w-3" />
+                        <span>
+                          Submissions ({(liveAttemptsByAssessment[assessment.id] ?? []).length})
+                        </span>
+                      </Button>
+                    </div>
                     <span className="text-[10px] font-mono text-muted-foreground">
                       M3 ID: {assessment.id.slice(0, 8)}
                     </span>
@@ -419,11 +453,15 @@ export function QuizManagerView({ course, hierarchy }: QuizManagerViewProps) {
         }}
       />
 
-      {submissionsQuiz && (
+      {(submissionsQuiz || submissionsLiveAssessment) && (
         <QuizSubmissionsDialog
           quiz={submissionsQuiz}
-          isOpen={Boolean(submissionsQuiz)}
-          onClose={() => setSubmissionsQuiz(null)}
+          liveAssessment={submissionsLiveAssessment}
+          isOpen={Boolean(submissionsQuiz || submissionsLiveAssessment)}
+          onClose={() => {
+            setSubmissionsQuiz(null);
+            setSubmissionsLiveAssessment(null);
+          }}
         />
       )}
 

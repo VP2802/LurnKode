@@ -35,15 +35,15 @@ export default function StudioCoursesPage() {
   const router = useRouter();
   const { user, isLoading: isAuthLoading } = useAuth();
 
-  // Role-based authorization: Only Instructor may access Creator Studio
+  // Role-based authorization: Instructors and Admins may access Creator Studio
   useEffect(() => {
     if (isAuthLoading) return;
     if (!user) {
       router.replace("/auth/login");
       return;
     }
-    if (user.role !== "Instructor") {
-      router.replace(user.role === "Admin" ? "/admin" : "/course/catalog");
+    if (user.role !== "Instructor" && user.role !== "Admin") {
+      router.replace("/course/catalog");
     }
   }, [user, isAuthLoading, router]);
 
@@ -78,6 +78,7 @@ export default function StudioCoursesPage() {
             ? "Published"
             : "Draft") as StudioCourseStatus,
           enrolledCount: 0,
+          thumbnailUrl: c.thumbnailUrl ?? undefined,
           category: c.categoryName ?? "Uncategorized",
           updatedAt: c.createdAt,
           createdAt: c.createdAt,
@@ -94,7 +95,7 @@ export default function StudioCoursesPage() {
   };
 
   useEffect(() => {
-    if (!isAuthLoading && user && user.role === "Instructor") {
+    if (!isAuthLoading && user && (user.role === "Instructor" || user.role === "Admin")) {
       const timer = setTimeout(() => void refreshCourses(), 0);
       return () => clearTimeout(timer);
     }
@@ -218,13 +219,13 @@ export default function StudioCoursesPage() {
     categoryFilter !== "all" ||
     sortBy !== "updated_desc";
 
-  if (isAuthLoading || !user || user.role !== "Instructor") {
+  if (isAuthLoading || !user || (user.role !== "Instructor" && user.role !== "Admin")) {
     return (
       <div
         role="status"
         className="mx-auto max-w-7xl p-8 text-center text-sm text-muted-foreground"
       >
-        Checking instructor access…
+        Checking studio access…
       </div>
     );
   }

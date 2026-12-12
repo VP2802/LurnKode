@@ -21,7 +21,7 @@ function RouteGuardContent({ children }: { children: React.ReactNode }) {
     !isLoading &&
     ((!user && (isRoot || !isPublic)) ||
       (Boolean(user) && (isRoot || isPublic)) ||
-      (Boolean(user) && user?.role !== "Instructor" && isInstructorRoute) ||
+      (Boolean(user) && user?.role !== "Instructor" && user?.role !== "Admin" && isInstructorRoute) ||
       (Boolean(user) && user?.role !== "Admin" && isAdminRoute));
 
   useEffect(() => {
@@ -38,7 +38,7 @@ function RouteGuardContent({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (user && user.role !== "Instructor" && isInstructorRoute) {
+    if (user && user.role !== "Instructor" && user.role !== "Admin" && isInstructorRoute) {
       router.replace(getDefaultRouteForRole(user.role));
       return;
     }

@@ -43,6 +43,7 @@ export const coursesApi = {
     title: string;
     description?: string;
     categoryId?: string;
+    thumbnailUrl?: string | null;
   }): Promise<BackendCourse> {
     return apiClient<BackendCourse>("/api/v1/courses", {
       method: "POST",
@@ -60,6 +61,7 @@ export const coursesApi = {
       description?: string;
       status?: "draft" | "published";
       categoryId?: string | null;
+      thumbnailUrl?: string | null;
     }
   ): Promise<BackendCourse> {
     return apiClient<BackendCourse>(`/api/v1/courses/${courseId}`, {

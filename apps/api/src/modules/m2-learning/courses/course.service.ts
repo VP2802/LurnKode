@@ -164,6 +164,33 @@ export const CourseService = {
     );
   },
 
+  validateThumbnailUrl(thumbnailUrl?: string | null): string | null | undefined {
+    if (thumbnailUrl === undefined) return undefined;
+    if (thumbnailUrl === null) return null;
+    const trimmed = thumbnailUrl.trim();
+    if (!trimmed) return null;
+    if (/^https?:\/\/\S+$/i.test(trimmed)) {
+      if (trimmed.length > 2048) {
+        throw Errors.BadRequest("INVALID_THUMBNAIL", "Thumbnail URL is too long.");
+      }
+      return trimmed;
+    }
+    const dataMatch = /^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(trimmed);
+    if (!dataMatch) {
+      throw Errors.BadRequest(
+        "INVALID_THUMBNAIL",
+        "Cover image must be a valid image upload (PNG, JPG, WebP, GIF) or HTTP(S) URL.",
+      );
+    }
+    const b64 = dataMatch[2] ?? "";
+    const padding = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+    const bytes = Math.floor((b64.length * 3) / 4) - padding;
+    if (bytes > 1024 * 1024) {
+      throw Errors.BadRequest("THUMBNAIL_TOO_LARGE", "Cover image must be 1 MB or smaller.");
+    }
+    return trimmed;
+  },
+
   async createCourse(
     user: AuthUser,
     data: {
@@ -171,14 +198,12 @@ export const CourseService = {
       description?: string;
       categoryId?: string;
       prerequisites?: string;
+      thumbnailUrl?: string | null;
     },
   ) {
-    // TODO:
-    // 1. Gọi await this.ensureInstructorExists(user.id)
-    // 2. Insert vào bảng courses với instructorId = user.id, status = 'draft'
-    // 3. Return bản ghi vừa tạo (.returning())
     await this.ensureInstructorExists(user.id);
     await this.assertCategoryExists(data.categoryId);
+    const thumbnailUrl = this.validateThumbnailUrl(data.thumbnailUrl);
     const [course] = await db
       .insert(courses)
       .values({
@@ -187,6 +212,7 @@ export const CourseService = {
         description: data.description,
         prerequisites: data.prerequisites,
         categoryId: data.categoryId,
+        ...(thumbnailUrl !== undefined ? { thumbnailUrl } : {}),
         status: "draft",
       })
       .returning();
@@ -215,6 +241,7 @@ export const CourseService = {
         instructorId: courses.instructorId,
         title: courses.title,
         description: courses.description,
+        thumbnailUrl: courses.thumbnailUrl,
         status: courses.status,
         createdAt: courses.createdAt,
         categoryId: courses.categoryId,
@@ -241,6 +268,7 @@ export const CourseService = {
         instructorId: courses.instructorId,
         title: courses.title,
         description: courses.description,
+        thumbnailUrl: courses.thumbnailUrl,
         status: courses.status,
         createdAt: courses.createdAt,
         categoryId: courses.categoryId,
@@ -327,13 +355,12 @@ export const CourseService = {
       status?: "draft" | "published";
       categoryId?: string | null;
       prerequisites?: string | null;
+      thumbnailUrl?: string | null;
     },
   ) {
-    // TODO:
-    // 1. Gọi await this.verifyCourseOwnership(courseId, user)
-    // 2. Update bảng courses theo courseId và return bản ghi mới
     const existing = await this.verifyCourseOwnership(courseId, user);
     await this.assertCategoryExists(data.categoryId ?? undefined);
+    const thumbnailUrl = this.validateThumbnailUrl(data.thumbnailUrl);
     const [updated] = await db
       .update(courses)
       .set({
@@ -342,6 +369,7 @@ export const CourseService = {
         status: data.status,
         categoryId: data.categoryId,
         prerequisites: data.prerequisites,
+        ...(thumbnailUrl !== undefined ? { thumbnailUrl } : {}),
       })
       .where(eq(courses.id, courseId))
       .returning();

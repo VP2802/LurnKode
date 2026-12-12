@@ -90,6 +90,7 @@ export interface BackendCourse {
   instructorId: string;
   title: string;
   description: string | null;
+  thumbnailUrl?: string | null;
   status: CourseStatus;
   categoryId?: string | null;
   categoryName?: string | null;

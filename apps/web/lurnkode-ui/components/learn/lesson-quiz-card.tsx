@@ -24,6 +24,7 @@ import { CURRENT_USER } from "@/lib/db/mock-data";
 import { Quiz, QuizAttempt, QuizQuestion } from "@/lib/db/schema";
 import { assessmentsApi, type LiveAssessmentItem } from "@/lib/api";
 import { smartPoll } from "@/lib/api/smart-poll";
+import { useOptionalAuth } from "@/lib/auth-context";
 
 function mapLiveItemsToQuestions(assessmentId: string, items: LiveAssessmentItem[]): QuizQuestion[] {
   return items.map((item) => ({
@@ -76,6 +77,11 @@ function LessonQuizCardContent({
   lessonTitle,
   onQuizCompleted,
 }: LessonQuizCardProps) {
+  const authContext = useOptionalAuth();
+  const authUser = authContext?.user ?? null;
+  const activeLearnerId = authUser?.id || CURRENT_USER.id;
+  const activeLearnerName = authUser?.fullName || CURRENT_USER.name;
+  const activeLearnerEmail = authUser?.email || CURRENT_USER.email;
   const [quiz, setQuiz] = useState<Quiz | undefined>(() =>
     mockDb.getQuizByLessonId(courseId, lessonId)
   );
@@ -381,9 +387,9 @@ function LessonQuizCardContent({
         const liveAttempt: QuizAttempt = {
           id: liveAttemptId,
           quiz_id: quiz.id,
-          learner_id: CURRENT_USER.id,
-          learner_name: CURRENT_USER.name,
-          learner_email: CURRENT_USER.email,
+          learner_id: activeLearnerId,
+          learner_name: activeLearnerName,
+          learner_email: activeLearnerEmail,
           answers: selectedAnswers,
           score: finalScore,
           max_score: finalMax,

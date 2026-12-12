@@ -5,6 +5,7 @@ import { StudioCourse } from "@/types/studio";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FileQuestion } from "lucide-react";
 import { cn } from "cn";
+import { CourseCoverImage } from "@/components/course/course-cover-image";
 
 interface StudioCourseCardProps {
   course: StudioCourse;
@@ -21,33 +22,13 @@ export function StudioCourseCard({
 
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-all hover:border-slate-300 hover:shadow-md dark:hover:border-slate-700">
-      {/* Wireframe Thumbnail Placeholder (box with diagonal X) */}
-      <div className="relative h-44 w-full border-b border-border bg-slate-100/70 dark:bg-slate-800/50">
-        <svg
-          className="size-full text-slate-300 dark:text-slate-700 transition-colors group-hover:text-slate-400"
-          xmlns="http://www.w3.org/2000/svg"
-          preserveAspectRatio="none"
-          viewBox="0 0 100 100"
-        >
-          <line
-            x1="0"
-            y1="0"
-            x2="100"
-            y2="100"
-            stroke="currentColor"
-            strokeWidth="1"
-            vectorEffect="non-scaling-stroke"
-          />
-          <line
-            x1="0"
-            y1="100"
-            x2="100"
-            y2="0"
-            stroke="currentColor"
-            strokeWidth="1"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+      {/* Course Cover Image (custom upload or category-themed default) */}
+      <div className="relative h-44 w-full overflow-hidden border-b border-border bg-slate-100/70 dark:bg-slate-800/50">
+        <CourseCoverImage
+          title={course.title}
+          category={course.category}
+          thumbnailUrl={course.thumbnailUrl}
+        />
 
         {/* Top Overlay Badges */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
