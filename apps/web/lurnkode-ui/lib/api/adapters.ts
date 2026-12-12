@@ -94,6 +94,7 @@ export function adaptBackendCourse(
     description: bCourse.description || "",
     instructor,
     status,
+    thumbnailUrl: bCourse.thumbnailUrl ?? undefined,
     progress,
     categoryId: bCourse.categoryId ?? null,
     category: bCourse.categoryName ?? "Uncategorized",

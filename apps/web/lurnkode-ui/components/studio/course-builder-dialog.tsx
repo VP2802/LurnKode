@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   X,
   Plus,
@@ -11,8 +11,11 @@ import {
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
+  ImagePlus,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CourseCoverImage } from "@/components/course/course-cover-image";
 import { Course, MaterialType } from "@/lib/db/schema";
 import {
   ApiClientError,
@@ -69,6 +72,9 @@ function CourseBuilderModalContent({
   // Step 1: Basic Info
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+  const [thumbnailError, setThumbnailError] = useState<string | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [categoryId, setCategoryId] = useState<string>("");
   const [categories, setCategories] = useState<BackendCategory[]>([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
@@ -127,6 +133,7 @@ function CourseBuilderModalContent({
         if (!isMounted || !detail) return;
         setTitle(detail.title);
         setDescription(detail.description || "");
+        setThumbnailUrl(detail.thumbnailUrl ?? null);
         setCategoryId(detail.categoryId ?? "");
         if (detail.status === "published") setStatus("published");
         if (detail.chapters && detail.chapters.length > 0) {
@@ -386,6 +393,7 @@ function CourseBuilderModalContent({
           title: title.trim(),
           description: description.trim(),
           categoryId: categoryId || undefined,
+          thumbnailUrl: thumbnailUrl ?? null,
         });
         if (newCourse?.id) {
           savedCourseId = newCourse.id;
@@ -401,6 +409,7 @@ function CourseBuilderModalContent({
           description: description.trim(),
           status: finalStatus === "published" ? "published" : "draft",
           categoryId: categoryId || null,
+          thumbnailUrl: thumbnailUrl ?? null,
         });
       }
 
@@ -674,6 +683,90 @@ function CourseBuilderModalContent({
                     Uncategorized.
                   </p>
                 ) : null}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-foreground">
+                    Course Cover Image (Optional)
+                  </label>
+                  <span className="text-[11px] text-muted-foreground">
+                    PNG, JPG, WebP (max 1 MB) — falls back to category default if empty
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                  <div className="sm:col-span-5 relative h-28 w-full overflow-hidden rounded-lg border border-border bg-muted/30">
+                    <CourseCoverImage
+                      title={title || "Course Cover Preview"}
+                      category={categories.find((c) => c.id === categoryId)?.name ?? "LurnKode Course"}
+                      thumbnailUrl={thumbnailUrl}
+                    />
+                  </div>
+                  <div className="sm:col-span-7 flex flex-col gap-2">
+                    <input
+                      ref={coverInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 1024 * 1024) {
+                          setThumbnailError("Cover image must be 1 MB or smaller.");
+                          return;
+                        }
+                        if (!/^image\/(png|jpeg|webp|gif)$/i.test(file.type)) {
+                          setThumbnailError("Please upload a PNG, JPG, WebP, or GIF image.");
+                          return;
+                        }
+                        setThumbnailError(null);
+                        const reader = new FileReader();
+                        reader.onload = () => setThumbnailUrl(String(reader.result ?? ""));
+                        reader.onerror = () => setThumbnailError("Could not read selected image.");
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 text-xs"
+                        onClick={() => coverInputRef.current?.click()}
+                      >
+                        <ImagePlus className="size-3.5" />
+                        <span>{thumbnailUrl ? "Change Cover Image" : "Upload Cover Image"}</span>
+                      </Button>
+                      {thumbnailUrl && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="gap-1.5 text-xs text-muted-foreground hover:text-destructive"
+                          onClick={() => {
+                            setThumbnailUrl(null);
+                            setThumbnailError(null);
+                            if (coverInputRef.current) coverInputRef.current.value = "";
+                          }}
+                        >
+                          <RotateCcw className="size-3.5" />
+                          <span>Reset to Default</span>
+                        </Button>
+                      )}
+                    </div>
+                    {thumbnailError && (
+                      <p role="alert" className="text-[11px] text-rose-600 dark:text-rose-400">
+                        {thumbnailError}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-muted-foreground">
+                      {thumbnailUrl
+                        ? "Custom cover image selected. Save course to apply."
+                        : "Using category-themed default cover artwork."}
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-1.5 pt-2">

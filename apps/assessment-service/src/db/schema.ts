@@ -138,6 +138,7 @@ export const codeSubmissions = pgTable(
     executionMs: integer("execution_ms"),
     memoryKb: integer("memory_kb"),
     errorMessage: text("error_message"),
+    compileMessage: text("compile_message"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -161,9 +162,40 @@ export const testResults = pgTable(
     executionMs: integer("execution_ms").notNull().default(0),
     message: text("message"),
     hidden: boolean("hidden").notNull().default(true),
+    // Public test cases only; hidden test cases keep these null.
+    input: text("input"),
+    expectedOutput: text("expected_output"),
+    actualOutput: text("actual_output"),
   },
   (table) => [
     index("test_results_submission_id_idx").on(table.codeSubmissionId),
+  ]
+);
+
+// 7. Manual Assignment Submissions (instructor-graded file/text answers; never executed)
+export const manualAssignmentSubmissions = pgTable(
+  "manual_assignment_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    courseId: uuid("course_id").notNull(),
+    lessonId: uuid("lesson_id").notNull(),
+    learnerId: uuid("learner_id").notNull(),
+    attemptNumber: integer("attempt_number").notNull(),
+    textAnswer: text("text_answer"),
+    fileName: varchar("file_name", { length: 255 }),
+    fileSize: integer("file_size"),
+    fileContent: text("file_content"),
+    status: varchar("status", { length: 32 }).notNull().default("pending"), // pending | graded
+    score: doublePrecision("score"),
+    maxScore: doublePrecision("max_score").notNull().default(100),
+    feedback: text("feedback"),
+    gradedBy: uuid("graded_by"),
+    gradedAt: timestamp("graded_at", { withTimezone: true }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("manual_submissions_lesson_learner_idx").on(table.lessonId, table.learnerId),
+    index("manual_submissions_course_idx").on(table.courseId),
   ]
 );
 

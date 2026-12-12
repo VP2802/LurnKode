@@ -4,7 +4,7 @@
  */
 
 import { courseClient, CourseServiceClient, type CourseAccessResult } from "../clients/course.client";
-import { assessmentRepository, AssessmentRepository } from "../repositories/assessment.repository";
+import { assessmentRepository, type AssessmentRepository } from "../repositories/assessment.repository";
 import { ServiceError } from "../middlewares/error.middleware";
 import type { UserContext } from "../middlewares/auth.middleware";
 import type { Assessment, AssessmentItem } from "../schemas/assessment.types";

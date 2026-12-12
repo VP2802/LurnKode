@@ -1,0 +1,8 @@
+[test]
+root = "."
+timeout = 15000
+coveragePathIgnorePatterns = [
+  "**/m6-judge/**",
+  "**/src/tests/**",
+  "**/scripts/**"
+]

@@ -49,15 +49,9 @@ services:
       - key: JWT_PUBLIC_KEY_BASE64
         sync: false # Provide RS256 public key (base64) in Render Dashboard
       - key: M3_ASSESSMENT_SERVICE_URL
-        fromService:
-          type: web
-          name: lurnkode-assessment
-          property: hostport
+        sync: false # Set to https://<your-assessment-service>.onrender.com
       - key: M4_RAG_SERVICE_URL
-        fromService:
-          type: web
-          name: lurnkode-rag
-          property: hostport
+        sync: false # Set to https://<your-rag-service>.onrender.com
 
   # 2. M3 Assessment Microservice
   - type: web
@@ -66,10 +60,12 @@ services:
     plan: free
     dockerfilePath: ./apps/assessment-service/Dockerfile
     dockerContext: ./apps/assessment-service
-    healthCheckPath: /health
+    healthCheckPath: /health/live
     envVars:
       - key: NODE_ENV
         value: production
+      - key: ASSESSMENT_STORAGE
+        value: postgres
       - key: DATABASE_URL
         fromDatabase:
           name: lurnkode-db
@@ -80,10 +76,7 @@ services:
           name: lurnkode-redis
           property: connectionString
       - key: M2_COURSE_SERVICE_URL
-        fromService:
-          type: web
-          name: lurnkode-api
-          property: hostport
+        sync: false # Set to https://<your-api-service>.onrender.com
       - key: M2_REQUEST_TIMEOUT_MS
         value: "5000"
       - key: M2_INTERNAL_SERVICE_KEY
@@ -99,11 +92,11 @@ services:
         value: https://lurnkode.render/m1
       - key: JWT_AUDIENCE
         value: lurnkode-api
-      - key: M6_JUDGE_URL
+      - key: JUDGE_API_URL
         sync: false # Set to https://<your-judge-service>.onrender.com
-      - key: M6_SERVICE_TOKEN
+      - key: JUDGE_API_TOKEN
         sync: false # Must match token configured in lurnkode-judge SERVICE_TOKENS
-      - key: M6_CALLBACK_TOKEN
+      - key: JUDGE_CALLBACK_TOKEN
         sync: false # Must match CALLBACK_TOKEN in lurnkode-judge
 
   # 3. M4 RAG AI Tutor Service
@@ -158,6 +151,8 @@ services:
         value: "2"
       - key: M6_COMPILE_TIMEOUT_MS
         value: "60000"
+      - key: CALLBACK_TIMEOUT_MS
+        value: "15000"
       - key: DB_POOL_MAX
         value: "5"
       - key: M6_REDIS_PREFIX
@@ -185,7 +180,7 @@ services:
     plan: free
     dockerfilePath: ./apps/web/lurnkode-ui/Dockerfile
     dockerContext: ./apps/web/lurnkode-ui
-    healthCheckPath: /auth/login
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
@@ -193,3 +188,5 @@ services:
         sync: false # Set to https://<your-api-service>.onrender.com
       - key: INTERNAL_API_URL
         sync: false # Set to https://<your-api-service>.onrender.com
+      - key: NEXT_PUBLIC_API_URL
+        value: /api/backend

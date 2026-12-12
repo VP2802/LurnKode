@@ -511,9 +511,208 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
           },
         ],
       },
+      {
+        courseId: makeUuid("10000000", 4),
+        chapters: [
+          {
+            title: "NumPy & Feature Engineering",
+            lessons: [
+              {
+                title: "Vectorized Operations in NumPy",
+                markdown: `# Vectorized Operations in NumPy\n\nVectorization replaces explicit Python \`for\` loops with C-backed contiguous array operations, achieving 10x–100x speedups. Always verify array shapes and broadcasting rules before matrix multiplication (\`@\`).`,
+              },
+              {
+                title: "Train/Validation Split & Data Leakage",
+                markdown: `# Preventing Data Leakage\n\nFit scalers, encoders, and imputers **only** on the training split (\`fit_transform\`), then apply \`transform\` to validation and test sets so target statistics never leak into evaluation.`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 5),
+        chapters: [
+          {
+            title: "Full-Stack TypeScript Architecture",
+            lessons: [
+              {
+                title: "JWT Auth & HttpOnly Refresh Cookies",
+                markdown: `# JWT & HttpOnly Refresh Cookies\n\nKeep short-lived access tokens in memory or headers and store refresh tokens in \`HttpOnly\`, \`SameSite=Lax\` cookies to protect sessions from XSS exfiltration.`,
+              },
+              {
+                title: "API Envelopes & Playwright E2E Verification",
+                markdown: `# API Envelopes & E2E Testing\n\nStandardize REST responses with \`{ success, data }\` and \`{ error: { code, message } }\` envelopes, and verify critical user flows end-to-end with Playwright.`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 6),
+        chapters: [
+          {
+            title: "Containers & CI/CD",
+            lessons: [
+              {
+                title: "Multi-Stage Docker Builds",
+                markdown: `# Multi-Stage Docker Builds\n\nSeparate build-time toolchains from minimal runtime images (\`COPY --from=builder\`) to shrink image size, reduce attack surface, and speed up container cold starts.`,
+              },
+              {
+                title: "Linux cgroups & Container Memory Caps",
+                markdown: `# cgroups & Memory Caps\n\nUnder strict 512 MiB memory limits (\`--memory="512m"\`), monitor \`memory.peak\` in cgroup v2 and cap worker concurrency to avoid OOM kills (exit 137).`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 7),
+        chapters: [
+          {
+            title: "Shortest Paths & MST",
+            lessons: [
+              {
+                title: "Dijkstra's Algorithm with Min-Heap",
+                markdown: `# Dijkstra's Algorithm\n\nFor graphs with non-negative edge weights, Dijkstra finds single-source shortest paths in \`O((V + E) log V)\` using a priority queue (\`min-heap\`). Negative edges break the greedy invariant.`,
+              },
+              {
+                title: "Kruskal's MST & Disjoint Set Union",
+                markdown: `# Kruskal's Algorithm & DSU\n\nSort edges by weight and greedily unite components using Disjoint Set Union (Union-Find) with path compression and union by rank in near-constant \`O(alpha(V))\` amortized time per operation.`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 8),
+        chapters: [
+          {
+            title: "PostgreSQL Query Planner",
+            lessons: [
+              {
+                title: "Reading EXPLAIN ANALYZE",
+                markdown: `# Reading EXPLAIN ANALYZE\n\nCompare \`actual rows\` vs \`estimated rows\` and inspect \`Seq Scan\`, \`Index Scan\`, and \`Buffers: shared hit/read\` to locate missing indexes or stale planner statistics.`,
+              },
+              {
+                title: "Composite & Partial Indexes",
+                markdown: `# Composite & Partial Indexes\n\nOrder composite index columns by equality predicates first and range predicates second. Use partial indexes (\`WHERE status = 'published'\`) to keep index size small.`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 9),
+        chapters: [
+          {
+            title: "Process Isolation & Signals",
+            lessons: [
+              {
+                title: "Process Groups & Timeout Cleanup",
+                markdown: `# Process Groups & Timeout Cleanup\n\nSpawn untrusted child processes in their own process group (\`setsid\`) so on timeout (\`TLE\`) you can send \`SIGKILL\` to \`-pgid\` and clean up all descendant processes without leaving orphans.`,
+              },
+              {
+                title: "Environment Sanitization",
+                markdown: `# Environment Sanitization\n\nNever inherit \`process.env\` into untrusted subprocesses. Pass an explicit minimal allowlist (\`PATH\`, \`LANG\`, \`HOME=/tmp\`) so secrets like \`DATABASE_URL\` and API keys are never exposed.`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 10),
+        chapters: [
+          {
+            title: "RAG Architecture & Guardrails",
+            lessons: [
+              {
+                title: "Markdown Chunking & pgvector Search",
+                markdown: `# Markdown Chunking & pgvector\n\nSplit Markdown documents along heading boundaries with overlapping token/word windows, store L2-normalized embeddings in \`pgvector\`, and filter every similarity query by \`course_id\` and active source versions.`,
+              },
+              {
+                title: "Grounded Citations & Out-of-Scope Refusal",
+                markdown: `# Grounded Citations & OOS Refusal\n\nVerify every cited \`chunkId\` and exact quote against retrieved server-side chunks. When similarity falls below \`RAG_MIN_SCORE\` or evidence is missing, return \`out_of_scope\` with zero fabricated citations.`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 11),
+        chapters: [
+          {
+            title: "OWASP API Defense",
+            lessons: [
+              {
+                title: "Preventing IDOR & Broken Access Control",
+                markdown: `# Preventing IDOR\n\nNever trust \`userId\` or \`role\` from a request body. Derive identity from verified server-side JWT/session claims and enforce resource ownership checks on every read, update, and delete endpoint.`,
+              },
+              {
+                title: "XSS & SQL Injection Prevention",
+                markdown: `# XSS & SQL Injection Prevention\n\nUse parameterized SQL queries instead of string concatenation, sanitize rendered Markdown/HTML, and avoid \`dangerouslySetInnerHTML\` on untrusted user input.`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 12),
+        chapters: [
+          {
+            title: "Reliable Job Queues",
+            lessons: [
+              {
+                title: "Transactional Outbox & Idempotency",
+                markdown: `# Transactional Outbox Pattern\n\nPersist outbox events in the same database transaction as domain state changes, then dispatch jobs with deterministic \`jobId\` / \`Idempotency-Key\` headers so retries never create duplicate side effects.`,
+              },
+              {
+                title: "BullMQ Lock Duration & Backoff",
+                markdown: `# BullMQ Lock Duration & Backoff\n\nSet \`lockDuration\` higher than worst-case CPU-throttled job runtime (e.g., \`180000ms\` on 0.1 vCPU) to prevent false stalled-job retries, and use exponential backoff with jitter for webhook callbacks.`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 13),
+        chapters: [
+          {
+            title: "Core DP Patterns",
+            lessons: [
+              {
+                title: "Longest Increasing Subsequence (LIS)",
+                markdown: `# Longest Increasing Subsequence\n\nStandard DP computes LIS in \`O(n^2)\`, while maintaining a monotonic \`tails\` array with binary search (\`lower_bound\`) reduces complexity to \`O(n log n)\`.`,
+              },
+              {
+                title: "Bitmask DP for Small Subsets",
+                markdown: `# Bitmask DP\n\nWhen \`n <= 20\`, represent visited subsets as an integer bitmask \`0..(1 << n) - 1\` to solve Traveling Salesperson (TSP) and subset-partition problems cleanly.`,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        courseId: makeUuid("10000000", 14),
+        chapters: [
+          {
+            title: "Accessible UI Engineering",
+            lessons: [
+              {
+                title: "Semantic HTML & ARIA Roles",
+                markdown: `# Semantic HTML & ARIA\n\nPrefer native \`<button>\`, \`<nav>\`, \`<main>\`, and \`<label>\` elements over clickable \`<div>\`s, and use \`role="alert"\` for urgent inline validation errors.`,
+              },
+              {
+                title: "Keyboard Navigation & Focus Management",
+                markdown: `# Keyboard Navigation\n\nEnsure dialogs trap focus cleanly, close on \`Escape\`, and restore focus to the trigger element when dismissed.`,
+              },
+            ],
+          },
+        ],
+      },
     ];
 
     const courseLessonsMap = new Map<string, string[]>();
+    const seededRagMaterialIds: string[] = [];
     let chSeq = 1;
     let lesSeq = 1;
     let matSeq = 1;
@@ -538,6 +737,7 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
             ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, order_index = EXCLUDED.order_index
           `;
           const matId = makeUuid("40000000", matSeq++);
+          seededRagMaterialIds.push(matId);
           await sql`
             INSERT INTO materials (id, lesson_id, title, type, text_content, is_rag_source)
             VALUES (${matId}, ${lesId}, ${`${les.title} — Study Guide`}, 'markdown', ${les.markdown}, true)
@@ -777,7 +977,7 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
                 },
               }),
             });
-            // Q3: Python Programming (public + hidden with weights)
+            // Q3: Python Programming (4 public + 6 hidden = 10 test cases)
             await fetch(`${API_URL}/api/v1/assessments/instructor/assessments/${created.id}/items`, {
               method: "POST",
               headers,
@@ -793,14 +993,20 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
                   limits: { cpu: 1, memoryMb: 128, timeoutMs: 2000 },
                   hiddenTestCases: [
                     { id: "a_py_pub1", input: ")()())\n", expectedOutput: "4", hidden: false, weight: 1 },
-                    { id: "a_py_hid1", input: "(()(((()\n", expectedOutput: "2", hidden: true, weight: 2 },
-                    { id: "a_py_hid2", input: "((((((\n", expectedOutput: "0", hidden: true, weight: 2 },
-                    { id: "a_py_hid3", input: `${"()".repeat(5000)}\n`, expectedOutput: "10000", hidden: true, weight: 5 },
+                    { id: "a_py_pub2", input: "(()\n", expectedOutput: "2", hidden: false, weight: 1 },
+                    { id: "a_py_pub3", input: "((()))\n", expectedOutput: "6", hidden: false, weight: 1 },
+                    { id: "a_py_pub4", input: ")(\n", expectedOutput: "0", hidden: false, weight: 1 },
+                    { id: "a_py_hid1", input: "(()(((()\n", expectedOutput: "2", hidden: true, weight: 1 },
+                    { id: "a_py_hid2", input: "((((((\n", expectedOutput: "0", hidden: true, weight: 1 },
+                    { id: "a_py_hid3", input: "()(()\n", expectedOutput: "2", hidden: true, weight: 1 },
+                    { id: "a_py_hid4", input: "(()())(()\n", expectedOutput: "6", hidden: true, weight: 1 },
+                    { id: "a_py_hid5", input: ")(()())())(\n", expectedOutput: "8", hidden: true, weight: 1 },
+                    { id: "a_py_hid6", input: `${"()".repeat(5000)}\n`, expectedOutput: "10000", hidden: true, weight: 1 },
                   ],
                 },
               }),
             });
-            // Q4: C++ Programming (public + hidden with weights)
+            // Q4: C++ Programming (4 public + 6 hidden = 10 test cases)
             await fetch(`${API_URL}/api/v1/assessments/instructor/assessments/${created.id}/items`, {
               method: "POST",
               headers,
@@ -817,9 +1023,15 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
                   limits: { cpu: 1, memoryMb: 128, timeoutMs: 2000 },
                   hiddenTestCases: [
                     { id: "a_cpp_pub1", input: "2 10 1000\n", expectedOutput: "24", hidden: false, weight: 1 },
-                    { id: "a_cpp_hid1", input: "0 0 1\n", expectedOutput: "0", hidden: true, weight: 2 },
-                    { id: "a_cpp_hid2", input: "123456789 987654321 1000000007\n", expectedOutput: "652541198", hidden: true, weight: 4 },
-                    { id: "a_cpp_hid3", input: "999999999989 999999999989 1000000007\n", expectedOutput: "936996052", hidden: true, weight: 3 },
+                    { id: "a_cpp_pub2", input: "3 0 7\n", expectedOutput: "1", hidden: false, weight: 1 },
+                    { id: "a_cpp_pub3", input: "5 3 13\n", expectedOutput: "8", hidden: false, weight: 1 },
+                    { id: "a_cpp_pub4", input: "7 1 10\n", expectedOutput: "7", hidden: false, weight: 1 },
+                    { id: "a_cpp_hid1", input: "0 0 1\n", expectedOutput: "0", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid2", input: "0 5 100\n", expectedOutput: "0", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid3", input: "10 9 1000000007\n", expectedOutput: "1000000000", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid4", input: "2 60 1000000007\n", expectedOutput: "536396504", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid5", input: "123456789 987654321 1000000007\n", expectedOutput: "652541198", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid6", input: "999999999989 999999999989 1000000007\n", expectedOutput: "936996052", hidden: true, weight: 1 },
                   ],
                 },
               }),
@@ -840,16 +1052,12 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
     }
 
     // -------------------------------------------------------------------------
-    // 9. M4 RAG REINDEX FOR KEY COURSE A & COURSE B MATERIALS
+    // 9. M4 RAG REINDEX FOR ALL SEEDED PUBLISHED MATERIALS (IDEMPOTENT)
     // -------------------------------------------------------------------------
-    // Material 2 (Binary Search), Material 4 (DP) in Course A; Material 11 (WAL), Material 13 (MVCC) in Course B
-    const keyMaterials = [
-      makeUuid("40000000", 2),
-      makeUuid("40000000", 4),
-      makeUuid("40000000", 11),
-      makeUuid("40000000", 13),
-    ];
-    for (const materialId of keyMaterials) {
+    let indexedCount = 0;
+    let unchangedCount = 0;
+    let failedReindexCount = 0;
+    for (const materialId of seededRagMaterialIds) {
       const reindexRes = await fetch(`${RAG_URL}/internal/rag/reindex`, {
         method: "POST",
         headers: {
@@ -859,11 +1067,22 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
         body: JSON.stringify({ materialId }),
       }).catch(() => null);
       if (reindexRes && reindexRes.ok) {
-        console.log(`✅ M4 RAG indexed material ${materialId}`);
+        const body = (await reindexRes.json().catch(() => ({}))) as { status?: string; chunks?: number };
+        if (body.status === "unchanged") {
+          unchangedCount++;
+        } else {
+          indexedCount++;
+          console.log(`✅ M4 RAG indexed material ${materialId} (${body.chunks ?? "?"} chunks)`);
+          await new Promise((r) => setTimeout(r, 150));
+        }
       } else {
+        failedReindexCount++;
         console.warn(`⚠️ M4 RAG reindex for ${materialId} returned: ${reindexRes?.status ?? "unreachable"}`);
       }
     }
+    console.log(
+      `✅ M4 RAG reindex summary: ${indexedCount} newly indexed, ${unchangedCount} unchanged, ${failedReindexCount} failed (out of ${seededRagMaterialIds.length} materials)`,
+    );
 
     console.log("🎉 Production-scale seed complete!");
     void admin1Id;

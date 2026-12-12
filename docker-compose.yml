@@ -119,7 +119,7 @@ services:
       - path: ./apps/assessment-service/.env
         required: false
     environment:
-      NODE_ENV: production
+      NODE_ENV: ${ASSESSMENT_NODE_ENV:-development}
       PORT: 4003
       HOST: 0.0.0.0
       DATABASE_URL: postgresql://lurnkode_user:lurnkode_password@postgres:5432/lurnkode_db
@@ -130,6 +130,9 @@ services:
       M1_JWKS_URL: http://api:8000/.well-known/jwks.json
       JWT_ISSUER: https://lurnkode.local/m1
       JWT_AUDIENCE: lurnkode-api
+      JUDGE_API_URL: ${JUDGE_API_URL:-http://m6-judge-judge-api-1:4000}
+      JUDGE_API_TOKEN: ${JUDGE_API_TOKEN:-dev-m3-token}
+      JUDGE_CALLBACK_TOKEN: ${JUDGE_CALLBACK_TOKEN:-dev-callback-token}
     ports:
       - "127.0.0.1:4003:4003"
     depends_on:

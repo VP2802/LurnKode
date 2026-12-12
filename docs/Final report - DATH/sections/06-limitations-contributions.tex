@@ -3,32 +3,38 @@
 \section{Limitations, Lessons Learned, Contributions and Future Work}
 
 \subsection{System Limitations and Ethical/AI Disclosure}
-\textit{[TODO: Candidly state known limitations (e.g., no payment/live streaming, audit-log scope, automated integrity flags requiring human instructor review) and disclose third-party LLM/embedding providers and AI usage per Section 6 of the specification.]}
+In accordance with engineering transparency and Section~6 of the course specification~\cite{spec}, we note the following architectural boundaries and disclosures:
+\begin{itemize}
+  \item \textbf{Functional \& Storage Scope:} Payment processing, live video streaming, and binary object storage (S3/MinIO multipart uploads) are outside MVP scope; learning materials store Markdown in PostgreSQL \texttt{text\_content} and external media/slides via \texttt{content\_url}. Password self-recovery via SMTP email is omitted in favor of authenticated password change and administrator account recovery.
+  \item \textbf{PaaS Resource \& Sandbox Constraints:} On Render Free Tier (\texttt{0.1\,vCPU}, 512\,MiB RAM, spin-down after 15\,m idle), cold starts can add 30--60\,s latency, and compiling C++ with \texttt{<bits/stdc++.h>} takes $\sim$41\,s per submission. Furthermore, Render's unprivileged runtime precludes nested Docker containers; M6 therefore runs in hardened \texttt{prlimit} subprocess mode on Render, whereas full Linux namespace/network isolation (\texttt{M6\_SANDBOX\_MODE=docker}) requires a Docker-capable host/VPS.
+  \item \textbf{AI Reliability \& Human-in-the-Loop Governance:} M4 relies on the external Google Gemini API (\texttt{gemini-embedding-2} and \texttt{gemini-3.5-flash-lite}), making availability subject to third-party rate limits. Post-generation citation checks prevent fabricated chunk references, yet case \texttt{TC099} confirmed that textual faithfulness does not guarantee immunity against indirect prompt injection. Similarly, M6 execution events log technical observations only and never auto-penalize learners without human instructor review. All seeded course materials are original team-authored notes, and AI coding assistants used during development were verified through peer review and automated test gates.
+\end{itemize}
 
 \subsection{Lessons Learned}
-\textit{[TODO: Reflect on cross-module contract-first design, managing shared Drizzle migrations across team members, and early integration testing.]}
+Three practical software-engineering lessons shaped the project: (i) \textbf{Contract-first integration prevents late drift}---early discrepancies between M1's \texttt{PublicUser} schema, M3's root route prefixes, and M5's mock adapters were resolved systematically once explicit gateway, JWKS, and DTO contracts were codified; (ii) \textbf{Database-migration discipline is critical in monorepos}---mixing ad-hoc \texttt{drizzle-kit push} with container startup \texttt{db:migrate} caused startup loops on pre-populated volumes, reinforcing strict committed SQL migrations and idempotent seeders; and (iii) \textbf{Benchmarking under target resource ceilings early} exposed \texttt{0.1\,vCPU} C++ compile bottlenecks and polling timeouts before final deployment.
 
 \subsection{Individual Team Contributions}
-\begin{table}[h!]
+Table~\ref{tab:contrib} summarizes each member's primary ownership and verifiable repository deliverables across the 13-week project.
+
+\begin{table}[htbp]
   \centering
-  \caption{Summary of Individual Member Contributions}
+  \small
+  \caption{Summary of Individual Member Contributions (Group 4)}
   \label{tab:contrib}
-  \renewcommand{\arraystretch}{1.2}
-  \begin{tabularx}{\textwidth}{@{}l c l X@{}}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{0.20\textwidth} c >{\raggedright\arraybackslash}p{0.35\textwidth} >{\raggedright\arraybackslash}X @{}}
     \toprule
-    \textbf{Member} & \textbf{Module} & \textbf{Key Deliverables} & \textbf{Evidence (PRs / Commits / Docs)} \\
+    \textbf{Member (ID)} & \textbf{Mod.} & \textbf{Key Deliverables} & \textbf{Representative Commits \& Artifacts} \\
     \midrule
-    Bui Vu Thien Dang & M5 & Frontend UI/UX, E2E UI tests & \textit{[Insert PR/commit links]} \\
-    Dinh Phuc Khang & M2 & Courses, categories, reports, stats, 14 tests & \textit{[Insert PR/commit links]} \\
-    Nguyen Tat Dat & M3 & Assessment service, Postgres persistence & \textit{[Insert PR/commit links]} \\
-    Vo Luu Thien Phu & M6 & Judge sandbox, M3 integration, CI/CD & \textit{[Insert PR/commit links]} \\
-    Nguyen Hong Phuc & M4 & RAG HTTP API, vector retrieval, eval & \textit{[Insert PR/commit links]} \\
-    Tran Minh Thuat & M1 & Auth, RBAC, gateway, production deploy & \textit{[Insert PR/commit links]} \\
+    Bui Vu Thien Dang (2252151, Leader) & M5 & Next.js 16 role-based UI, Studio \& Admin consoles, AI Tutor/Quiz cards, smart polling, 30 UI unit + 5 Playwright E2E suites & \texttt{4380733}, \texttt{fc83220}, \texttt{24f99a4}; \path{apps/web/lurnkode-ui/}, weekly coordination \\
+    Dinh Phuc Khang (2452453) & M2 & Courses, curriculum, categories, prerequisites, monotonic progress/\texttt{nextLessonId}, notifications, reports, admin stats, 14/14 integration tests & \texttt{27aa972}, \texttt{6cdf4be}, \texttt{fd18b4a}, \texttt{5079986}, \texttt{ee13e53}; \path{modules/m2-learning/}, Section~1 draft \\
+    Nguyen Tat Dat (2452248) & M3 & Assessment microservice, Drizzle persistence, timed attempts, MCQ auto-grading, M1/M2/M6 integration, 63/63 tests & \texttt{0a90a77}, \texttt{5762404}, \texttt{b57fc8e}, \texttt{a3e87a0}; \path{apps/assessment-service/} \\
+    Vo Luu Thien Phu (2412693) & M6 & Judge API/worker/dispatcher, transactional outbox, Docker \& \texttt{prlimit} sandboxes, GitHub Actions CI, Render blueprint, 101/101 tests & \texttt{35fc8dd}, \texttt{c44da8a}, \texttt{6c3cdb4}, \texttt{6586720}, \texttt{03c8d53}; \path{m6-judge/}, \path{render.yaml} \\
+    Nguyen Hong Phuc (2412732) & M4 & Course-scoped RAG pipeline, Gemini Embedding 2 + pgvector store, citation validator, OOS refusal, Benchmark V1 \& CS1QA-mini evals, 106/106 tests & \texttt{e9745b8}, \texttt{37ff566}, \texttt{1237cfe}, \texttt{9343833}; \path{apps/rag-service/}, Section~3 RAG \\
+    Tran Minh Thuat (2413393) & M1 & Argon2id auth, RS256 JWT/JWKS, refresh rotation \& reuse revocation, RBAC, M1 Gateway proxy, M1-06 integrity events, 243/243 tests & \texttt{e269ba8}, \texttt{dc7deed}; \path{apps/api/src/}, \path{docs/api/m1/auth-rbac-contract.md} \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \subsection{Future Work}
-\textit{[TODO: Outline realistic next steps such as adaptive mastery learning, additional judge languages, full audit logging, and offline PWA support.]}
-
-% ==============================================================================
+Realistic post-MVP extensions include: (i) migrating file/slide uploads to S3-compatible object storage with signed URLs; (ii) adding hybrid BM25 + dense reranking and prompt-injection guardrails to M4 alongside lesson-level unlock filtering; (iii) expanding M6 language runners (Java, JavaScript, SQL) on dedicated Docker worker nodes with AST-based similarity clustering for instructor plagiarism review; and (iv) introducing mastery-based adaptive recommendations and PWA offline lesson caching.

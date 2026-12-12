@@ -29,7 +29,7 @@ test.describe("E2E Smoke: Learner Assessment & Judge Flow", () => {
       });
     }
 
-    await page.getByRole("button", { name: /Code Judge/i }).click();
+    await page.getByRole("button", { name: /^Assignment$/i }).click();
 
     const answerSnippet = `def solve(): return ${Date.now()}`;
     const textAnswerInput = page.getByPlaceholder(

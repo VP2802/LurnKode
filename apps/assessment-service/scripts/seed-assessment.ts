@@ -4,6 +4,9 @@
  */
 
 import { assessmentService } from "../src/services/assessment.service";
+import { env } from "../src/config/env";
+import { closeDatabaseConnection } from "../src/db";
+import { runMigrations } from "../src/db/migrate";
 
 export const DEMO_ASSESSMENT_ID = "a0000000-0000-4000-8000-000000000001";
 export const DEMO_MCQ_ITEM_ID = "b0000000-0000-4000-8000-000000000001";
@@ -79,5 +82,17 @@ export async function seedAssessment() {
 }
 
 if (import.meta.main) {
-  seedAssessment().catch(console.error);
+  (async () => {
+    if (env.ASSESSMENT_STORAGE === "postgres") {
+      await runMigrations(env.DATABASE_URL);
+    }
+    await seedAssessment();
+  })()
+    .catch((err) => {
+      console.error(err);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await closeDatabaseConnection();
+    });
 }

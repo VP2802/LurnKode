@@ -64,8 +64,8 @@ describe("computeProgrammingScore", () => {
     });
   });
 
-  it("partial score based on test case weights", () => {
-    // Total weight = 1 + 2 + 1 = 4. Passing tc_1 (1) + tc_2 (2) = 3/4 * 100 = 75
+  it("partial score based on passed / total test cases", () => {
+    // 2 of 3 test cases pass -> (2 / 3) * 100 = 66.67
     const results: TestResultReport[] = [
       { testCaseId: "tc_1", status: "AC" },
       { testCaseId: "tc_2", status: "AC" },
@@ -74,7 +74,7 @@ describe("computeProgrammingScore", () => {
 
     const res = computeProgrammingScore(specs, results, 100);
     expect(res).toEqual({
-      score: 75,
+      score: 66.67,
       maxScore: 100,
       finalStatus: "WA",
       passedTests: 2,
@@ -91,7 +91,7 @@ describe("computeProgrammingScore", () => {
 
     const res = computeProgrammingScore(specs, results, 100);
     expect(res.finalStatus).toBe("TLE");
-    expect(res.score).toBe(75);
+    expect(res.score).toBe(66.67);
     expect(res.passedTests).toBe(2);
   });
 
@@ -115,7 +115,7 @@ describe("computeProgrammingScore", () => {
     ];
 
     const res = computeProgrammingScore(specs, results, 100);
-    expect(res.score).toBe(25);
+    expect(res.score).toBe(33.33);
     expect(res.finalStatus).toBe("WA");
     expect(res.passedTests).toBe(1);
   });

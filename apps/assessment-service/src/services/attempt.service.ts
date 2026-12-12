@@ -13,10 +13,50 @@ import { eventPublisher, EventPublisher } from "../events/event.publisher";
 import type { ItemGradingSummary } from "../events/event.types";
 import { mapItemForLearner, type LearnerSafeItem } from "../mappers/assessment.mapper";
 import { ServiceError } from "../middlewares/error.middleware";
-import { assessmentRepository, AssessmentRepository } from "../repositories/assessment.repository";
-import type { Answer, Attempt, CodeSubmission, ProgrammingLanguage } from "../schemas/assessment.types";
+import { assessmentRepository, type AssessmentRepository } from "../repositories/assessment.repository";
+import type {
+  Answer,
+  Attempt,
+  CodeSubmission,
+  ProgrammingLanguage,
+  TestResult,
+} from "../schemas/assessment.types";
 import { gradeMcq } from "./grading.service";
 import { queueService, QueueService } from "./queue.service";
+
+/** Per-test verdict shown to the learner. Hidden tests never carry input/output. */
+export interface LearnerTestResult {
+  testCaseId: string;
+  visibility: "public" | "hidden";
+  status: TestResult["status"];
+  executionMs: number;
+  input?: string | null;
+  expectedOutput?: string | null;
+  actualOutput?: string | null;
+}
+
+export type LearnerCodeSubmission = CodeSubmission & { testResults: LearnerTestResult[] };
+
+export function toLearnerTestResults(results: readonly TestResult[]): LearnerTestResult[] {
+  return results.map((result) =>
+    result.hidden
+      ? {
+          testCaseId: result.testCaseId,
+          visibility: "hidden" as const,
+          status: result.status,
+          executionMs: result.executionMs,
+        }
+      : {
+          testCaseId: result.testCaseId,
+          visibility: "public" as const,
+          status: result.status,
+          executionMs: result.executionMs,
+          input: result.input ?? null,
+          expectedOutput: result.expectedOutput ?? null,
+          actualOutput: result.actualOutput ?? null,
+        }
+  );
+}
 
 export class AttemptService {
   constructor(
@@ -103,11 +143,25 @@ export class AttemptService {
   async getActiveAttempt(
     assessmentId: string,
     userId: string
-  ): Promise<{ attempt: Attempt; items: LearnerItemView[] } | null> {
+  ): Promise<{ attempt: Attempt; items: LearnerSafeItem[] } | null> {
     const existingActive = await this.repo.findActiveAttempt(assessmentId, userId);
     if (!existingActive) return null;
     const items = await this.repo.listItemsByAssessmentId(assessmentId);
     return { attempt: existingActive, items: items.map(mapItemForLearner) };
+  }
+
+  /**
+   * Lists a learner's attempt history for an assessment (newest first).
+   */
+  async listLearnerAttempts(assessmentId: string, userId: string): Promise<Attempt[]> {
+    return this.repo.listAttemptsByAssessment(assessmentId, userId);
+  }
+
+  /**
+   * Lists all learner attempts for an assessment (for instructor results review).
+   */
+  async listAssessmentAttempts(assessmentId: string): Promise<Attempt[]> {
+    return this.repo.listAttemptsByAssessment(assessmentId);
   }
 
   /**
@@ -276,7 +330,7 @@ export class AttemptService {
   async getAttempt(
     attemptId: string,
     userId: string
-  ): Promise<Attempt & { answers: Answer[]; codeSubmissions: CodeSubmission[] }> {
+  ): Promise<Attempt & { answers: Answer[]; codeSubmissions: LearnerCodeSubmission[] }> {
     const attempt = await this.repo.findAttemptById(attemptId);
     if (!attempt) {
       throw new ServiceError(404, "ATTEMPT_NOT_FOUND", "Attempt not found");
@@ -284,10 +338,19 @@ export class AttemptService {
     if (attempt.userId !== userId) {
       throw new ServiceError(403, "ATTEMPT_FORBIDDEN", "Unauthorized access to attempt");
     }
-    const [answers, codeSubmissions] = await Promise.all([
+    const [answers, submissions] = await Promise.all([
       this.repo.listAnswersByAttemptId(attemptId),
       this.repo.listCodeSubmissionsByAttemptId(attemptId),
     ]);
+    // Reads M3's own store only (never M6), so polling this endpoint cannot load the judge.
+    const codeSubmissions = await Promise.all(
+      submissions.map(async (submission) => ({
+        ...submission,
+        testResults: toLearnerTestResults(
+          await this.repo.findTestResultsBySubmissionId(submission.id)
+        ),
+      }))
+    );
     return { ...attempt, answers, codeSubmissions };
   }
 
@@ -360,17 +423,23 @@ export class AttemptService {
     }
     if (attempt.status === "completed") return attempt;
 
-    await this.recalculateAttemptScore(attemptId);
+    const recalculated = await this.recalculateAttemptScore(attemptId);
+    const finalScore = recalculated?.score ?? attempt.score;
     const completedAt = new Date();
-    const updated = await this.repo.updateAttempt(attemptId, {
-      status: "completed",
+    const outcome = await this.repo.completeAttemptAtomically(attemptId, {
+      score: finalScore,
       completedAt,
     });
 
-    if (!updated) {
+    if (!outcome) {
       throw new ServiceError(500, "ATTEMPT_UPDATE_FAILED", "Failed to finalize attempt");
     }
 
+    if (!outcome.transitioned) {
+      return outcome.attempt;
+    }
+
+    const updated = outcome.attempt;
     const breakdown = await this.buildBreakdown(updated);
 
     await this.publisher.publishAttemptCompleted({
@@ -433,18 +502,23 @@ export class AttemptService {
       );
     }
 
-    const submissions = await this.repo.listCodeSubmissionsByAttemptId(attemptId);
-    const pending = this.hasPendingSubmissions(submissions);
-
     await this.repo.updateAttempt(attemptId, {
       status: "submitted",
       submittedAt: new Date(),
     });
 
+    const submissions = await this.repo.listCodeSubmissionsByAttemptId(attemptId);
+    const pending = this.hasPendingSubmissions(submissions);
+
     await this.recalculateAttemptScore(attemptId);
 
     if (pending) {
       await this.repo.updateAttempt(attemptId, { status: "grading" });
+      // Re-check once after marking `grading` so a callback that raced with finish cannot strand the attempt.
+      const afterMark = await this.repo.listCodeSubmissionsByAttemptId(attemptId);
+      if (!this.hasPendingSubmissions(afterMark)) {
+        return this.completeAttempt(attemptId);
+      }
       const grading = await this.repo.findAttemptById(attemptId);
       if (!grading) {
         throw new ServiceError(404, "ATTEMPT_NOT_FOUND", "Attempt not found");

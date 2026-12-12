@@ -119,6 +119,8 @@ export interface CodeSubmission {
   executionMs?: number;
   memoryKb?: number;
   errorMessage?: string | null;
+  /** Redacted compiler output reported by M6 when the verdict is CE. */
+  compileMessage?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -131,5 +133,32 @@ export interface TestResult {
   executionMs: number;
   message?: string | null;
   hidden: boolean;
+  /** Only stored for public test cases; always null for hidden ones. */
+  input?: string | null;
+  expectedOutput?: string | null;
+  actualOutput?: string | null;
+}
+
+export type ManualSubmissionStatus = "pending" | "graded";
+
+/** A file/text assignment answer graded by hand by the course instructor (never executed). */
+export interface ManualAssignmentSubmission {
+  id: string;
+  courseId: string;
+  lessonId: string;
+  learnerId: string;
+  attemptNumber: number;
+  textAnswer: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  /** Base64 data URL of the attached file (<= 1 MB). */
+  fileContent: string | null;
+  status: ManualSubmissionStatus;
+  score: number | null;
+  maxScore: number;
+  feedback: string | null;
+  gradedBy: string | null;
+  gradedAt: Date | null;
+  submittedAt: Date;
 }
 

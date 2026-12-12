@@ -3,18 +3,116 @@
 \section{System Architecture, Data Model and Implementation}
 
 \subsection{High-Level System Architecture}
-\textit{[TODO: Insert the final integrated System Architecture diagram showing Next.js UI (M5), Core Elysia/Bun API (M1+M2), Assessment Service (M3), RAG Service (M4), Judge Service with Redis/BullMQ and Docker Sandbox (M6), and PostgreSQL/pgvector databases communicating over \texttt{lurnkode-network}.]}
+LurnKode adopts a modular service-oriented architecture organized within a single TypeScript/Bun monorepo and connected over an isolated Docker bridge network (\path{lurnkode-network}). Figure~\ref{fig:arch} illustrates the runtime topology across the six functional modules (M1--M6):
 
-\subsection{Technology Stack and Key Technical Trade-offs}
-\textit{[TODO: Justify the technology choices (Bun/ElysiaJS, Drizzle ORM, PostgreSQL + pgvector, Next.js 16 + Tailwind CSS v4, Redis/BullMQ, Docker sandbox) and discuss concrete engineering trade-offs (e.g., monorepo vs. polyrepo, derived \texttt{nextLessonId} vs. stored column, polymorphic \texttt{content\_reports} table, asynchronous callback-based judging).]}
+\begin{itemize}
+  \item \textbf{Web Frontend (M5, Next.js 16):} Serves role-specific interfaces for Learners, Instructors, and Administrators. Browser requests target a same-origin Next.js BFF proxy (\texttt{/api/backend/[...path]}), preserving \texttt{HttpOnly} cookie semantics without exposing internal service hostnames.
+  \item \textbf{Core API \& Security Gateway (M1 + M2, Bun/ElysiaJS on \texttt{:8000}):} M1 acts as the sole RS256 JWT issuer (exposing \texttt{/.well-known/jwks.json}), enforces global RBAC, ingests operational integrity events, and proxies \texttt{/api/v1/assessments/*} and \texttt{/api/v1/rag/*} after stripping spoofed client headers and injecting verified \texttt{X-User-Id}, \texttt{X-User-Role}, and \texttt{X-Correlation-Id} headers. M2 runs in-process alongside M1 to manage courses, curriculum hierarchy, enrollments, sequential progress, discussions, notifications, moderation reports, and admin statistics.
+  \item \textbf{Assessment Service (M3, Bun/ElysiaJS on \texttt{:4003}):} Owns question authoring, timed attempts, instant MCQ grading, and asynchronous code submission orchestration. M3 verifies M1 JWTs via JWKS and checks course enrollment/ownership against M2 over REST.
+  \item \textbf{RAG AI Tutor Service (M4, Bun/ElysiaJS on \texttt{:4004}):} Pulls eligible published Markdown materials (\texttt{is\_rag\_source=true}) from M2's internal API, stores 768-dimensional embeddings in PostgreSQL/\texttt{pgvector}, and serves course-scoped answers with validated citations.
+  \item \textbf{Code Judge Service (M6, Bun + BullMQ/Redis on \texttt{:4000}):} Decouples HTTP submission intake (\texttt{judge-api}) from untrusted code execution (\texttt{judge-worker}) and callback delivery (\texttt{judge-dispatcher}) using a transactional outbox, Redis/BullMQ queue, and isolated Python 3 / C++20 execution sandboxes.
+\end{itemize}
 
-\subsection{Data Model and Service Boundaries}
-\textit{[TODO: Insert the updated EERD (including \texttt{Category}, \texttt{prerequisites}, \texttt{ContentReport}, and \texttt{User} specialization) and explain strict data ownership across M1, M2, M3, M4, and M6.]}
+\begin{figure}[htbp]
+  \centering
+  \footnotesize
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    x=1cm, y=1cm,
+    srv/.style={draw=hcmutblue, thick, rounded corners=3pt, fill=blue!4, align=center, minimum height=1.05cm, inner sep=4pt},
+    store/.style={draw=mutedgray, thick, rounded corners=2pt, fill=gray!10, align=center, minimum height=0.95cm, inner sep=4pt},
+    sbx/.style={draw=red!70!black, dashed, thick, rounded corners=3pt, fill=red!4, align=center, minimum height=0.95cm, inner sep=4pt},
+    arr/.style={-{Stealth[length=2.1mm]}, thick, color=mutedgray},
+    biarr/.style={{Stealth[length=2.1mm]}-{Stealth[length=2.1mm]}, thick, color=hcmutblue}
+  ]
+    % Row 1: Client -> Gateway -> Primary DB
+    \node[srv, minimum width=2.8cm] (m5) at (0, 0) {\textbf{M5 Web UI}\\Next.js 16 (\texttt{:3001})};
+    \node[srv, minimum width=4.0cm] (m1m2) at (6.0, 0) {\textbf{M1 Auth Gateway + M2 LMS}\\Bun + ElysiaJS (\texttt{:8000})};
+    \node[store, minimum width=3.8cm] (pg1) at (12.1, 0) {\textbf{PostgreSQL 16 + pgvector}\\M1/M2 \& M4 Schemas};
+
+    % Row 2: M6 Judge <-> M3 Assessment <- M1/M2 -> M4 RAG
+    \node[srv, minimum width=3.1cm] (m6) at (0, -2.5) {\textbf{M6 Judge API/Worker}\\Outbox + BullMQ (\texttt{:4000})};
+    \node[srv, minimum width=3.3cm] (m3) at (6.0, -2.5) {\textbf{M3 Assessment}\\Bun + ElysiaJS (\texttt{:4003})};
+    \node[srv, minimum width=3.8cm] (m4) at (12.1, -2.5) {\textbf{M4 RAG Tutor}\\Gemini + pgvector (\texttt{:4004})};
+
+    % Row 3: Isolated Sandbox & M3/M6 Data Store
+    \node[sbx, minimum width=3.9cm] (sandbox) at (0, -4.6) {\textbf{Isolated Sandbox}\\Python 3 / C++20 (\texttt{--network none})};
+    \node[store, minimum width=3.6cm] (redis) at (6.0, -4.6) {\textbf{PostgreSQL \& Redis}\\M3/M6 Tables \& Queue};
+
+    % Edges
+    \draw[biarr] (m5.east) -- node[above=2pt, align=center, font=\scriptsize]{HTTPS /\\Cookie} (m1m2.west);
+    \draw[arr] (m1m2.east) -- (pg1.west);
+    \draw[biarr] (m1m2.south) -- node[left=2pt, font=\scriptsize]{Proxy + JWKS} (m3.north);
+    \draw[biarr] (m1m2.south east) -- node[above=1pt, sloped, font=\scriptsize]{Proxy + Materials} (m4.north west);
+    \draw[arr] (m4.north) -- (pg1.south);
+    \draw[biarr] (m3.west) -- node[above=2pt, align=center, font=\scriptsize]{Submit /\\Callback} (m6.east);
+    \draw[arr] (m3.south) -- (redis.north);
+    \draw[arr] (m6.south east) -- (redis.north west);
+    \draw[arr] (m6.south) -- node[left=2pt, font=\scriptsize]{Spawn \& Limits} (sandbox.north);
+  \end{tikzpicture}%
+  }
+  \caption{LurnKode Integrated Runtime Architecture over \texttt{lurnkode-network}}
+  \label{fig:arch}
+\end{figure}
+
+\subsection{Technology Stack and Key Engineering Trade-offs}
+Table~\ref{tab:tradeoffs} summarizes the core stack choices and architectural trade-offs validated during implementation.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Technology Choices and Architectural Trade-offs}
+  \label{tab:tradeoffs}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{0.23\textwidth} >{\raggedright\arraybackslash}p{0.27\textwidth} >{\raggedright\arraybackslash}X @{}}
+    \toprule
+    \textbf{Decision Area} & \textbf{Chosen Design} & \textbf{Rationale and Trade-off} \\
+    \midrule
+    Runtime \& API Framework & Bun 1.3/1.4 + ElysiaJS + TypeBox/Zod & Sub-second startup, native \texttt{Bun.password} Argon2id hashing, and strict schema validation; requires discipline around Bun-specific APIs in CI. \\
+    Service Topology & Co-located M1+M2; standalone M3, M4, M6 & Co-locating M1/M2 avoids network hops on high-frequency catalog/auth joins, while isolating M3, M4, and M6 bounds LLM latency and untrusted code execution blasts. \\
+    JWT \& Session Strategy & RS256 JWT (15m) + Opaque Refresh Token (7d) & Asymmetric JWKS allows M3/M4 to verify tokens locally without sharing signing secrets; SHA-256 hashed refresh families enable instant theft/reuse revocation at the cost of a 15-minute stateless role-change window. \\
+    Progress Tracking (M2) & Monotonic \texttt{last\_accessed\_lesson\_id} + derived \texttt{nextLessonId} & Guarantees sequential curriculum unlocking with zero join amplification, trading off non-linear lesson un-completion toggles. \\
+    Moderation Storage (M2) & Polymorphic \texttt{content\_reports} (\texttt{target\_type}, \texttt{target\_id}) & Unified admin moderation queue across courses, lessons, and discussions; trades database-level foreign keys for service-layer target validation. \\
+    Code Judging Delivery & Transactional Outbox + BullMQ + REST Callback & Eliminates PostgreSQL/Redis dual-write loss and decouples M3 request latency from compilation spikes (up to 41s on 0.1 vCPU), requiring idempotent callback consumers. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Data Model and Service Ownership Boundaries}
+Data ownership follows strict service boundaries: even when sharing a single PostgreSQL instance in constrained cloud environments (\texttt{render.yaml}), cross-service references use logical UUIDs rather than cross-boundary SQL foreign keys. Table~\ref{tab:datamodel} details the finalized relational schema across all domains.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Service-Scoped Data Model and Relational Entities}
+  \label{tab:datamodel}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{} l >{\raggedright\arraybackslash}p{0.28\textwidth} >{\raggedright\arraybackslash}X @{}}
+    \toprule
+    \textbf{Owner} & \textbf{Tables / Schemas} & \textbf{Key Attributes, Constraints and Relationships} \\
+    \midrule
+    M1 Identity & \texttt{users}, \texttt{refresh\_sessions} & \texttt{users(id, email UNIQUE, password\_hash, role, status)}; \texttt{refresh\_sessions(family\_id, token\_hash, consumed\_at, revoked\_at)} with advisory lock \texttt{641907321} protecting the last active Admin. \\
+    M2 Learning & \texttt{instructors}, \texttt{learners}, \texttt{categories}, \texttt{courses}, \texttt{chapters}, \texttt{lessons}, \texttt{materials}, \texttt{enrollments}, \texttt{discussions}, \texttt{notifications}, \texttt{content\_reports} & Specialization tables \texttt{instructors(id)} and \texttt{learners(id)} reference \texttt{users(id)}; hierarchical cascade \texttt{courses(prerequisites) $\rightarrow$ chapters $\rightarrow$ lessons $\rightarrow$ materials(type, is\_rag\_source)}; \texttt{enrollments UNIQUE(learner\_id, course\_id)}; self-referencing \texttt{discussions(parent\_id)}. \\
+    M3 Assessment & \texttt{assessments}, \texttt{assessment\_items}, \texttt{attempts}, \texttt{answers}, \texttt{code\_submissions} & Logical \texttt{course\_id}, \texttt{lesson\_id}, \texttt{user\_id}; \texttt{assessment\_items(type: mcq|programming, mcq\_payload, programming\_payload)}; \texttt{attempts(started\_at, score, max\_score)} enforcing server-side anti-cheat timers and \texttt{max\_attempts}. \\
+    M4 RAG & \texttt{m4\_rag} schema: sources, chunks (\texttt{vector(768)}), conversations, messages & Stores versioned Markdown chunks with \texttt{pgvector} HNSW/cosine index, validated citation spans, learner chat history, and helpfulness feedback. \\
+    M6 Judge & \texttt{judge\_submissions}, \texttt{judge\_payload\_snapshots}, \texttt{judge\_results}, \texttt{judge\_outbox}, \texttt{judge\_events} & Unique \texttt{client\_submission\_id} and \texttt{(caller\_id, idempotency\_key)}; separates immutable test-case snapshots from outbox state (\texttt{pending|delivered|dead}) and technical audit events. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \subsection{Core API Contracts and Cross-Module Integration}
-\textit{[TODO: Summarize the REST API boundaries, JWT/JWKS authentication flow, \texttt{INTERNAL\_SERVICE\_KEY} protection, M2--M3 enrollment/ownership verification, M2--M4 RAG material export, and M3--M6 idempotent judge submission/callback contracts.]}
+All public REST endpoints return a uniform JSON envelope \texttt{\{success, data, meta?\}} or \texttt{\{success: false, error: \{code, message, details?\}\}}. Cross-service integration relies on four explicit contracts:
+\begin{enumerate}
+  \item \textbf{Identity \& Gateway Contract (M1 $\rightarrow$ M2/M3/M4/M5):} M1 signs RS256 access tokens containing \texttt{sub}, \texttt{role} (\texttt{Admin|Instructor|Learner}), \texttt{iss}, \texttt{aud}, and \texttt{jti}. Public keys are cached via \texttt{GET /.well-known/jwks.json}. Gateway routes \texttt{/api/v1/assessments/*} and \texttt{/api/v1/rag/*} reject external \texttt{/internal/*} paths with \texttt{403} and strip spoofed identity headers.
+  \item \textbf{Enrollment \& Material Export Contract (M2 $\leftarrow$ M3/M4):} Protected by constant-time SHA-256 verification of \texttt{X-Internal-Service-Key}. M4 fetches eligible RAG materials from \texttt{GET /api/v1/internal/rag/materials}; M3 verifies learner enrollment and course ownership against M2 before starting attempts.
+  \item \textbf{Idempotent Code Judging Contract (M3 $\leftrightarrow$ M6):} M3 submits code snapshots to \texttt{POST /internal/v1/judge-submissions} using scoped service tokens (\texttt{Idempotency-Key}, \texttt{clientSubmissionId}) and receives \texttt{202 Accepted}. Upon completion, M6 dispatches results to M3's \texttt{POST /internal/v1/judge-results} callback with exponential backoff and a stable \texttt{eventId}.
+  \item \textbf{Technical Integrity Events Contract (M6 $\rightarrow$ M1):} M1 exposes \texttt{POST} \path{/internal/v1/integrity-events} (idempotent on \texttt{eventId}, rejecting sensitive metadata keys such as \texttt{sourceCode} or \texttt{token}) and \texttt{GET} \path{/api/v1/admin/integrity-events} for administrator review.
+\end{enumerate}
 
 \subsection{Role-Based UI/UX Implementation}
-\textit{[TODO: Present final UI screenshots and key UX decisions for Learner (Catalog, Learning Workspace, AI Tutor, Code Quiz), Instructor (Studio, Assessment Builder), and Administrator (User Management, Categories, Content Reports, Learning Stats).]}
-
-% ==============================================================================
+Implemented in Next.js 16 (App Router) and Tailwind CSS v4 across 17 compiled routes, M5 enforces role boundaries through client/server route guards and adaptive state management:
+\begin{itemize}
+  \item \textbf{Learner Workspace:} Features a paginated, category-filtered Course Catalog with prerequisite badges; a sequential Learning View combining Markdown/Video/Slide materials, threaded discussions (with \texttt{(Instructor)} badges), content reporting, an embedded Course AI Tutor panel displaying clickable source citations, and an Assessment Workspace supporting server-synchronized countdown timers (\texttt{attempt.startedAt}), \texttt{sessionStorage} draft recovery, Python/C++ code editing, and visibility-aware adaptive polling (\texttt{Still grading...} + manual refresh fallback).
+  \item \textbf{Instructor Studio:} Provides a multi-step Course Builder Dialog for curriculum/material authoring (including \texttt{isRagSource} toggles), course publication controls, and a Quiz Manager with inline validation, MCQ/programming test-case configuration (public vs.\ weighted hidden tests), and a zero-artifact Learner Preview mode.
+  \item \textbf{Administrator Console:} Centralizes user management (role promotion, account locking with session revocation, last-admin protection), CRUD over course categories, moderation resolution for \texttt{content\_reports}, and platform-wide enrollment/completion statistics.
+\end{itemize}

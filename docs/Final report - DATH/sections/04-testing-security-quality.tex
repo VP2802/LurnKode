@@ -3,32 +3,47 @@
 \section{Testing, Security and System Quality}
 
 \subsection{Testing Strategy and CI/CD Pipeline}
-\textit{[TODO: Describe the testing pyramid (unit, integration, cross-module E2E, Playwright UI smoke tests) and the GitHub Actions CI workflow covering all modules on pull requests to \texttt{develop}/\texttt{main}.]}
+LurnKode enforces a four-tier testing pyramid automated through GitHub Actions (\path{.github/workflows/ci.yml} and \path{m6-judge.yml}) on every push and pull request targeting \texttt{develop} and \texttt{main}:
+\begin{enumerate}
+  \item \textbf{Deterministic Unit Tests:} Exercise domain services, RBAC/authentication middlewares, TypeBox/Zod schemas, RAG chunking/citation validators, UI API adapters/smart-polling, and M6 sandbox/verdict logic without external network or manual \texttt{.env} files. M1's test preload harness (\texttt{apps/api/tests/setup.ts}) generates ephemeral 2048-bit RS256 key pairs automatically in CI.
+  \item \textbf{Service \& Database Integration Tests:} Validate Elysia HTTP routes (\texttt{app.handle()}), Drizzle ORM transactions, PostgreSQL advisory locks (one-time Admin bootstrap and last-admin protection), M2 sequential learning and moderation flows (\texttt{m2.test.ts}), and M6 BullMQ worker/dispatcher recovery.
+  \item \textbf{Cross-Module Contract \& E2E Tests:} Verify live M1 Gateway header injection and spoofing prevention, M2$\leftrightarrow$M4 material ingestion and pgvector retrieval, and M3$\leftrightarrow$M6 asynchronous submission/callback round-trips (\texttt{m3-m6.e2e.test.ts}).
+  \item \textbf{Playwright Browser E2E Suites:} Five end-to-end specs in \path{apps/web/lurnkode-ui/tests/e2e/} validate full Learner (catalog, sequential unlock, AI Tutor, MCQ/code quiz) and Instructor (Studio course builder, quiz authoring) workflows.
+\end{enumerate}
 
 \subsection{Automated Test Results and Coverage}
-\begin{table}[h!]
+Table~\ref{tab:tests} reports the verified automated test outcomes across all six modules. Within M1 security-critical modules, line coverage achieved \textbf{100\%} on \texttt{token.service.ts}, \texttt{authentication.ts}, \texttt{authorization.ts}, and \texttt{internal.middleware.ts}, \textbf{98.57\%} on \texttt{auth.service.ts}, \textbf{95.71\%} on \texttt{session.service.ts}, \textbf{94.51\%} on \texttt{integrity-event.service.ts}, and \textbf{94.32\%} on \texttt{user.service.ts}, exceeding the 80\% security coverage gate.
+
+\begin{table}[htbp]
   \centering
+  \small
   \caption{Automated Test Execution Summary Across Modules}
   \label{tab:tests}
-  \renewcommand{\arraystretch}{1.2}
-  \begin{tabularx}{\textwidth}{@{}l l c X@{}}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{} l >{\raggedright\arraybackslash}p{0.25\textwidth} c >{\raggedright\arraybackslash}X @{}}
     \toprule
     \textbf{Module} & \textbf{Test Suite} & \textbf{Pass / Total} & \textbf{Key Verified Scenarios} \\
     \midrule
-    M1 & Auth, Session, RBAC \& JWKS & \textit{[TBD]} & Login, token rotation, role guards \\
-    M2 & \texttt{tests/m2-learning/m2.test.ts} & 14 / 14 & Catalog, categories, prerequisites, sequential progress, notifications, reports, admin stats \\
-    M3 & Assessment \& Drizzle DB Tests & \textit{[TBD]} & Persistence, MCQ grading, callback idempotency \\
-    M4 & RAG Security \& Regression & \textit{[TBD]} & Course isolation, prompt injection, citations \\
-    M5 & UI Unit \& Playwright E2E & \textit{[TBD]} & Learner, Instructor, Admin end-to-end flows \\
-    M6 & Judge Unit, Integration \& E2E & \textit{[TBD]} & Sandbox isolation, queue retries, verdicts \\
+    M1 & Unit \& HTTP Integration (19 files) & 243 / 243 & Argon2id auth, RS256/JWKS, refresh rotation \& reuse family revocation, last-admin lock, Gateway proxy, M1-06 integrity events \\
+    M2 & Integration Suite (\path{m2.test.ts}) & 14 / 14 & Catalog filters, categories, prerequisites, sequential unlock, monotonic progress, discussions, notifications, reports, admin stats \\
+    M3 & Assessment Unit \& DB Suite & 63 / 63 & Drizzle persistence, MCQ auto-grading, server-anchored timers, attempt limits, idempotent M6 callback handling \\
+    M4 & RAG Unit \& Regression (25 files) & 106 / 106 & Markdown chunking, source versioning, course-scoped retrieval, citation quote validation, out-of-scope refusal \\
+    M5 & UI Unit + Playwright E2E & 30 / 30 + 5 E2E & Route guards, DTO adapters, visibility-aware smart polling, Learner/Instructor/Admin browser workflows (\texttt{next build} 17/17 routes) \\
+    M6 & Judge Unit + Cross-Module E2E & 101 / 101 + E2E & Docker/\texttt{prlimit} sandboxes, outbox retries, Python/C++ verdicts, OOM/fork-bomb containment, \texttt{/tmp} cleanup \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \subsection{Security Verification and Threat Model}
-\textit{[TODO: Detail Argon2id password hashing, RS256 JWT + HttpOnly refresh cookies, server-side RBAC and ownership enforcement, removal of public \texttt{instructorEmail} exposure, input validation, secret management, and Docker-socket privilege boundary mitigation.]}
+Security controls were verified against concrete application and infrastructure threats aligned with OWASP API Security guidelines~\cite{owasp}:
+\begin{itemize}
+  \item \textbf{Credential \& Session Hardening:} Passwords are hashed exclusively with Argon2id (\texttt{Bun.password}); generic \texttt{401} responses prevent account enumeration. Access JWTs use asymmetric RS256 (15\,m TTL), while 64-byte opaque refresh tokens (7\,d TTL) are transmitted via \texttt{HttpOnly; SameSite=Lax} cookies, stored as SHA-256 digests, and rotated atomically; replaying a consumed refresh token revokes the entire session family.
+  \item \textbf{RBAC, Ownership \& IDOR Prevention:} Public registration hard-codes the \texttt{Learner} role, and profile patches reject \texttt{role}/\texttt{status} mutations (\texttt{400 INVALID\_PROFILE\_FIELDS}). M2 and M3 enforce resource-level ownership (\texttt{403 NOT\_COURSE\_OWNER}) and enrollment checks; M1's Gateway strips client-supplied \texttt{X-User-*} and \texttt{X-Internal-*} headers and blocks external \texttt{/internal/*} requests. Internal service keys are verified in constant time via SHA-256 \texttt{timingSafeEqual}.
+  \item \textbf{Data Privacy \& Secret Redaction:} Public course endpoints omit \texttt{instructorEmail}; learner assessment endpoints strip \texttt{correctOptionIds} and \texttt{hiddenTestCases}; structured JSON loggers redact \texttt{password}, \texttt{token}, \texttt{cookie}, \texttt{secret}, and \texttt{databaseUrl} fields recursively; and M1-06 rejects integrity events containing source code or credentials.
+  \item \textbf{Sandbox Privilege Boundary:} Untrusted code never runs in API processes, never receives service environment variables, and never accesses the Docker socket; network access is disabled (\texttt{--network none}) in Docker mode and memory/process ceilings are enforced via \texttt{prlimit} in PaaS subprocess mode.
+\end{itemize}
 
 \subsection{Performance, Reliability, Usability and Defect Analysis}
-\textit{[TODO: Report API latency, judge queue turnaround time, responsive viewport testing (desktop/tablet/mobile), and notable defects resolved during integration.]}
+Measured on local Docker stacks, core API latencies averaged 1\,ms (\texttt{/health}), 2--4\,ms (categories and M3 assessment list), and 6--8\,ms (paginated course catalog and course detail), with full Next.js page loads under 1.0--1.2\,s. Steady-state container memory remained lightweight across all services (\texttt{lurnkode-api} $\sim$65\,MiB, \texttt{assessment} $\sim$53\,MiB, \texttt{ui} $\sim$52\,MiB, \texttt{rag} $\sim$24\,MiB, well within 512\,MiB Free Tier limits). Responsive layouts were verified across desktop, tablet, and mobile viewports with standardized English copy and zero unhandled console \texttt{403/404/500} errors.
 
-% ==============================================================================
+Integration testing surfaced and resolved several notable cross-module defects prior to release: (i) \textbf{Timer reset exploit on page refresh}, fixed by computing remaining quiz time from server \texttt{attempt.startedAt} and persisting draft MCQ selections in \texttt{sessionStorage}; (ii) \textbf{False ``Failed'' badge during heavy C++ queueing on 0.1\,vCPU}, resolved by extending adaptive polling to 60\,s with a \textit{``Still grading...''} manual refresh state and raising BullMQ \texttt{lockDuration} to 180\,s; (iii) \textbf{Foreign-key \texttt{500} error when deleting populated categories}, fixed by safely unlinking courses prior to deletion (\texttt{204}); and (iv) \textbf{Docker DNS collision between root and M6 databases}, resolved by isolating M6's internal Postgres/Redis network from \texttt{lurnkode-network}.

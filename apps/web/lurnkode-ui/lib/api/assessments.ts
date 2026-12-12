@@ -67,6 +67,16 @@ export interface LiveAssessmentAttempt {
   completedAt?: string | null;
 }
 
+export interface LiveTestCaseResult {
+  testCaseId: string;
+  visibility: "public" | "hidden";
+  status: string;
+  executionMs: number;
+  input?: string | null;
+  expectedOutput?: string | null;
+  actualOutput?: string | null;
+}
+
 export interface LiveCodeSubmissionSummary {
   id: string;
   itemId: string;
@@ -77,7 +87,9 @@ export interface LiveCodeSubmissionSummary {
   maxScore?: number;
   executionMs?: number | null;
   error?: string | null;
+  compileMessage?: string | null;
   judgeJobId?: string | null;
+  testResults?: LiveTestCaseResult[];
 }
 
 export interface LiveAttemptDetail {
@@ -346,6 +358,22 @@ export const assessmentsApi = {
         body: JSON.stringify(payload),
       },
     );
+  },
+
+  /**
+   * Instructor/Admin: Lists all learner attempts for a given assessment.
+   */
+  async listAssessmentAttempts(
+    assessmentId: string,
+  ): Promise<LiveAssessmentAttempt[]> {
+    try {
+      const res = await apiClient<LiveAssessmentAttempt[]>(
+        `${GW_PREFIX}/instructor/assessments/${encodeURIComponent(assessmentId)}/attempts`,
+      );
+      return Array.isArray(res) ? res : [];
+    } catch {
+      return [];
+    }
   },
 
   /**

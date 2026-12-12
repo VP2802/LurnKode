@@ -2,11 +2,25 @@
 % ==============================================================================
 \newpage
 \appendix
-\section{API Endpoint Summary}
-\textit{[TODO: Include the concise endpoint summary tables for M1--M6, including the M2 Handover API contract.]}
+\section{Database Migration History and Service Schema Summary}
+\begin{itemize}
+  \item \textbf{M1 \& M2 Drizzle Migrations (\path{apps/api/src/db/migrations/}):}
+    \begin{itemize}
+      \item \path{0000_salty_lady_vermin.sql}: Creates \texttt{users} (\texttt{user\_role}, \texttt{user\_status} enums) and \texttt{refresh\_sessions} with token-hash and family indexes.
+      \item \path{0001_unique_black_bolt.sql}: Creates M2 core hierarchy (\texttt{instructors}, \texttt{learners}, \texttt{courses}, \texttt{chapters}, \texttt{lessons}, \texttt{materials}, \texttt{enrollments}, \texttt{discussions}, \texttt{notifications}).
+      \item \path{0002_parallel_misty_knight.sql}: Introduces \texttt{categories} and links \path{courses.category_id} with \texttt{ON DELETE SET NULL}.
+      \item \path{0003_simple_bedlam.sql}: Adds the \path{courses.prerequisites} text column and the polymorphic \path{content_reports} moderation table.
+    \end{itemize}
+  \item \textbf{M3, M4 \& M6 Schema Bootstrap:} M3 applies Drizzle schema migrations over \texttt{assessments}, \path{assessment_items}, \texttt{attempts}, \texttt{answers}, and \path{code_submissions}; M4 initializes the isolated \texttt{m4\_rag} schema with \texttt{pgvector} (\texttt{vector(768)} HNSW index) and conversation tables (\path{0001_conversations.sql}); M6 applies idempotent DDL (\path{m6-judge/src/db/migrate.ts}) for \path{judge_submissions}, \path{judge_payload_snapshots}, \path{judge_results}, \path{judge_outbox}, and \path{judge_events}.
+\end{itemize}
 
-\section{Database Schema and EERD Reference}
-\textit{[TODO: Include the full-page EERD diagram and migration history (\texttt{0001}--\texttt{0003}).]}
-
-\section{Test Logs and CI/CD Evidence}
-\textit{[TODO: Attach screenshots/excerpts of passing CI workflows, coverage reports, and E2E test outputs.]}
+\section{CI/CD Quality Gates and Verification Commands}
+GitHub Actions workflow \texttt{lurnkode-ci} (\path{.github/workflows/ci.yml}) executes five parallel jobs on \texttt{ubuntu-24.04}: \texttt{api-m1-m2} (typecheck + unit suite with ephemeral RS256 preload), \texttt{assessment-m3} (63 tests + M6 contract), \texttt{rag-m4} (typecheck + unit suite), \texttt{web-m5} (\texttt{next build} across all 17 routes), and \texttt{judge-m6} (typecheck + 101 unit tests with coverage), complemented by \path{m6-judge.yml} running live Postgres, Redis, and Docker runner container integration tests. Full interactive API documentation for all REST endpoints is served live via OpenAPI/Swagger at \texttt{/docs}. Local verification can be reproduced via:
+\begin{verbatim}
+cd apps/api && bun run typecheck
+bun test tests/unit tests/integration --coverage
+cd ../../apps/assessment-service && bun test
+cd ../rag-service && bun run typecheck && bun test
+cd ../web/lurnkode-ui && bun test && bun run build
+cd ../../m6-judge && bun run typecheck && bun test tests/unit --coverage
+\end{verbatim}

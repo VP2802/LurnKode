@@ -153,6 +153,7 @@ export const judgeCallbackSchema = z
     error: z.string().optional().nullable(),
     executionMs: z.number().nonnegative().default(0),
     memoryKb: z.number().nonnegative().default(0),
+    compileMessage: z.string().max(4096).optional().nullable(),
     testResults: z
       .array(
         z.object({
@@ -161,6 +162,9 @@ export const judgeCallbackSchema = z
           executionMs: z.number().nonnegative().default(0),
           message: z.string().optional().nullable(),
           hidden: z.boolean().default(true),
+          input: z.string().optional().nullable(),
+          expectedOutput: z.string().optional().nullable(),
+          actualOutput: z.string().optional().nullable(),
         })
       )
       .default([]),
@@ -231,6 +235,9 @@ export const m6JudgeResultSchema = z
               visibility: z.enum(["public", "hidden"]).default("hidden"),
               verdict: z.enum(["AC", "WA", "TLE", "RTE"]),
               runtimeMs: z.number().nonnegative().default(0),
+              input: z.string().optional(),
+              expectedOutput: z.string().optional(),
+              actualOutput: z.string().optional(),
             })
           )
           .optional(),
@@ -271,19 +278,45 @@ export function fromM6JudgeResult(result: M6JudgeResult): JudgeCallbackInput {
     error: null,
     executionMs: result.metrics?.runtimeMs ?? 0,
     memoryKb: 0, // M6 does not report memory usage
-    testResults: (result.diagnostics?.tests ?? []).map((test) => ({
-      testCaseId: test.testCaseId,
-      status: test.verdict,
-      executionMs: test.runtimeMs,
-      message: null,
-      hidden: test.visibility !== "public",
-    })),
+    compileMessage: result.diagnostics?.compileMessage ?? null,
+    testResults: (result.diagnostics?.tests ?? []).map((test) => {
+      const isPublic = test.visibility === "public";
+      return {
+        testCaseId: test.testCaseId,
+        status: test.verdict,
+        executionMs: test.runtimeMs,
+        message: null,
+        hidden: !isPublic,
+        // Never keep I/O for hidden tests, even if a judge sent it by mistake.
+        input: isPublic ? (test.input ?? null) : null,
+        expectedOutput: isPublic ? (test.expectedOutput ?? null) : null,
+        actualOutput: isPublic ? (test.actualOutput ?? null) : null,
+      };
+    }),
   };
 }
+
+/**
+ * Request Schemas: Manual Assignment Submissions (instructor-graded)
+ */
+export const submitManualAssignmentSchema = z.object({
+  courseId: z.string().min(1),
+  textAnswer: z.string().max(50_000).optional().nullable(),
+  fileName: z.string().max(255).optional().nullable(),
+  fileContent: z.string().max(2_000_000).optional().nullable(),
+});
+
+export const gradeManualSubmissionSchema = z.object({
+  score: z.number().min(0),
+  maxScore: z.number().positive().optional(),
+  feedback: z.string().max(10_000).optional().nullable(),
+});
 
 export type CreateAssessmentInput = z.infer<typeof createAssessmentSchema>;
 export type CreateAssessmentItemInput = z.infer<typeof createAssessmentItemSchema>;
 export type SubmitMcqAnswerInput = z.infer<typeof submitMcqAnswerSchema>;
 export type SubmitCodeInput = z.infer<typeof submitCodeSchema>;
 export type JudgeCallbackInput = z.infer<typeof judgeCallbackSchema>;
+export type SubmitManualAssignmentInput = z.infer<typeof submitManualAssignmentSchema>;
+export type GradeManualSubmissionInput = z.infer<typeof gradeManualSubmissionSchema>;
 

@@ -161,8 +161,26 @@ describe("M6 → M3 results", () => {
       executionMs: 15,
     });
     expect(mapped.testResults).toEqual([
-      { testCaseId: "tc_1", status: "AC", executionMs: 15, message: null, hidden: false },
-      { testCaseId: "tc_2", status: "WA", executionMs: 15, message: null, hidden: true },
+      {
+        testCaseId: "tc_1",
+        status: "AC",
+        executionMs: 15,
+        message: null,
+        hidden: false,
+        input: "racecar\n",
+        expectedOutput: "True\n",
+        actualOutput: "True\n",
+      },
+      {
+        testCaseId: "tc_2",
+        status: "WA",
+        executionMs: 15,
+        message: null,
+        hidden: true,
+        input: null,
+        expectedOutput: null,
+        actualOutput: null,
+      },
     ]);
   });
 

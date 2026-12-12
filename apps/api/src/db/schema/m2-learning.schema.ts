@@ -45,6 +45,7 @@ export const courses = pgTable(
       .references(() => instructors.id),
     title: varchar('title', { length: 255 }).notNull(),
     description: text('description'),
+    thumbnailUrl: text('thumbnail_url'),
     prerequisites: text('prerequisites'),
     status: courseStatusEnum('status').default('draft').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
