@@ -164,6 +164,7 @@ function CourseBuilderModalContent({
   }>({ chapterIdx: 0, lessonIdx: 0 });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Chapter handlers
   const handleAddChapter = () => {
@@ -181,7 +182,7 @@ function CourseBuilderModalContent({
 
   const handleRemoveChapter = (chIdx: number) => {
     if (chapters.length <= 1) {
-      alert("A course must contain at least 1 chapter.");
+      setFormError("A course must contain at least 1 chapter.");
       return;
     }
     setChapters(chapters.filter((_, i) => i !== chIdx));
@@ -353,7 +354,7 @@ function CourseBuilderModalContent({
 
   const handleNextStep = () => {
     if (step === 1 && !title.trim()) {
-      alert("Please enter a course title.");
+      setFormError("Please enter a course title.");
       return;
     }
     const nextStep = Math.min(4, step + 1) as BuilderStep;
@@ -366,10 +367,11 @@ function CourseBuilderModalContent({
     targetStatus?: "draft" | "published" | "archived",
   ) => {
     if (!title.trim()) {
-      alert("Please enter a course title.");
+      setFormError("Please enter a course title.");
       setStep(1);
       return;
     }
+    setFormError(null);
 
     const finalStatus = targetStatus || status;
 
@@ -543,11 +545,11 @@ function CourseBuilderModalContent({
             </div>
             <div>
               <h2 className="text-lg font-bold text-foreground">
-                {courseId ? "Edit Course" : "Create New Course (Course Studio)"}
+                {courseId ? "Edit Course" : "Create New Course"}
               </h2>
               <p className="text-xs text-muted-foreground">
-                4-Tier Content Hierarchy: Course &rarr; Chapter &rarr; Lesson
-                &rarr; Material (RAG grounded)
+                Manage course details, chapters, lessons, and learning
+                materials.
               </p>
             </div>
           </div>
@@ -599,6 +601,15 @@ function CourseBuilderModalContent({
 
         {/* Body content per step */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
+            >
+              {formError}
+            </div>
+          )}
+
           {/* STEP 1: BASIC INFO */}
           {step === 1 && (
             <div className="space-y-4 max-w-2xl">
@@ -610,7 +621,10 @@ function CourseBuilderModalContent({
                   autoComplete="off"
                   type="text"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
                   placeholder="e.g. Advanced Object-Oriented System Design & Patterns"
                   className="w-full rounded-lg border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
@@ -656,7 +670,8 @@ function CourseBuilderModalContent({
                   </p>
                 ) : !isCategoriesLoading && categories.length === 0 ? (
                   <p className="text-[11px] text-muted-foreground">
-                    No categories available yet. Course will be saved as Uncategorized.
+                    No categories available yet. Course will be saved as
+                    Uncategorized.
                   </p>
                 ) : null}
               </div>
@@ -1233,7 +1248,9 @@ function CourseBuilderModalContent({
                   className="text-xs gap-1.5"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  <span>Save as Draft</span>
+                  <span>
+                    {courseId ? "Save as Draft / Unpublish" : "Save as Draft"}
+                  </span>
                 </Button>
 
                 <Button
@@ -1244,7 +1261,13 @@ function CourseBuilderModalContent({
                   className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>{isSubmitting ? "Saving..." : "Publish Course"}</span>
+                  <span>
+                    {isSubmitting
+                      ? "Saving..."
+                      : courseId
+                        ? "Save & Publish"
+                        : "Publish Course"}
+                  </span>
                 </Button>
               </>
             )}

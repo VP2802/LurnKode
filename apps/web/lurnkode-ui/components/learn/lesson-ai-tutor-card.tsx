@@ -20,11 +20,10 @@ import { Button } from "@/components/ui/button";
 import {
   API_ERROR_CODES,
   ApiClientError,
-  adaptBackendRagConversation,
-  adaptBackendRagMessage,
-  adaptSendRagMessageResponse,
   isRetryableApiError,
   ragApi,
+  type RagConversation as ApiRagConversation,
+  type RagMessage as ApiRagMessage,
 } from "@/lib/api";
 import type {
   RagConversation,
@@ -76,6 +75,37 @@ function formatRagErrorMessage(err: unknown): string {
   return "An unexpected error occurred while contacting AI Tutor.";
 }
 
+function toUiRagMessage(dto: ApiRagMessage): RagMessage {
+  return {
+    id: dto.id,
+    conversationId: dto.conversationId,
+    role: dto.role,
+    content: dto.content,
+    status:
+      dto.status === "answered" || dto.status === "out_of_scope"
+        ? dto.status
+        : undefined,
+    citations: (dto.citations ?? []).map((c, idx) => ({
+      id: c.chunkId || `${dto.id}-cit-${idx}`,
+      materialId: c.materialId,
+      title: c.materialTitle || c.lessonTitle || "Course Material",
+      snippet: c.excerpt || c.quote || "",
+    })),
+    createdAt: dto.createdAt ?? "",
+  };
+}
+
+function toUiRagConversation(dto: ApiRagConversation): RagConversation {
+  return {
+    id: dto.id,
+    courseId: dto.courseId,
+    title: dto.title ?? undefined,
+    messages: [],
+    createdAt: dto.createdAt ?? "",
+    updatedAt: dto.updatedAt ?? dto.createdAt ?? "",
+  };
+}
+
 export function LessonAiTutorCard({
   courseId,
   lessonId,
@@ -117,10 +147,7 @@ export function LessonAiTutorCard({
     setLastFailedPrompt(null);
 
     try {
-      const existingList = await ragApi.listConversations({
-        limit: 20,
-        offset: 0,
-      });
+      const existingList = await ragApi.listConversations();
 
       if (!isMountedRef.current) return;
 
@@ -130,26 +157,23 @@ export function LessonAiTutorCard({
 
       let activeConversation: RagConversation;
       if (matchingConversation) {
-        activeConversation = adaptBackendRagConversation(matchingConversation);
+        activeConversation = toUiRagConversation(matchingConversation);
         if (activeConversation.messages.length === 0) {
           try {
             const history = await ragApi.listMessages(activeConversation.id);
             if (!isMountedRef.current) return;
             activeConversation = {
               ...activeConversation,
-              messages: history.map(adaptBackendRagMessage),
+              messages: history.map(toUiRagMessage),
             };
           } catch {
             // Keep conversation usable even if history endpoint returns empty/404
           }
         }
       } else {
-        const created = await ragApi.createConversation({
-          courseId,
-          title: lessonTitle,
-        });
+        const created = await ragApi.createConversation(courseId, lessonTitle);
         if (!isMountedRef.current) return;
-        activeConversation = adaptBackendRagConversation(created);
+        activeConversation = toUiRagConversation(created);
       }
 
       setConversation(activeConversation);
@@ -187,12 +211,9 @@ export function LessonAiTutorCard({
     setFeedbackError(null);
 
     try {
-      const created = await ragApi.createConversation({
-        courseId,
-        title: lessonTitle,
-      });
+      const created = await ragApi.createConversation(courseId, lessonTitle);
       if (!isMountedRef.current) return;
-      const adapted = adaptBackendRagConversation(created);
+      const adapted = toUiRagConversation(created);
       setConversation(adapted);
       setMessages(adapted.messages);
     } catch (err) {
@@ -228,24 +249,12 @@ export function LessonAiTutorCard({
     setMessages((prev) => [...prev, optimisticUserMsg]);
 
     try {
-      const rawResponse = await ragApi.sendMessage(conversation.id, {
-        question: content,
-      });
+      const rawResponse = await ragApi.askQuestion(conversation.id, content);
       if (!isMountedRef.current) return;
 
-      const { userMessage, assistantMessage } =
-        adaptSendRagMessageResponse(rawResponse);
+      const assistantMessage = toUiRagMessage(rawResponse);
 
-      setMessages((prev) => {
-        const withoutOptimistic = prev.filter(
-          (m) => m.id !== optimisticUserMsg.id
-        );
-        return [
-          ...withoutOptimistic,
-          userMessage ?? optimisticUserMsg,
-          assistantMessage,
-        ];
-      });
+      setMessages((prev) => [...prev, assistantMessage]);
     } catch (err) {
       if (!isMountedRef.current) return;
       setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg.id));
@@ -270,7 +279,7 @@ export function LessonAiTutorCard({
     setFeedbackError(null);
 
     try {
-      await ragApi.submitFeedback(messageId, { rating });
+      await ragApi.sendFeedback(messageId, rating);
       if (!isMountedRef.current) return;
       setMessages((prev) =>
         prev.map((m) => (m.id === messageId ? { ...m, feedback: rating } : m))

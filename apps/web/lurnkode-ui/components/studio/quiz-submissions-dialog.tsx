@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import {
   X,
   CheckCircle2,
@@ -10,339 +10,193 @@ import {
   Search,
   ChevronDown,
   ChevronUp,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  AlertCircle,
-  Save,
-  Code2,
-  FileQuestion,
-  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  ApiClientError,
-  assessmentsApi,
-  adaptBackendAssessmentSubmission,
-} from "@/lib/api";
-import { AssessmentSubmissionSummary } from "@/types/assessment";
+import { Quiz, QuizAttempt } from "@/lib/db/schema";
+import { mockDb } from "@/lib/db/mock-db";
 
 interface QuizSubmissionsDialogProps {
-  courseId: string;
-  courseTitle: string;
-  lessonId?: string;
-  lessonTitle?: string;
+  quiz: Quiz;
   isOpen: boolean;
   onClose: () => void;
 }
 
 export function QuizSubmissionsDialog({
-  courseId,
-  courseTitle,
-  lessonId,
-  lessonTitle,
+  quiz,
   isOpen,
   onClose,
 }: QuizSubmissionsDialogProps) {
-  const [submissions, setSubmissions] = useState<AssessmentSubmissionSummary[]>(
-    []
-  );
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalItems, setTotalItems] = useState(0);
-  const [typeFilter, setTypeFilter] = useState<"all" | "mcq" | "code">("all");
+  const [selectedAttempt, setSelectedAttempt] = useState<QuizAttempt | null>(null);
   const [searchLearner, setSearchLearner] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const [selectedSubmission, setSelectedSubmission] =
-    useState<AssessmentSubmissionSummary | null>(null);
-  const [gradeScore, setGradeScore] = useState<number>(0);
-  const [gradePassed, setGradePassed] = useState<boolean>(true);
-  const [gradeFeedback, setGradeFeedback] = useState<string>("");
-  const [isSavingGrade, setIsSavingGrade] = useState(false);
-  const [gradeError, setGradeError] = useState<string | null>(null);
-
-  const limit = 10;
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    let isMounted = true;
-    async function loadSubmissions() {
-      setIsLoading(true);
-      setLoadError(null);
-
-      try {
-        const query = {
-          page,
-          limit,
-          type: typeFilter === "all" ? undefined : typeFilter,
-        };
-        const res = lessonId
-          ? await assessmentsApi.listLessonSubmissions(lessonId, query)
-          : await assessmentsApi.listCourseSubmissions(courseId, query);
-
-        if (!isMounted) return;
-
-        const adapted = (res.data ?? []).map(adaptBackendAssessmentSubmission);
-        setSubmissions(adapted);
-        setTotalItems(res.meta?.totalItems ?? adapted.length);
-        setTotalPages(Math.max(1, res.meta?.totalPages ?? 1));
-      } catch (err) {
-        if (!isMounted) return;
-        setLoadError(
-          err instanceof ApiClientError
-            ? err.message
-            : "Failed to load learner submissions."
-        );
-      } finally {
-        if (isMounted) setIsLoading(false);
-      }
-    }
-
-    void loadSubmissions();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen, courseId, lessonId, page, typeFilter, reloadKey]);
-
-  const handleSelectSubmission = useCallback(
-    (sub: AssessmentSubmissionSummary | null) => {
-      setSelectedSubmission(sub);
-      setGradeError(null);
-      if (sub) {
-        setGradeScore(sub.score);
-        setGradePassed(sub.passed);
-        setGradeFeedback(sub.feedback ?? "");
-      }
-    },
-    []
-  );
-
-  const handleSaveGrade = async () => {
-    if (!selectedSubmission) return;
-    setIsSavingGrade(true);
-    setGradeError(null);
-
-    try {
-      const updatedDto = await assessmentsApi.gradeSubmission(
-        selectedSubmission.id,
-        {
-          score: Number(gradeScore),
-          passed: gradePassed,
-          feedback: gradeFeedback.trim() || null,
-        }
-      );
-      const updated = adaptBackendAssessmentSubmission(updatedDto);
-      setSubmissions((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item))
-      );
-      setSelectedSubmission(updated);
-    } catch (err) {
-      setGradeError(
-        err instanceof ApiClientError
-          ? err.message
-          : "Failed to update submission grade."
-      );
-    } finally {
-      setIsSavingGrade(false);
-    }
-  };
 
   if (!isOpen) return null;
 
-  const filtered = submissions.filter(
-    (sub) =>
+  const stats = mockDb.getQuizStatistics(quiz.id);
+  const attempts = stats.attempts.filter(
+    (att) =>
       !searchLearner.trim() ||
-      sub.learnerName.toLowerCase().includes(searchLearner.toLowerCase()) ||
-      (sub.learnerEmail || "")
-        .toLowerCase()
-        .includes(searchLearner.toLowerCase())
+      (att.learner_name || "").toLowerCase().includes(searchLearner.toLowerCase()) ||
+      (att.learner_email || "").toLowerCase().includes(searchLearner.toLowerCase())
   );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
-      <div className="relative w-full max-w-5xl rounded-2xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-4xl rounded-2xl border bg-card text-card-foreground shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-muted/30">
+        <div className="flex items-center justify-between border-b px-6 py-4 bg-muted/30">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <Award className="size-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
+              <Award className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-foreground">
-                Student Submissions &amp; Grading
+                Sổ điểm &amp; Lịch sử nộp bài trắc nghiệm
               </h2>
               <p className="text-xs text-muted-foreground truncate max-w-md">
-                {lessonTitle
-                  ? `Lesson: ${lessonTitle}`
-                  : `Course: ${courseTitle}`}
+                Bài kiểm tra: <span className="font-semibold text-foreground">{quiz.title}</span>
               </p>
             </div>
           </div>
 
           <button
-            type="button"
             onClick={onClose}
             className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           >
-            <X className="size-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Filter & Search Bar */}
-        <div className="px-6 py-3 border-b border-border bg-background/50 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-1 min-w-[220px]">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground" />
-              <input
-                autoComplete="off"
-                type="text"
-                placeholder="Filter by learner name or email..."
-                value={searchLearner}
-                onChange={(e) => setSearchLearner(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background pl-9 pr-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
+        {/* Stats Row */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-6 border-b bg-background text-xs">
+          <div className="rounded-xl border bg-muted/20 p-3.5 space-y-1">
+            <span className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+              <Users className="h-3.5 w-3.5" /> Tổng lượt nộp
+            </span>
+            <p className="text-xl font-extrabold text-foreground">
+              {stats.totalSubmissions} lượt
+            </p>
+          </div>
 
-            <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
-              {(["all", "mcq", "code"] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => {
-                    setTypeFilter(t);
-                    setPage(1);
-                  }}
-                  className={`px-2.5 py-1 rounded-md font-medium capitalize transition-colors ${
-                    typeFilter === t
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+          <div className="rounded-xl border bg-muted/20 p-3.5 space-y-1">
+            <span className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+              <Users className="h-3.5 w-3.5" /> Học viên tham gia
+            </span>
+            <p className="text-xl font-extrabold text-foreground">
+              {stats.uniqueLearners} người
+            </p>
+          </div>
+
+          <div className="rounded-xl border bg-muted/20 p-3.5 space-y-1">
+            <span className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+              <Award className="h-3.5 w-3.5" /> Điểm trung bình
+            </span>
+            <p className="text-xl font-extrabold text-foreground">
+              {stats.avgScore} đ
+            </p>
+          </div>
+
+          <div className="rounded-xl border bg-muted/20 p-3.5 space-y-1">
+            <span className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Tỷ lệ Đạt
+            </span>
+            <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
+              {stats.passRate}%
+            </p>
+          </div>
+        </div>
+
+        {/* Search & Filter */}
+        <div className="px-6 py-3 border-b bg-background/50 flex items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="Tìm theo tên học viên hoặc email..."
+              value={searchLearner}
+              onChange={(e) => setSearchLearner(e.target.value)}
+              className="w-full rounded-lg border bg-background pl-9 pr-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
           </div>
 
           <span className="text-xs text-muted-foreground">
-            Total <strong className="text-foreground">{totalItems}</strong>{" "}
-            submissions
+            Hiển thị <strong className="text-foreground">{attempts.length}</strong> bài nộp
           </span>
         </div>
 
-        {/* Body */}
+        {/* Submissions Table / Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          {isLoading ? (
-            <div className="py-12 text-center space-y-2">
-              <Loader2 className="size-6 animate-spin text-primary mx-auto" />
-              <p className="text-xs text-muted-foreground">
-                Loading submissions...
-              </p>
-            </div>
-          ) : loadError ? (
-            <div
-              role="alert"
-              className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-center space-y-3"
-            >
-              <AlertCircle className="size-7 text-destructive mx-auto" />
-              <p className="text-xs text-destructive">{loadError}</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setReloadKey((k) => k + 1)}
-                className="gap-1.5"
-              >
-                <RefreshCw className="size-3.5" />
-                <span>Retry</span>
-              </Button>
-            </div>
-          ) : filtered.length === 0 ? (
+          {attempts.length === 0 ? (
             <div className="py-12 text-center text-xs text-muted-foreground space-y-2">
-              <Users className="size-8 mx-auto text-muted-foreground/60" />
-              <p>No submissions found matching the current filters.</p>
+              <Users className="h-8 w-8 mx-auto text-muted-foreground/60" />
+              <p>Chưa có lượt làm bài nào phù hợp.</p>
             </div>
           ) : (
-            <div className="rounded-xl border border-border overflow-x-auto">
+            <div className="rounded-xl border overflow-hidden">
               <table className="w-full text-left text-xs">
-                <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px] font-semibold">
+                <thead className="bg-muted/50 border-b text-muted-foreground uppercase text-[10px] font-semibold">
                   <tr>
-                    <th className="px-4 py-3">Learner</th>
-                    <th className="px-4 py-3">Type / Lesson</th>
-                    <th className="px-4 py-3">Submitted</th>
-                    <th className="px-4 py-3">Score</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Action</th>
+                    <th className="px-4 py-3">Học viên</th>
+                    <th className="px-4 py-3">Ngày nộp</th>
+                    <th className="px-4 py-3">Thời gian làm</th>
+                    <th className="px-4 py-3">Điểm số</th>
+                    <th className="px-4 py-3">Kết quả</th>
+                    <th className="px-4 py-3 text-right">Hành động</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
-                  {filtered.map((sub) => {
-                    const isExpanded = selectedSubmission?.id === sub.id;
+                <tbody className="divide-y">
+                  {attempts.map((att) => {
+                    const isExpanded = selectedAttempt?.id === att.id;
                     return (
-                      <tr
-                        key={sub.id}
-                        className="hover:bg-muted/20 transition-colors"
-                      >
+                      <tr key={att.id} className="hover:bg-muted/20 transition-colors">
                         <td className="px-4 py-3">
                           <div className="font-semibold text-foreground">
-                            {sub.learnerName}
+                            {att.learner_name || "Learner"}
                           </div>
-                          {sub.learnerEmail && (
-                            <div className="text-[11px] text-muted-foreground font-mono">
-                              {sub.learnerEmail}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1.5 font-medium text-foreground">
-                            {sub.type === "code" ? (
-                              <Code2 className="size-3.5 text-primary shrink-0" />
-                            ) : (
-                              <FileQuestion className="size-3.5 text-primary shrink-0" />
-                            )}
-                            <span className="uppercase text-[10px] font-bold">
-                              {sub.type}
-                            </span>
-                            {sub.language && (
-                              <span className="font-mono text-[10px] text-muted-foreground">
-                                ({sub.language})
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">
-                            {sub.lessonTitle}
+                          <div className="text-[11px] text-muted-foreground font-mono">
+                            {att.learner_email || "learner@lurnkode.edu"}
                           </div>
                         </td>
 
                         <td className="px-4 py-3 text-muted-foreground">
-                          {new Date(sub.submittedAt).toLocaleString()}
+                          {new Date(att.submitted_at).toLocaleDateString("vi-VN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                          })}
                         </td>
 
-                        <td className="px-4 py-3 font-mono font-bold text-foreground">
-                          {sub.score} / {sub.maxScore}
+                        <td className="px-4 py-3 text-muted-foreground font-mono">
+                          {att.time_spent_seconds
+                            ? `${Math.floor(att.time_spent_seconds / 60)}p ${
+                                att.time_spent_seconds % 60
+                              }s`
+                            : "N/A"}
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <span className="font-bold text-foreground">
+                            {att.score} / {att.max_score}
+                          </span>{" "}
+                          <span className="text-muted-foreground">({att.percentage}%)</span>
                         </td>
 
                         <td className="px-4 py-3">
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                              sub.passed
-                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                                : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                              att.passed
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
                             }`}
                           >
-                            {sub.passed ? (
+                            {att.passed ? (
                               <>
-                                <CheckCircle2 className="size-3" /> Passed
+                                <CheckCircle2 className="h-3 w-3" /> Đạt
                               </>
                             ) : (
                               <>
-                                <XCircle className="size-3" /> Failed
+                                <XCircle className="h-3 w-3" /> Chưa đạt
                               </>
                             )}
                           </span>
@@ -350,19 +204,18 @@ export function QuizSubmissionsDialog({
 
                         <td className="px-4 py-3 text-right">
                           <Button
-                            type="button"
                             variant="ghost"
                             size="xs"
                             onClick={() =>
-                              handleSelectSubmission(isExpanded ? null : sub)
+                              setSelectedAttempt(isExpanded ? null : att)
                             }
                             className="gap-1 text-xs"
                           >
-                            <span>{isExpanded ? "Close" : "Inspect"}</span>
+                            <span>{isExpanded ? "Đóng" : "Xem bài"}</span>
                             {isExpanded ? (
-                              <ChevronUp className="size-3" />
+                              <ChevronUp className="h-3 w-3" />
                             ) : (
-                              <ChevronDown className="size-3" />
+                              <ChevronDown className="h-3 w-3" />
                             )}
                           </Button>
                         </td>
@@ -374,203 +227,89 @@ export function QuizSubmissionsDialog({
             </div>
           )}
 
-          {/* Selected Submission Detail & Manual Grading */}
-          {selectedSubmission && (
+          {/* Expanded Detail View for Selected Attempt */}
+          {selectedAttempt && (
             <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-primary/20 pb-3">
                 <h4 className="text-sm font-bold text-foreground">
-                  Submission Details —{" "}
-                  <span className="text-primary">
-                    {selectedSubmission.learnerName}
-                  </span>
+                  Chi tiết bài làm của:{" "}
+                  <span className="text-primary">{selectedAttempt.learner_name}</span> (
+                  {selectedAttempt.score}/{selectedAttempt.max_score} điểm -{" "}
+                  {selectedAttempt.passed ? "Đạt" : "Chưa đạt"})
                 </h4>
                 <Button
-                  type="button"
                   variant="ghost"
                   size="xs"
-                  onClick={() => handleSelectSubmission(null)}
+                  onClick={() => setSelectedAttempt(null)}
                 >
-                  <X className="size-3.5" />
+                  <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
 
-              {selectedSubmission.type === "code" && (
-                <div className="space-y-3">
-                  {selectedSubmission.sourceCode && (
-                    <div className="space-y-1">
-                      <span className="text-xs font-semibold text-foreground">
-                        Submitted Source Code ({selectedSubmission.language})
-                      </span>
-                      <pre className="rounded-lg border border-border bg-zinc-950 text-zinc-100 p-3 text-[11px] font-mono overflow-x-auto max-h-60">
-                        {selectedSubmission.sourceCode}
-                      </pre>
-                    </div>
-                  )}
-
-                  {selectedSubmission.testCaseResults.length > 0 && (
-                    <div className="space-y-1.5">
-                      <span className="text-xs font-semibold text-foreground">
-                        Sandbox Test Case Results
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {selectedSubmission.testCaseResults.map((tc, idx) => (
-                          <div
-                            key={tc.testCaseId || idx}
-                            className={`rounded-md border p-2 text-[11px] flex items-center justify-between ${
-                              tc.passed
-                                ? "border-emerald-500/30 bg-emerald-500/10"
-                                : "border-rose-500/30 bg-rose-500/10"
-                            }`}
-                          >
-                            <span className="font-medium text-foreground">
-                              Test #{idx + 1} {tc.isHidden ? "(Hidden)" : ""}
-                            </span>
-                            <span className="font-mono text-muted-foreground">
-                              {tc.status}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {selectedSubmission.type === "mcq" &&
-                selectedSubmission.quizAnswers.length > 0 && (
-                  <div className="space-y-2">
-                    <span className="text-xs font-semibold text-foreground">
-                      MCQ Answers Breakdown
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {selectedSubmission.quizAnswers.map((ans, idx) => (
-                        <div
-                          key={ans.questionId || idx}
-                          className={`rounded-md border p-2.5 text-xs flex items-center justify-between ${
-                            ans.isCorrect
-                              ? "border-emerald-500/30 bg-emerald-500/10"
-                              : "border-rose-500/30 bg-rose-500/10"
+              <div className="space-y-3">
+                {quiz.questions.map((q, idx) => {
+                  const fb = selectedAttempt.feedback.find(
+                    (f) => f.question_id === q.id
+                  );
+                  const isCorrect = fb?.is_correct ?? false;
+                  return (
+                    <div
+                      key={q.id}
+                      className="rounded-lg border bg-background p-3.5 space-y-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-foreground">
+                          Câu {idx + 1}: {q.prompt}
+                        </span>
+                        <span
+                          className={`font-bold ${
+                            isCorrect ? "text-emerald-600" : "text-rose-600"
                           }`}
                         >
-                          <span className="font-medium text-foreground">
-                            Question #{idx + 1}: Option{" "}
-                            {String.fromCharCode(65 + ans.selectedOptionIndex)}
-                          </span>
-                          <span className="font-mono text-[11px]">
-                            {ans.isCorrect ? "Correct" : "Incorrect"} (
-                            {ans.pointsEarned} pts)
-                          </span>
-                        </div>
-                      ))}
+                          {fb?.points_earned ?? 0} / {q.points} đ
+                        </span>
+                      </div>
+
+                      <div className="space-y-1 pl-4 pt-1">
+                        {q.options.map((opt) => {
+                          const isChosen = (fb?.user_answers || []).includes(opt.id);
+                          const isRight = opt.is_correct;
+                          return (
+                            <div
+                              key={opt.id}
+                              className={`flex items-center justify-between p-1.5 rounded ${
+                                isRight
+                                  ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 font-medium"
+                                  : isChosen
+                                  ? "bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 line-through"
+                                  : "text-muted-foreground"
+                              }`}
+                            >
+                              <span>{opt.text}</span>
+                              <span className="text-[10px]">
+                                {isRight && "(Đáp án đúng)"}{" "}
+                                {isChosen && "(Học viên chọn)"}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
-
-              {/* Manual Grade / Feedback Form */}
-              <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-                <h5 className="text-xs font-bold text-foreground">
-                  Instructor Grade &amp; Feedback
-                </h5>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-muted-foreground">
-                      Score (max {selectedSubmission.maxScore})
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={selectedSubmission.maxScore}
-                      value={gradeScore}
-                      onChange={(e) => setGradeScore(Number(e.target.value))}
-                      className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-muted-foreground">
-                      Outcome
-                    </label>
-                    <select
-                      value={gradePassed ? "passed" : "failed"}
-                      onChange={(e) =>
-                        setGradePassed(e.target.value === "passed")
-                      }
-                      className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
-                    >
-                      <option value="passed">Passed</option>
-                      <option value="failed">Failed</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1 sm:col-span-3">
-                    <label className="text-[11px] font-semibold text-muted-foreground">
-                      Feedback
-                    </label>
-                    <input
-                      type="text"
-                      value={gradeFeedback}
-                      onChange={(e) => setGradeFeedback(e.target.value)}
-                      placeholder="Optional feedback for learner..."
-                      className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground"
-                    />
-                  </div>
-                </div>
-
-                {gradeError && (
-                  <p className="text-xs text-destructive">{gradeError}</p>
-                )}
-
-                <div className="flex justify-end">
-                  <Button
-                    type="button"
-                    size="xs"
-                    onClick={handleSaveGrade}
-                    disabled={isSavingGrade}
-                    className="gap-1.5"
-                  >
-                    {isSavingGrade ? (
-                      <Loader2 className="size-3 animate-spin" />
-                    ) : (
-                      <Save className="size-3" />
-                    )}
-                    <span>Save Grade</span>
-                  </Button>
-                </div>
+                  );
+                })}
               </div>
             </div>
           )}
         </div>
 
-        {/* Pagination Footer */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-border px-6 py-3 bg-muted/20 text-xs">
-            <span className="text-muted-foreground">
-              Page <strong className="text-foreground">{page}</strong> of{" "}
-              <strong className="text-foreground">{totalPages}</strong>
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={page <= 1 || isLoading}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className="size-3.5" />
-                <span>Prev</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={page >= totalPages || isLoading}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                <span>Next</span>
-                <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
-        )}
+        {/* Footer */}
+        <div className="flex items-center justify-end border-t px-6 py-4 bg-muted/20">
+          <Button size="sm" onClick={onClose} className="text-xs">
+            Đóng
+          </Button>
+        </div>
       </div>
     </div>
   );
 }
+

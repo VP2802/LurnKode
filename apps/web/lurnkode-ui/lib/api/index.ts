@@ -12,3 +12,4 @@ export * from "./reports";
 export * from "./admin";
 export * from "./adapters";
 export * from "./assessments";
+export * from "./rag";

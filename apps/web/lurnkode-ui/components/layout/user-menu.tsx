@@ -68,7 +68,7 @@ export function UserMenu() {
   const handleLogout = async () => {
     setIsOpen(false);
     await logout();
-    router.replace("/auth/login");
+    window.location.assign("/auth/login");
   };
 
   const isInstructor = user.role === "Instructor";
@@ -93,17 +93,17 @@ export function UserMenu() {
           {getInitials(user.fullName || "User")}
         </div>
 
-        <div className="flex flex-col items-start text-left leading-tight">
-          <span className="text-xs font-semibold text-foreground max-w-[120px] truncate">
+        <div className="flex flex-col items-start text-left leading-tight gap-0.5">
+          <span className="text-xs font-semibold text-foreground max-w-[140px] truncate">
             {user.fullName}
           </span>
           <span
-            className={`text-[10px] font-medium ${
+            className={`inline-flex items-center rounded-full px-1.5 py-0.25 text-[9px] font-semibold uppercase tracking-wide ${
               isInstructor
-                ? "text-purple-600 dark:text-purple-400"
+                ? "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
                 : isAdmin
-                ? "text-amber-600 dark:text-amber-400"
-                : "text-blue-600 dark:text-blue-400"
+                ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                : "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
             }`}
           >
             {user.role}

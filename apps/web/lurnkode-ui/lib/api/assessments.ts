@@ -1,269 +1,362 @@
-import { apiClient, apiClientWithMeta } from "./client";
-import {
-  ApiMeta,
-  BackendAssessmentSubmission,
-  BackendCodeSubmission,
-  BackendCodingAssignment,
-  BackendCodingTestCase,
-  BackendJudgeJob,
-  BackendLessonQuiz,
-  BackendQuizAttempt,
-  BackendQuizQuestion,
-  CreateCodingAssignmentPayload,
-  CreateCodingTestCasePayload,
-  CreateQuizQuestionPayload,
-  GradeSubmissionPayload,
-  ListSubmissionsQuery,
-  SubmitCodePayload,
-  SubmitQuizPayload,
-  UpdateCodingAssignmentPayload,
-  UpdateCodingTestCasePayload,
-  UpdateQuizQuestionPayload,
-} from "./types";
-
 /**
- * M3 (Assessment / MCQ) & M6 (Code Judge / Docker Sandbox) API client
+ * @file lib/api/assessments.ts
+ * @description Client adapter connecting LurnKode Web UI (M5) with M3 Assessment Microservice
+ * through the M1 API Gateway (`/api/backend/api/v1/assessments/*`) using real M1 Bearer JWTs.
  */
+
+import { apiClient } from "./client";
+
+export interface LiveAssessmentOption {
+  id: string;
+  text: string;
+}
+
+export interface LiveAssessmentItem {
+  id: string;
+  assessmentId: string;
+  type: "mcq" | "programming";
+  title: string;
+  prompt: string;
+  points: number;
+  sortOrder: number;
+  difficulty?: "easy" | "medium" | "hard";
+  tags?: string[];
+  mcqPayload?: {
+    mcqType: "single" | "multiple";
+    options: LiveAssessmentOption[];
+  };
+  programmingPayload?: {
+    language: string;
+    starterCode?: string;
+    limits: { cpu: number; memoryMb: number; timeoutMs: number };
+    sampleTestCases?: Array<{
+      id: string;
+      input: string;
+      expectedOutput: string;
+    }>;
+  };
+}
+
+export interface LiveAssessmentSummary {
+  id: string;
+  courseId: string;
+  title: string;
+  description?: string;
+  status?: string;
+  maxAttempts?: number;
+  timeLimitSec?: number;
+  createdAt?: string;
+  items?: LiveAssessmentItem[];
+}
+
+export interface LiveAssessmentAttempt {
+  id: string;
+  assessmentId: string;
+  userId: string;
+  status:
+    | "in_progress"
+    | "submitted"
+    | "grading"
+    | "completed"
+    | "failed"
+    | "abandoned";
+  score: number;
+  maxScore: number;
+  startedAt: string;
+  submittedAt?: string | null;
+  completedAt?: string | null;
+}
+
+export interface LiveCodeSubmissionSummary {
+  id: string;
+  itemId: string;
+  language: string;
+  status: string;
+  finalStatus?: string | null;
+  score?: number;
+  maxScore?: number;
+  executionMs?: number | null;
+  error?: string | null;
+  judgeJobId?: string | null;
+}
+
+export interface LiveAttemptDetail {
+  attempt: LiveAssessmentAttempt;
+  answers?: Array<{
+    itemId: string;
+    selectedOptionIds: string[];
+    pointsAwarded?: number;
+    score?: number;
+    isCorrect?: boolean;
+  }>;
+  codeSubmissions?: LiveCodeSubmissionSummary[];
+  submissions?: LiveCodeSubmissionSummary[];
+}
+
+export interface StartAttemptResponse {
+  attempt: LiveAssessmentAttempt;
+  items: LiveAssessmentItem[];
+}
+
+export interface SubmitMcqResponse {
+  attemptId?: string;
+  itemId: string;
+  selectedOptionIds?: string[];
+  score?: number;
+  pointsAwarded?: number;
+  maxScore?: number;
+  status?: "correct" | "incorrect";
+  isCorrect?: boolean;
+}
+
+export interface SubmitCodeResponse {
+  id: string;
+  attemptId: string;
+  itemId: string;
+  language: string;
+  sourceCode?: string;
+  status: "queued" | "grading" | "completed" | "failed";
+  score?: number;
+  maxScore?: number;
+  finalStatus?: string | null;
+  judgeJobId?: string | null;
+}
+
+export interface CreateAssessmentPayload {
+  courseId: string;
+  title: string;
+  description?: string;
+  maxAttempts?: number;
+  timeLimitSec?: number;
+}
+
+export type AddAssessmentItemPayload =
+  | {
+      type: "mcq";
+      title: string;
+      prompt: string;
+      points: number;
+      sortOrder: number;
+      mcqPayload: {
+        mcqType: "single" | "multiple";
+        options: Array<{ id: string; text: string }>;
+        correctOptionIds: string[];
+      };
+    }
+  | {
+      type: "programming";
+      title: string;
+      prompt: string;
+      points: number;
+      sortOrder: number;
+      programmingPayload: {
+        language: "python" | "cpp";
+        starterCode?: string;
+        limits: { cpu: number; memoryMb: number; timeoutMs: number };
+        hiddenTestCases: Array<{
+          id: string;
+          input: string;
+          expectedOutput: string;
+          hidden: boolean;
+          weight: number;
+        }>;
+      };
+    };
+
+const GW_PREFIX = "/api/v1/assessments";
+
 export const assessmentsApi = {
-  // -----------------------------------------------------------
-  // MCQ Quiz (Learner & Instructor)
-  // -----------------------------------------------------------
-  getLessonQuiz(lessonId: string): Promise<BackendLessonQuiz> {
-    return apiClient<BackendLessonQuiz>(`/api/v1/lessons/${lessonId}/quiz`);
+  /**
+   * Lists all assessments for a given course ID via M1 Gateway.
+   */
+  async listByCourse(courseId: string): Promise<LiveAssessmentSummary[]> {
+    try {
+      const list = await apiClient<LiveAssessmentSummary[]>(
+        `${GW_PREFIX}/learner/assessments/course/${encodeURIComponent(courseId)}`,
+      );
+      return Array.isArray(list) ? list : [];
+    } catch (err) {
+      console.warn(
+        "[assessmentsApi.listByCourse] Failed to reach M3 via M1 Gateway:",
+        err,
+      );
+      return [];
+    }
   },
 
-  listQuizQuestions(lessonId: string): Promise<BackendQuizQuestion[]> {
-    return apiClient<BackendQuizQuestion[]>(
-      `/api/v1/lessons/${lessonId}/quiz/questions`
+  /**
+   * Fetches published assessments for a given course ID via M1 Gateway.
+   */
+  async getByCourse(courseId: string): Promise<LiveAssessmentSummary | null> {
+    const list = await this.listByCourse(courseId);
+    if (list.length === 0) return null;
+    const published = list.filter((a) => !a.status || a.status === "published");
+    return published[published.length - 1] ?? list[list.length - 1] ?? null;
+  },
+
+  /**
+   * Fetches sanitized assessment metadata + items for learner preview.
+   */
+  async getAssessment(
+    assessmentId: string,
+  ): Promise<LiveAssessmentSummary | null> {
+    try {
+      return await apiClient<LiveAssessmentSummary>(
+        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}`,
+      );
+    } catch (err) {
+      console.warn("[assessmentsApi.getAssessment] Failed:", err);
+      return null;
+    }
+  },
+
+  /**
+   * Retrieves an existing in_progress attempt for the learner so the UI can resume after reload.
+   */
+  async getActiveAttempt(
+    assessmentId: string,
+  ): Promise<StartAttemptResponse | null> {
+    try {
+      return await apiClient<StartAttemptResponse | null>(
+        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}/active-attempt`,
+      );
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Starts a new attempt for a published assessment, or resumes an existing in_progress attempt cleanly.
+   */
+  async startAttempt(assessmentId: string): Promise<StartAttemptResponse> {
+    const existing = await this.getActiveAttempt(assessmentId);
+    if (existing && existing.attempt) {
+      return existing;
+    }
+    try {
+      return await apiClient<StartAttemptResponse>(
+        `${GW_PREFIX}/learner/assessments/${encodeURIComponent(assessmentId)}/attempts`,
+        { method: "POST", body: JSON.stringify({}) },
+      );
+    } catch (err) {
+      const statusCode =
+        typeof err === "object" && err !== null && "statusCode" in err
+          ? (err as { statusCode?: number }).statusCode
+          : undefined;
+      if (statusCode === 409) {
+        const active = await this.getActiveAttempt(assessmentId);
+        if (active && active.attempt) return active;
+      }
+      throw err;
+    }
+  },
+
+  /**
+   * Retrieves attempt status, MCQ answers, and async M6 code submission verdicts.
+   */
+  async getAttempt(attemptId: string): Promise<LiveAttemptDetail> {
+    const raw = await apiClient<
+      | LiveAttemptDetail
+      | (LiveAssessmentAttempt & {
+          answers?: LiveAttemptDetail["answers"];
+          codeSubmissions?: LiveCodeSubmissionSummary[];
+          submissions?: LiveCodeSubmissionSummary[];
+        })
+    >(`${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}`);
+    if ("attempt" in raw && raw.attempt) return raw;
+    return {
+      attempt: raw as LiveAssessmentAttempt,
+      answers: raw.answers,
+      codeSubmissions: raw.codeSubmissions ?? raw.submissions,
+      submissions: raw.submissions ?? raw.codeSubmissions,
+    };
+  },
+
+  /**
+   * Submits an answer for an MCQ question and gets instant grading.
+   */
+  async submitMcq(
+    attemptId: string,
+    itemId: string,
+    selectedOptionIds: string[],
+  ): Promise<SubmitMcqResponse> {
+    return apiClient<SubmitMcqResponse>(
+      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/answers`,
+      {
+        method: "POST",
+        body: JSON.stringify({ itemId, selectedOptionIds }),
+      },
     );
   },
 
-  createQuizQuestion(
-    lessonId: string,
-    payload: CreateQuizQuestionPayload
-  ): Promise<BackendQuizQuestion> {
-    return apiClient<BackendQuizQuestion>(
-      `/api/v1/lessons/${lessonId}/quiz/questions`,
+  /**
+   * Submits code for asynchronous grading by the M6 Judge worker.
+   */
+  async submitCode(
+    attemptId: string,
+    itemId: string,
+    language: string,
+    sourceCode: string,
+  ): Promise<SubmitCodeResponse> {
+    return apiClient<SubmitCodeResponse>(
+      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/code-submissions`,
+      {
+        method: "POST",
+        body: JSON.stringify({ itemId, language, sourceCode }),
+      },
+    );
+  },
+
+  /**
+   * Finishes an attempt and triggers score computation (or enters `grading` while M6 runs).
+   */
+  async finishAttempt(attemptId: string): Promise<LiveAssessmentAttempt> {
+    return apiClient<LiveAssessmentAttempt>(
+      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/finish`,
+      { method: "POST", body: JSON.stringify({}) },
+    );
+  },
+
+  /**
+   * Instructor: Creates a draft assessment on M3 via M1 Gateway.
+   */
+  async createAssessment(
+    payload: CreateAssessmentPayload,
+  ): Promise<LiveAssessmentSummary> {
+    return apiClient<LiveAssessmentSummary>(
+      `${GW_PREFIX}/instructor/assessments`,
       {
         method: "POST",
         body: JSON.stringify(payload),
-      }
+      },
     );
   },
 
-  updateQuizQuestion(
-    questionId: string,
-    payload: UpdateQuizQuestionPayload
-  ): Promise<BackendQuizQuestion> {
-    return apiClient<BackendQuizQuestion>(
-      `/api/v1/quiz/questions/${questionId}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-      }
-    );
-  },
-
-  deleteQuizQuestion(questionId: string): Promise<void> {
-    return apiClient<void>(`/api/v1/quiz/questions/${questionId}`, {
-      method: "DELETE",
-    });
-  },
-
-  submitQuizAttempt(
-    lessonId: string,
-    payload: SubmitQuizPayload
-  ): Promise<BackendQuizAttempt> {
-    return apiClient<BackendQuizAttempt>(
-      `/api/v1/lessons/${lessonId}/quiz/attempts`,
+  /**
+   * Instructor: Adds an MCQ or Programming item to a draft assessment.
+   */
+  async addItem(
+    assessmentId: string,
+    payload: AddAssessmentItemPayload,
+  ): Promise<LiveAssessmentItem> {
+    return apiClient<LiveAssessmentItem>(
+      `${GW_PREFIX}/instructor/assessments/${encodeURIComponent(assessmentId)}/items`,
       {
         method: "POST",
         body: JSON.stringify(payload),
-      }
+      },
     );
   },
 
-  listMyQuizAttempts(lessonId: string): Promise<BackendQuizAttempt[]> {
-    return apiClient<BackendQuizAttempt[]>(
-      `/api/v1/lessons/${lessonId}/quiz/attempts/me`
-    );
-  },
-
-  // -----------------------------------------------------------
-  // Coding Assignment & Test Cases (Learner & Instructor)
-  // -----------------------------------------------------------
-  getLessonCodingAssignment(
-    lessonId: string
-  ): Promise<BackendCodingAssignment | null> {
-    return apiClient<BackendCodingAssignment | null>(
-      `/api/v1/lessons/${lessonId}/coding-assignment`
-    );
-  },
-
-  getCodingAssignmentById(
-    assignmentId: string
-  ): Promise<BackendCodingAssignment> {
-    return apiClient<BackendCodingAssignment>(
-      `/api/v1/coding-assignments/${assignmentId}`
-    );
-  },
-
-  createCodingAssignment(
-    lessonId: string,
-    payload: CreateCodingAssignmentPayload
-  ): Promise<BackendCodingAssignment> {
-    return apiClient<BackendCodingAssignment>(
-      `/api/v1/lessons/${lessonId}/coding-assignments`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
-  },
-
-  updateCodingAssignment(
-    assignmentId: string,
-    payload: UpdateCodingAssignmentPayload
-  ): Promise<BackendCodingAssignment> {
-    return apiClient<BackendCodingAssignment>(
-      `/api/v1/coding-assignments/${assignmentId}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-      }
-    );
-  },
-
-  deleteCodingAssignment(assignmentId: string): Promise<void> {
-    return apiClient<void>(`/api/v1/coding-assignments/${assignmentId}`, {
-      method: "DELETE",
-    });
-  },
-
-  createTestCase(
-    assignmentId: string,
-    payload: CreateCodingTestCasePayload
-  ): Promise<BackendCodingTestCase> {
-    return apiClient<BackendCodingTestCase>(
-      `/api/v1/coding-assignments/${assignmentId}/test-cases`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
-  },
-
-  updateTestCase(
-    testCaseId: string,
-    payload: UpdateCodingTestCasePayload
-  ): Promise<BackendCodingTestCase> {
-    return apiClient<BackendCodingTestCase>(
-      `/api/v1/coding-test-cases/${testCaseId}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-      }
-    );
-  },
-
-  deleteTestCase(testCaseId: string): Promise<void> {
-    return apiClient<void>(`/api/v1/coding-test-cases/${testCaseId}`, {
-      method: "DELETE",
-    });
-  },
-
-  // -----------------------------------------------------------
-  // Code Execution & Redis Judge Queue (Docker Sandbox)
-  // -----------------------------------------------------------
-  submitCode(
-    assignmentId: string,
-    payload: SubmitCodePayload
-  ): Promise<BackendCodeSubmission> {
-    return apiClient<BackendCodeSubmission>(
-      `/api/v1/coding-assignments/${assignmentId}/submissions`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
-  },
-
-  runSampleCode(
-    assignmentId: string,
-    payload: SubmitCodePayload
-  ): Promise<BackendJudgeJob> {
-    return apiClient<BackendJudgeJob>(
-      `/api/v1/coding-assignments/${assignmentId}/run`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
-  },
-
-  getJudgeJobStatus(jobId: string): Promise<BackendJudgeJob> {
-    return apiClient<BackendJudgeJob>(`/api/v1/judge/jobs/${jobId}`);
-  },
-
-  getCodeSubmissionById(
-    submissionId: string
-  ): Promise<BackendCodeSubmission> {
-    return apiClient<BackendCodeSubmission>(
-      `/api/v1/code-submissions/${submissionId}`
-    );
-  },
-
-  listMyCodeSubmissions(
-    assignmentId: string
-  ): Promise<BackendCodeSubmission[]> {
-    return apiClient<BackendCodeSubmission[]>(
-      `/api/v1/coding-assignments/${assignmentId}/submissions/me`
-    );
-  },
-
-  // -----------------------------------------------------------
-  // Instructor Submissions & Grading Management
-  // -----------------------------------------------------------
-  listCourseSubmissions(
-    courseId: string,
-    query?: ListSubmissionsQuery
-  ): Promise<{ data: BackendAssessmentSubmission[]; meta?: ApiMeta }> {
-    return apiClientWithMeta<BackendAssessmentSubmission[]>(
-      `/api/v1/courses/${courseId}/submissions`,
-      {
-        query: query as Record<
-          string,
-          string | number | boolean | undefined | null
-        >,
-      }
-    );
-  },
-
-  listLessonSubmissions(
-    lessonId: string,
-    query?: ListSubmissionsQuery
-  ): Promise<{ data: BackendAssessmentSubmission[]; meta?: ApiMeta }> {
-    return apiClientWithMeta<BackendAssessmentSubmission[]>(
-      `/api/v1/lessons/${lessonId}/submissions`,
-      {
-        query: query as Record<
-          string,
-          string | number | boolean | undefined | null
-        >,
-      }
-    );
-  },
-
-  gradeSubmission(
-    submissionId: string,
-    payload: GradeSubmissionPayload
-  ): Promise<BackendAssessmentSubmission> {
-    return apiClient<BackendAssessmentSubmission>(
-      `/api/v1/submissions/${submissionId}/grade`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-      }
+  /**
+   * Instructor: Publishes a draft assessment so enrolled learners can attempt it.
+   */
+  async publishAssessment(
+    assessmentId: string,
+  ): Promise<LiveAssessmentSummary> {
+    return apiClient<LiveAssessmentSummary>(
+      `${GW_PREFIX}/instructor/assessments/${encodeURIComponent(assessmentId)}/publish`,
+      { method: "POST", body: JSON.stringify({}) },
     );
   },
 };

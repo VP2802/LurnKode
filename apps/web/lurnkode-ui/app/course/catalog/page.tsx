@@ -519,7 +519,7 @@ export default function CourseCatalogPage() {
               placeholder="Search by title, topic, or instructor..."
               className="w-full rounded-lg border border-border bg-background py-2 pl-10 pr-10 text-sm text-foreground shadow-2xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
             />
-            {searchQuery && (
+            {searchQuery.trim() && (
               <button
                 type="button"
                 onClick={() => handleSearchChange("")}
@@ -603,7 +603,7 @@ export default function CourseCatalogPage() {
               Active filters:
             </span>
 
-            {searchQuery && (
+            {searchQuery.trim() && (
               <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 text-foreground">
                 Keyword: &ldquo;{searchQuery}&rdquo;
                 <button

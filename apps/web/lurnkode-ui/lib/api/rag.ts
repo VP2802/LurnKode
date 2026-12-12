@@ -1,104 +1,97 @@
-import { apiClient, apiClientWithMeta } from "./client";
-import {
-  ApiMeta,
-  BackendRagConversation,
-  BackendRagFeedbackResult,
-  BackendRagMessage,
-  CreateRagConversationPayload,
-  ListRagConversationsQuery,
-  SendRagMessagePayload,
-  SendRagMessageResponse,
-  SubmitRagFeedbackPayload,
-} from "./types";
-
-export function getRagApiBaseUrl(): string | undefined {
-  const configured =
-    typeof window === "undefined"
-      ? process.env.INTERNAL_RAG_API_URL || process.env.NEXT_PUBLIC_RAG_API_URL
-      : process.env.NEXT_PUBLIC_RAG_API_URL;
-
-  const normalized = configured?.trim().replace(/\/+$/, "");
-  return normalized || undefined;
-}
-
-function getRagRequestConfig(path: string): {
-  endpoint: string;
-  baseUrl?: string;
-} {
-  const ragBaseUrl = getRagApiBaseUrl();
-  if (ragBaseUrl) {
-    return { endpoint: path, baseUrl: ragBaseUrl };
-  }
-  return { endpoint: `/api/v1/rag${path}` };
-}
-
 /**
- * M4 (RAG AI Tutor) API client
+ * @file lib/api/rag.ts
+ * @description Client adapter connecting LurnKode Web UI (M5) with M4 RAG AI Tutor
+ * through the M1 API Gateway (`/api/backend/api/v1/rag/*`) using real M1 Bearer JWTs.
  */
+
+import { apiClient } from "./client";
+
+export interface RagCitation {
+  chunkId?: string;
+  materialId?: string;
+  materialTitle?: string;
+  lessonTitle?: string;
+  excerpt?: string;
+  quote?: string;
+}
+
+export interface RagMessage {
+  id: string;
+  conversationId: string;
+  role: "user" | "assistant";
+  content: string;
+  status?: "answered" | "out_of_scope" | string;
+  citations?: RagCitation[];
+  createdAt?: string;
+}
+
+export interface RagConversation {
+  id: string;
+  learnerId?: string;
+  courseId: string;
+  title?: string | null;
+  archived?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+interface RagEnvelope<T> {
+  success: boolean;
+  data: T;
+}
+
+const RAG_PREFIX = "/api/v1/rag";
+
 export const ragApi = {
-  createConversation(
-    payload: CreateRagConversationPayload
-  ): Promise<BackendRagConversation> {
-    const { endpoint, baseUrl } = getRagRequestConfig("/conversations");
-    return apiClient<BackendRagConversation>(endpoint, {
-      method: "POST",
-      baseUrl,
-      body: JSON.stringify(payload),
-    });
-  },
-
-  listConversations(
-    query?: ListRagConversationsQuery
-  ): Promise<BackendRagConversation[]> {
-    const { endpoint, baseUrl } = getRagRequestConfig("/conversations");
-    return apiClient<BackendRagConversation[]>(endpoint, {
-      baseUrl,
-      query: query as Record<string, string | number | boolean | undefined | null>,
-    });
-  },
-
-  listConversationsWithMeta(
-    query?: ListRagConversationsQuery
-  ): Promise<{ data: BackendRagConversation[]; meta?: ApiMeta }> {
-    const { endpoint, baseUrl } = getRagRequestConfig("/conversations");
-    return apiClientWithMeta<BackendRagConversation[]>(endpoint, {
-      baseUrl,
-      query: query as Record<string, string | number | boolean | undefined | null>,
-    });
-  },
-
-  listMessages(conversationId: string): Promise<BackendRagMessage[]> {
-    const { endpoint, baseUrl } = getRagRequestConfig(
-      `/conversations/${encodeURIComponent(conversationId)}/messages`
+  async listConversations(): Promise<RagConversation[]> {
+    const res = await apiClient<RagConversation[]>(
+      `${RAG_PREFIX}/conversations`,
     );
-    return apiClient<BackendRagMessage[]>(endpoint, { baseUrl });
+    return Array.isArray(res) ? res : [];
   },
 
-  sendMessage(
+  async createConversation(
+    courseId: string,
+    title?: string,
+  ): Promise<RagConversation> {
+    return apiClient<RagConversation>(`${RAG_PREFIX}/conversations`, {
+      method: "POST",
+      body: JSON.stringify({ courseId, title: title ?? null }),
+    });
+  },
+
+  async listMessages(conversationId: string): Promise<RagMessage[]> {
+    const res = await apiClient<RagMessage[]>(
+      `${RAG_PREFIX}/conversations/${encodeURIComponent(conversationId)}/messages`,
+    );
+    return Array.isArray(res) ? res : [];
+  },
+
+  async askQuestion(
     conversationId: string,
-    payload: SendRagMessagePayload
-  ): Promise<SendRagMessageResponse | BackendRagMessage> {
-    const { endpoint, baseUrl } = getRagRequestConfig(
-      `/conversations/${encodeURIComponent(conversationId)}/messages`
+    question: string,
+  ): Promise<RagMessage> {
+    const res = await apiClient<{ message?: RagMessage } & Partial<RagMessage>>(
+      `${RAG_PREFIX}/conversations/${encodeURIComponent(conversationId)}/messages`,
+      {
+        method: "POST",
+        body: JSON.stringify({ question }),
+      },
     );
-    return apiClient<SendRagMessageResponse | BackendRagMessage>(endpoint, {
-      method: "POST",
-      baseUrl,
-      body: JSON.stringify(payload),
-    });
+    if (res?.message) return res.message;
+    return res as RagMessage;
   },
 
-  submitFeedback(
+  async sendFeedback(
     messageId: string,
-    payload: SubmitRagFeedbackPayload
-  ): Promise<BackendRagFeedbackResult> {
-    const { endpoint, baseUrl } = getRagRequestConfig(
-      `/messages/${encodeURIComponent(messageId)}/feedback`
+    rating: "helpful" | "unhelpful",
+  ): Promise<void> {
+    await apiClient<{ rating: string }>(
+      `${RAG_PREFIX}/messages/${encodeURIComponent(messageId)}/feedback`,
+      {
+        method: "POST",
+        body: JSON.stringify({ rating }),
+      },
     );
-    return apiClient<BackendRagFeedbackResult>(endpoint, {
-      method: "POST",
-      baseUrl,
-      body: JSON.stringify(payload),
-    });
   },
 };

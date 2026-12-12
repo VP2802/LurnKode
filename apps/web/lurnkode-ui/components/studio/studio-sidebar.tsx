@@ -13,9 +13,6 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { name: "Courses", href: "/studio/courses", icon: Folder },
-  { name: "Assignments", href: "/studio/assignments", icon: ClipboardList },
-  // Temporarily commented out Submissions nav item
-  // { name: "Submissions", href: "/studio/submissions", icon: Inbox },
 ];
 
 export function StudioSidebar() {

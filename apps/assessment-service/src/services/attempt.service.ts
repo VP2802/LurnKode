@@ -98,6 +98,19 @@ export class AttemptService {
   }
 
   /**
+   * Returns an active in_progress attempt for the learner so the UI can resume after reload.
+   */
+  async getActiveAttempt(
+    assessmentId: string,
+    userId: string
+  ): Promise<{ attempt: Attempt; items: LearnerItemView[] } | null> {
+    const existingActive = await this.repo.findActiveAttempt(assessmentId, userId);
+    if (!existingActive) return null;
+    const items = await this.repo.listItemsByAssessmentId(assessmentId);
+    return { attempt: existingActive, items: items.map(mapItemForLearner) };
+  }
+
+  /**
    * Submits and synchronously grades an MCQ response.
    */
   async submitMcqAnswer(

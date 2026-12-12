@@ -32,7 +32,7 @@ export function LearningView({
   const [lastAccessedRank, setLastAccessedRank] = useState(0);
   const [materialsError, setMaterialsError] = useState<string | null>(null);
   const [assessmentTab, setAssessmentTab] = useState<"quiz" | "code" | "tutor">(
-    "quiz"
+    "quiz",
   );
   const [fetchedMaterials, setFetchedMaterials] = useState<Material[]>([]);
 
@@ -54,12 +54,16 @@ export function LearningView({
       .then((myEnrollments) => {
         if (!isMounted) return;
         const myEnrollment = myEnrollments.find(
-          (e) => e.courseId === course.id || e.courseId === course.id.replace("c-", "")
+          (e) =>
+            e.courseId === course.id ||
+            e.courseId === course.id.replace("c-", ""),
         );
         if (myEnrollment) {
           setHasEnrollment(true);
           const currentIdx = allLessons.findIndex((l) => l.id === lesson.id);
-          const lastIdx = allLessons.findIndex((l) => l.id === myEnrollment.lastAccessedLessonId);
+          const lastIdx = allLessons.findIndex(
+            (l) => l.id === myEnrollment.lastAccessedLessonId,
+          );
           const rank = lastIdx + 1;
           setLastAccessedRank(rank);
           setIsCompleted(currentIdx !== -1 && currentIdx < rank);
@@ -95,7 +99,7 @@ export function LearningView({
                 content: m.textContent || "",
                 is_rag_source: m.isRagSource,
                 created_at: m.createdAt,
-              }))
+              })),
             );
           }
         })
@@ -107,11 +111,11 @@ export function LearningView({
           ) {
             setMaterialsError(
               err.message ||
-                "Previous lesson must be completed before accessing this lesson."
+                "Previous lesson must be completed before accessing this lesson.",
             );
           } else {
             setMaterialsError(
-              "Lesson content is unavailable. Enroll in the course and complete earlier lessons to unlock it."
+              "Lesson content is unavailable. Enroll in the course and complete earlier lessons to unlock it.",
             );
           }
         });
@@ -138,7 +142,7 @@ export function LearningView({
       ) {
         setMaterialsError(
           err.message ||
-            "Previous lesson must be completed before marking this lesson complete."
+            "Previous lesson must be completed before marking this lesson complete.",
         );
       }
     }
@@ -150,7 +154,7 @@ export function LearningView({
         void handleToggleComplete();
       }
     },
-    [handleToggleComplete]
+    [handleToggleComplete],
   );
 
   const handleSequentialBlocked = useCallback((message: string) => {
@@ -180,89 +184,102 @@ export function LearningView({
         }))}
       />
 
-      {materialsError && <div role="alert" className="rounded-lg border border-destructive/30 bg-card p-3 text-sm text-destructive">{materialsError}</div>}
-
-      {/* 2-Column MVP Learning Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Left Column: Material Reader & Discussion */}
-        <LessonContentCard
-          lessonId={lesson.id}
-          lessonIndex={lessonOrderIndex}
-          lessonTitle={lesson.title}
-          instructorName={instructor.name}
-          isCompleted={isCompleted}
-          onToggleComplete={handleToggleComplete}
-          markdownContent={materialContent}
-        />
-
-        {/* Right Column: Assessment Workspace (MCQ Quiz & Docker Code Judge) */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-1 p-1 rounded-xl border border-border bg-muted/40 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setAssessmentTab("quiz")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
-                assessmentTab === "quiz"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+      {materialsError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300/60 bg-amber-50/70 dark:border-amber-800/60 dark:bg-amber-950/20 p-6 space-y-3"
+        >
+          <h2 className="text-base font-bold text-amber-900 dark:text-amber-200">
+            Lesson Locked
+          </h2>
+          <p className="text-sm text-amber-800 dark:text-amber-300">
+            {materialsError}
+          </p>
+          <div>
+            <a
+              href={`/course/${cleanCourseId}`}
+              className="inline-flex items-center rounded-md border border-amber-400/70 bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent transition-colors"
             >
-              <Award className="size-4 text-primary" />
-              <span>MCQ Quiz</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAssessmentTab("code")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
-                assessmentTab === "code"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Code2 className="size-4 text-primary" />
-              <span>Code Judge</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAssessmentTab("tutor")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
-                assessmentTab === "tutor"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Sparkles className="size-4 text-ai-purple" />
-              <span>AI Tutor</span>
-            </button>
+              Back to Course Overview
+            </a>
           </div>
-
-          {assessmentTab === "quiz" ? (
-            <LessonQuizCard
-              courseId={course.id}
-              lessonId={lesson.id}
-              lessonTitle={lesson.title}
-              onQuizCompleted={handleAssessmentPassed}
-              onSequentialBlocked={handleSequentialBlocked}
-            />
-          ) : assessmentTab === "code" ? (
-            <LessonSubmissionCard
-              lessonId={lesson.id}
-              lessonTitle={lesson.title}
-              onAssignmentPassed={handleAssessmentPassed}
-              onSequentialBlocked={handleSequentialBlocked}
-            />
-          ) : (
-            <LessonAiTutorCard
-              key={`${course.id}-${lesson.id}`}
-              courseId={course.id}
-              lessonId={lesson.id}
-              lessonTitle={lesson.title}
-            />
-          )}
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* Left Column: Material Reader & Discussion */}
+          <LessonContentCard
+            lessonId={lesson.id}
+            lessonIndex={lessonOrderIndex}
+            lessonTitle={lesson.title}
+            instructorName={instructor.name}
+            isCompleted={isCompleted}
+            onToggleComplete={handleToggleComplete}
+            markdownContent={materialContent}
+          />
+
+          {/* Right Column: Assessment Workspace (MCQ Quiz & Docker Code Judge) */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-1 p-1 rounded-xl border border-border bg-muted/40 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setAssessmentTab("quiz")}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
+                  assessmentTab === "quiz"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Award className="size-4 text-primary" />
+                <span>MCQ Quiz</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAssessmentTab("code")}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
+                  assessmentTab === "code"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Code2 className="size-4 text-primary" />
+                <span>Code Judge</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAssessmentTab("tutor")}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
+                  assessmentTab === "tutor"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Sparkles className="size-4 text-ai-purple" />
+                <span>AI Tutor</span>
+              </button>
+            </div>
+
+            {assessmentTab === "quiz" ? (
+              <LessonQuizCard
+                courseId={course.id}
+                lessonId={lesson.id}
+                lessonTitle={lesson.title}
+                onQuizCompleted={handleAssessmentPassed}
+              />
+            ) : assessmentTab === "code" ? (
+              <LessonSubmissionCard lessonTitle={lesson.title} />
+            ) : (
+              <LessonAiTutorCard
+                key={`${course.id}-${lesson.id}`}
+                courseId={course.id}
+                lessonId={lesson.id}
+                lessonTitle={lesson.title}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

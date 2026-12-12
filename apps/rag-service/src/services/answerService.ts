@@ -9,7 +9,7 @@ import { InvalidInput, InvalidOutput } from "../domain/errors.ts";
 import { validateExternalId, validateText } from "./validation.ts";
 
 export const OUT_OF_SCOPE_ANSWER =
-  "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.";
+  "I could not find sufficient evidence in the course materials to answer this question. Please ask about topics covered in this course.";
 
 export interface AnswerInput extends RetrievalInput {
   history?: readonly ConversationTurn[];

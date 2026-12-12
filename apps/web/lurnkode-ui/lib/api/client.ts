@@ -36,7 +36,7 @@ export class ApiClientError extends Error {
     public statusCode: number,
     public code: ApiErrorCode,
     message: string,
-    public details?: unknown
+    public details?: unknown,
   ) {
     super(message);
     this.name = "ApiClientError";
@@ -45,7 +45,7 @@ export class ApiClientError extends Error {
 
 export function isApiErrorCode(
   err: unknown,
-  code: ApiErrorCode
+  code: ApiErrorCode,
 ): err is ApiClientError {
   return err instanceof ApiClientError && err.code === code;
 }
@@ -144,7 +144,7 @@ async function refreshAccessToken(baseUrl: string): Promise<string | null> {
 function buildRequestUrl(
   baseUrl: string,
   endpoint: string,
-  query?: RequestOptions["query"]
+  query?: RequestOptions["query"],
 ): string {
   let url = endpoint.startsWith("http") ? endpoint : `${baseUrl}${endpoint}`;
 
@@ -167,7 +167,7 @@ function buildRequestUrl(
 async function executeRequest<T>(
   endpoint: string,
   options: RequestOptions = {},
-  hasRetried = false
+  hasRetried = false,
 ): Promise<{ data: T; meta?: ApiMeta }> {
   const {
     token,
@@ -214,7 +214,7 @@ async function executeRequest<T>(
         return executeRequest<T>(
           endpoint,
           { ...options, token: refreshedToken },
-          true
+          true,
         );
       }
     }
@@ -246,14 +246,23 @@ async function executeRequest<T>(
         response.status,
         err.code,
         err.message,
-        err.details
+        err.details,
       );
     }
 
-    return {
-      data: (json ? json.data : null) as T,
-      meta: json?.meta,
-    };
+    if (
+      json &&
+      typeof json === "object" &&
+      "success" in json &&
+      "data" in json
+    ) {
+      return {
+        data: (json as { data: T }).data,
+        meta: "meta" in json ? (json as { meta?: ApiMeta }).meta : undefined,
+      };
+    }
+
+    return { data: json as unknown as T };
   } catch (err: unknown) {
     if (err instanceof ApiClientError) {
       throw err;
@@ -265,7 +274,7 @@ async function executeRequest<T>(
 
 export async function apiClient<T>(
   endpoint: string,
-  options: RequestOptions = {}
+  options: RequestOptions = {},
 ): Promise<T> {
   const result = await executeRequest<T>(endpoint, options);
   return result.data;
@@ -273,8 +282,7 @@ export async function apiClient<T>(
 
 export async function apiClientWithMeta<T>(
   endpoint: string,
-  options: RequestOptions = {}
+  options: RequestOptions = {},
 ): Promise<{ data: T; meta?: ApiMeta }> {
   return executeRequest<T>(endpoint, options);
 }
-

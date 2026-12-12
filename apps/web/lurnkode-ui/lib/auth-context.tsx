@@ -56,27 +56,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(async (payload: LoginPayload): Promise<ApiUser> => {
-    setIsLoading(true);
-    try {
-      const res = await authApi.login(payload);
-      if (!res.user) throw new Error("Login response did not include a user profile.");
-      setUser(res.user);
-      return res.user;
-    } finally {
-      setIsLoading(false);
-    }
+    const res = await authApi.login(payload);
+    if (!res.user) throw new Error("Login response did not include a user profile.");
+    setUser(res.user);
+    return res.user;
   }, []);
 
   const register = useCallback(async (payload: RegisterPayload): Promise<ApiUser> => {
-    setIsLoading(true);
-    try {
-      const res = await authApi.register(payload);
-      if (!res.user) throw new Error("Registration response did not include a user profile.");
-      setUser(res.user);
-      return res.user;
-    } finally {
-      setIsLoading(false);
-    }
+    const res = await authApi.register(payload);
+    if (!res.user) throw new Error("Registration response did not include a user profile.");
+    setUser(res.user);
+    return res.user;
   }, []);
 
   const logout = useCallback(async () => {

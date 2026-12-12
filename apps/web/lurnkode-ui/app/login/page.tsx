@@ -37,7 +37,7 @@ export default function LoginPage() {
       router.replace(returnTo ?? getDefaultRouteForRole(loggedUser.role));
     } catch (err: unknown) {
       const msg =
-        err instanceof Error
+        err instanceof Error && err.message.trim()
           ? err.message
           : "Invalid email or password. Please try again.";
       setErrorMsg(msg);
@@ -90,7 +90,10 @@ export default function LoginPage() {
 
         {/* Error notification */}
         {errorMsg && (
-          <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive animate-in fade-in">
+          <div
+            role="alert"
+            className="mb-5 flex items-center gap-2.5 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+          >
             <AlertCircle className="size-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>

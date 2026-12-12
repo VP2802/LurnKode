@@ -1,11 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   CheckCircle2,
   XCircle,
+  Clock,
   Award,
   RotateCcw,
+  Code2,
+  Terminal,
   ChevronRight,
   ChevronLeft,
   AlertCircle,
@@ -14,25 +17,47 @@ import {
   Check,
   Flame,
   FileCheck2,
-  Loader2,
-  RefreshCw,
-  Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  ApiClientError,
-  assessmentsApi,
-  adaptBackendLessonQuiz,
-  adaptBackendQuizAttempt,
-} from "@/lib/api";
-import { LessonQuiz, QuizAttempt } from "@/types/assessment";
+import { mockDb } from "@/lib/db/mock-db";
+import { CURRENT_USER } from "@/lib/db/mock-data";
+import { Quiz, QuizAttempt, QuizQuestion } from "@/lib/db/schema";
+import { assessmentsApi, type LiveAssessmentItem } from "@/lib/api";
+
+function mapLiveItemsToQuestions(assessmentId: string, items: LiveAssessmentItem[]): QuizQuestion[] {
+  return items.map((item) => ({
+    id: item.id,
+    quiz_id: assessmentId,
+    prompt: item.prompt,
+    type: (item.type === "programming"
+      ? "programming"
+      : item.type === "mcq" && item.mcqPayload?.mcqType === "multiple"
+      ? "multiple_choice"
+      : "single_choice") as QuizQuestion["type"],
+    points: item.points,
+    options:
+      item.mcqPayload?.options?.map((opt) => ({
+        id: opt.id,
+        text: opt.text,
+        is_correct: false,
+      })) || [],
+    programming_payload:
+      item.type === "programming"
+        ? {
+            language: item.programmingPayload?.language || "python",
+            starter_code: item.programmingPayload?.starterCode || "",
+            sample_test_cases: item.programmingPayload?.sampleTestCases || [],
+            limits: item.programmingPayload?.limits,
+          }
+        : undefined,
+  }));
+}
 
 interface LessonQuizCardProps {
   courseId: string;
   lessonId: string;
   lessonTitle: string;
   onQuizCompleted?: (passed: boolean) => void;
-  onSequentialBlocked?: (message: string) => void;
 }
 
 export function LessonQuizCard(props: LessonQuizCardProps) {
@@ -45,541 +70,929 @@ export function LessonQuizCard(props: LessonQuizCardProps) {
 }
 
 function LessonQuizCardContent({
+  courseId,
   lessonId,
   lessonTitle,
   onQuizCompleted,
-  onSequentialBlocked,
 }: LessonQuizCardProps) {
-  const [quiz, setQuiz] = useState<LessonQuiz | null>(null);
-  const [allAttempts, setAllAttempts] = useState<QuizAttempt[]>([]);
-  const [latestAttempt, setLatestAttempt] = useState<QuizAttempt | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [isSequentialLocked, setIsSequentialLocked] = useState(false);
-
-  const [mode, setMode] = useState<"intro" | "taking" | "review">("intro");
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const handleRetry = useCallback(() => {
-    setReloadKey((k) => k + 1);
-  }, []);
+  const [quiz, setQuiz] = useState<Quiz | undefined>(() =>
+    mockDb.getQuizByLessonId(courseId, lessonId)
+  );
+  const [liveAssessment, setLiveAssessment] = useState<{
+    id: string;
+    title: string;
+    description?: string;
+    timeLimitSec?: number;
+    maxAttempts?: number;
+    createdAt?: string;
+  } | null>(null);
+  const [liveAttemptId, setLiveAttemptId] = useState<string | null>(null);
+  const [isLiveM3, setIsLiveM3] = useState<boolean>(false);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
+  const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    let isMounted = true;
-
-    async function fetchQuizData() {
-      setIsLoading(true);
-      setLoadError(null);
-      setIsSequentialLocked(false);
-
-      try {
-        const [quizDto, attemptsDto] = await Promise.all([
-          assessmentsApi.getLessonQuiz(lessonId),
-          assessmentsApi.listMyQuizAttempts(lessonId).catch(() => []),
-        ]);
-
-        if (!isMounted) return;
-
-        const adaptedQuiz = adaptBackendLessonQuiz(quizDto);
-        const adaptedAttempts = (attemptsDto ?? [])
-          .map(adaptBackendQuizAttempt)
-          .sort(
-            (a, b) =>
-              new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
-          );
-
-        const mostRecent = adaptedAttempts[0] ?? adaptedQuiz.latestAttempt ?? null;
-
-        setQuiz(adaptedQuiz);
-        setAllAttempts(adaptedAttempts);
-        setLatestAttempt(mostRecent);
-        setMode(mostRecent ? "review" : "intro");
-      } catch (err) {
-        if (!isMounted) return;
-
-        if (err instanceof ApiClientError) {
-          if (err.statusCode === 404) {
-            setQuiz(null);
-            setLoadError(null);
-          } else if (err.code === "SEQUENTIAL_PREREQUISITE_FAILED") {
-            setIsSequentialLocked(true);
-            setLoadError(
-              err.message ||
-                "You must complete the previous lesson before accessing this quiz."
-            );
-            onSequentialBlocked?.(err.message);
-          } else {
-            setLoadError(err.message || "Failed to load lesson quiz.");
+    let active = true;
+    assessmentsApi
+      .getByCourse(courseId)
+      .then(async (live) => {
+        if (!active || !live) return;
+        const detail = (await assessmentsApi.getAssessment(live.id)) || live;
+        if (!active) return;
+        setLiveAssessment(detail);
+        setIsLiveM3(true);
+        const mappedQuestions = mapLiveItemsToQuestions(detail.id, detail.items ?? []);
+        const starterMap: Record<string, string> = {};
+        for (const q of mappedQuestions) {
+          if (q.type === "programming" && q.programming_payload?.starter_code) {
+            starterMap[q.id] = q.programming_payload.starter_code;
           }
-        } else {
-          setLoadError("Unable to connect to assessment service. Please try again.");
         }
-      } finally {
-        if (isMounted) setIsLoading(false);
-      }
-    }
-
-    void fetchQuizData();
+        if (Object.keys(starterMap).length > 0) {
+          setCodeAnswers((prev) => ({ ...starterMap, ...prev }));
+        }
+        setQuiz({
+          id: detail.id,
+          course_id: courseId,
+          lesson_id: lessonId,
+          title: detail.title,
+          description: detail.description || "Live Assessment managed by M3 Microservice.",
+          time_limit_minutes: Math.round((detail.timeLimitSec || 3600) / 60),
+          passing_score_percentage: 70,
+          max_attempts: detail.maxAttempts || 3,
+          created_at: detail.createdAt || new Date().toISOString(),
+          questions: mappedQuestions,
+        });
+      })
+      .catch(() => {});
 
     return () => {
-      isMounted = false;
+      active = false;
     };
-  }, [lessonId, reloadKey, onSequentialBlocked]);
+  }, [courseId, lessonId]);
 
-  const handleStartQuiz = () => {
-    setSelectedAnswers({});
-    setCurrentIndex(0);
-    setSubmitError(null);
-    setMode("taking");
-  };
+  const [allAttempts, setAllAttempts] = useState<QuizAttempt[]>(() => {
+    const foundQuiz = mockDb.getQuizByLessonId(courseId, lessonId);
+    return foundQuiz ? mockDb.getQuizAttempts(foundQuiz.id, CURRENT_USER.id) : [];
+  });
+  const [latestAttempt, setLatestAttempt] = useState<QuizAttempt | undefined>(
+    () => {
+      const foundQuiz = mockDb.getQuizByLessonId(courseId, lessonId);
+      const attempts = foundQuiz
+        ? mockDb.getQuizAttempts(foundQuiz.id, CURRENT_USER.id)
+        : [];
+      return attempts[0];
+    }
+  );
+  const [mode, setMode] = useState<"intro" | "taking" | "review">(() => {
+    const foundQuiz = mockDb.getQuizByLessonId(courseId, lessonId);
+    const attempts = foundQuiz
+      ? mockDb.getQuizAttempts(foundQuiz.id, CURRENT_USER.id)
+      : [];
+    return attempts[0] ? "review" : "intro";
+  });
 
-  const handleSelectOption = (questionId: string, optionIndex: number) => {
-    setSelectedAnswers((prev) => ({
-      ...prev,
-      [questionId]: optionIndex,
-    }));
-  };
+  // Taking state
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [timeRemaining, setTimeRemaining] = useState<number>(0);
+  const [timeSpent, setTimeSpent] = useState<number>(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [quizError, setQuizError] = useState<string | null>(null);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleSubmitQuiz = async () => {
     if (!quiz) return;
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    setQuizError(null);
     setIsSubmitting(true);
-    setSubmitError(null);
 
-    try {
-      const answers = quiz.questions
-        .filter((q) => selectedAnswers[q.id] !== undefined)
-        .map((q) => ({
-          questionId: q.id,
-          selectedOptionIndex: selectedAnswers[q.id],
-        }));
+    if (liveAttemptId || isLiveM3) {
+      try {
+        if (!liveAttemptId) {
+          throw new Error("No active assessment attempt found. Please start or resume the quiz again.");
+        }
+        let earnedScore = 0;
+        let totalMaxScore = 0;
+        const feedbackByItem = new Map<string, QuizAttempt["feedback"][number]>();
+        let hasCodeSubmission = false;
 
-      const attemptDto = await assessmentsApi.submitQuizAttempt(lessonId, {
-        answers,
-      });
-      const attempt = adaptBackendQuizAttempt(attemptDto);
+        for (const q of quiz.questions) {
+          totalMaxScore += q.points;
+          if (q.type === "programming") {
+            const userCode = codeAnswers[q.id] ?? q.programming_payload?.starter_code ?? "";
+            if (userCode.trim()) {
+              hasCodeSubmission = true;
+              try {
+                const codeSub = await assessmentsApi.submitCode(
+                  liveAttemptId,
+                  q.id,
+                  q.programming_payload?.language || "python",
+                  userCode
+                );
+                feedbackByItem.set(q.id, {
+                  question_id: q.id,
+                  is_correct: false,
+                  user_answers: [userCode],
+                  correct_answers: ["AC"],
+                  points_earned: 0,
+                  max_points: q.points,
+                  explanation: `Submitted to M6 Sandbox (Job: ${codeSub.judgeJobId || codeSub.id}, Status: ${codeSub.status})`,
+                });
+              } catch (err) {
+                console.warn("Code submission error:", err);
+                feedbackByItem.set(q.id, {
+                  question_id: q.id,
+                  is_correct: false,
+                  user_answers: [userCode],
+                  correct_answers: ["AC"],
+                  points_earned: 0,
+                  max_points: q.points,
+                  explanation: `Code submission failed: ${err instanceof Error ? err.message : String(err)}`,
+                });
+              }
+            }
+          } else {
+            const selected = selectedAnswers[q.id] || [];
+            if (selected.length > 0) {
+              try {
+                const mcqRes = await assessmentsApi.submitMcq(liveAttemptId, q.id, selected);
+                const pts = mcqRes.pointsAwarded ?? mcqRes.score ?? 0;
+                const correct = mcqRes.isCorrect ?? (mcqRes.status ? mcqRes.status === "correct" : pts > 0);
+                earnedScore += pts;
+                feedbackByItem.set(q.id, {
+                  question_id: q.id,
+                  is_correct: correct,
+                  user_answers: selected,
+                  correct_answers: correct ? selected : [],
+                  points_earned: pts,
+                  max_points: mcqRes.maxScore ?? q.points,
+                  explanation: `Graded by M3 Engine (${correct ? "Correct" : "Incorrect"}: ${pts}/${mcqRes.maxScore ?? q.points})`,
+                });
+              } catch (err) {
+                console.warn("Item submit error:", err);
+              }
+            }
+          }
+        }
+
+        let finishRes = await assessmentsApi.finishAttempt(liveAttemptId);
+
+        // Poll M3 until M6 Judge callback completes asynchronous grading
+        let attemptDetail: Awaited<ReturnType<typeof assessmentsApi.getAttempt>> | null = null;
+        if (hasCodeSubmission || finishRes.status === "grading") {
+          const deadline = Date.now() + 20_000;
+          while (Date.now() < deadline) {
+            attemptDetail = await assessmentsApi.getAttempt(liveAttemptId);
+            if (
+              attemptDetail.attempt.status === "completed" ||
+              attemptDetail.attempt.status === "failed"
+            ) {
+              finishRes = attemptDetail.attempt;
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 500));
+          }
+        }
+
+        // Merge real M6 verdicts from attemptDetail.codeSubmissions (or submissions)
+        const liveCodeSubs = attemptDetail?.codeSubmissions ?? attemptDetail?.submissions ?? [];
+        if (liveCodeSubs.length > 0) {
+          for (const sub of liveCodeSubs) {
+            const q = quiz.questions.find((item) => item.id === sub.itemId);
+            const verdict = sub.finalStatus || sub.status;
+            const pts = sub.score ?? 0;
+            const maxPts = sub.maxScore ?? q?.points ?? 0;
+            const timeSuffix = typeof sub.executionMs === "number" && sub.executionMs > 0 ? ` • ${sub.executionMs}ms` : "";
+            feedbackByItem.set(sub.itemId, {
+              question_id: sub.itemId,
+              is_correct: verdict === "AC" || (maxPts > 0 && pts >= maxPts),
+              user_answers: [codeAnswers[sub.itemId] ?? ""],
+              correct_answers: ["AC"],
+              points_earned: pts,
+              max_points: maxPts,
+              explanation: `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
+            });
+          }
+        }
+
+        const feedbackList = quiz.questions
+          .map((q) => feedbackByItem.get(q.id))
+          .filter((f): f is QuizAttempt["feedback"][number] => Boolean(f));
+        const finalScore = typeof finishRes.score === "number" ? finishRes.score : earnedScore;
+        const finalMax = finishRes.maxScore || totalMaxScore || 1;
+        const percentage = Math.round((finalScore / finalMax) * 100);
+        const passed = percentage >= quiz.passing_score_percentage;
+
+        const liveAttempt: QuizAttempt = {
+          id: liveAttemptId,
+          quiz_id: quiz.id,
+          learner_id: CURRENT_USER.id,
+          learner_name: CURRENT_USER.name,
+          learner_email: CURRENT_USER.email,
+          answers: selectedAnswers,
+          score: finalScore,
+          max_score: finalMax,
+          percentage,
+          passed,
+          time_spent_seconds: timeSpent,
+          submitted_at: finishRes.completedAt || new Date().toISOString(),
+          feedback: feedbackList,
+        };
+
+        setLatestAttempt(liveAttempt);
+        setAllAttempts((prev) => [liveAttempt, ...prev]);
+        setMode("review");
+        setIsSubmitting(false);
+
+        if (passed) {
+          onQuizCompleted?.(true);
+        }
+        return;
+      } catch (err) {
+        console.warn("[LessonQuizCard] Live submission failed:", err);
+        setQuizError(
+          err instanceof Error
+            ? err.message
+            : "Could not submit your assessment. Please try again."
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    setTimeout(() => {
+      const attempt = mockDb.submitQuizAttempt(
+        CURRENT_USER.id,
+        quiz.id,
+        selectedAnswers,
+        timeSpent
+      );
 
       setLatestAttempt(attempt);
       setAllAttempts((prev) => [attempt, ...prev]);
       setMode("review");
+      setIsSubmitting(false);
 
       if (attempt.passed) {
         onQuizCompleted?.(true);
       }
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        if (err.code === "SEQUENTIAL_PREREQUISITE_FAILED") {
-          setIsSequentialLocked(true);
-          onSequentialBlocked?.(err.message);
+    }, 400);
+  };
+
+  const submitRef = useRef(handleSubmitQuiz);
+  useEffect(() => {
+    submitRef.current = handleSubmitQuiz;
+  });
+
+  // Timer countdown handler
+  useEffect(() => {
+    if (mode === "taking" && quiz && quiz.time_limit_minutes > 0) {
+      timerRef.current = setInterval(() => {
+        setTimeRemaining((prev) => {
+          if (prev <= 1) {
+            clearInterval(timerRef.current!);
+            submitRef.current();
+            return 0;
+          }
+          return prev - 1;
+        });
+        setTimeSpent((prev) => prev + 1);
+      }, 1000);
+
+      return () => {
+        if (timerRef.current) clearInterval(timerRef.current);
+      };
+    }
+  }, [mode, quiz]);
+
+  const handleStartQuiz = async () => {
+    setQuizError(null);
+    if (liveAssessment) {
+      try {
+        setIsSubmitting(true);
+        const res = await assessmentsApi.startAttempt(liveAssessment.id);
+        if (res && res.attempt) {
+          setLiveAttemptId(res.attempt.id);
+          setIsLiveM3(true);
+          if (res.items && res.items.length > 0) {
+            setQuiz((prev) => ({
+              ...(prev || {
+                id: liveAssessment.id,
+                course_id: courseId,
+                title: liveAssessment.title,
+                description: liveAssessment.description || "",
+                time_limit_minutes: Math.round((liveAssessment.timeLimitSec || 3600) / 60),
+                passing_score_percentage: 70,
+                max_attempts: 3,
+                created_at: new Date().toISOString(),
+              }),
+              questions: res.items.map((item) => ({
+                id: item.id,
+                quiz_id: liveAssessment.id,
+                prompt: item.prompt,
+                type:
+                  item.type === "programming"
+                    ? "programming"
+                    : item.type === "mcq" && item.mcqPayload?.mcqType === "multiple"
+                    ? "multiple_choice"
+                    : "single_choice",
+                points: item.points,
+                options: item.mcqPayload?.options?.map((opt) => ({
+                  id: opt.id,
+                  text: opt.text,
+                  is_correct: false,
+                })) || [],
+                programming_payload: item.type === "programming" ? {
+                  language: item.programmingPayload?.language || "python",
+                  starter_code: item.programmingPayload?.starterCode || "",
+                  sample_test_cases: item.programmingPayload?.sampleTestCases || [],
+                  limits: item.programmingPayload?.limits,
+                } : undefined,
+              })),
+            }));
+          }
         }
-        setSubmitError(err.message || "Failed to submit quiz answers.");
-      } else {
-        setSubmitError("Network error while submitting quiz. Please retry.");
+      } catch (err) {
+        console.warn("[LessonQuizCard] Start live attempt failed:", err);
+        setQuizError(
+          err instanceof Error
+            ? err.message
+            : "Could not start the assessment. Please try again."
+        );
+        return;
+      } finally {
+        setIsSubmitting(false);
       }
-    } finally {
-      setIsSubmitting(false);
+    }
+
+    if (!quiz) return;
+    setSelectedAnswers({});
+    setCurrentIndex(0);
+    setTimeRemaining(quiz.time_limit_minutes * 60);
+    setTimeSpent(0);
+    setMode("taking");
+  };
+
+  const handleSelectOption = (question: QuizQuestion, optionId: string) => {
+    const currentSelected = selectedAnswers[question.id] || [];
+
+    if (question.type === "single_choice") {
+      setSelectedAnswers({
+        ...selectedAnswers,
+        [question.id]: [optionId],
+      });
+    } else {
+      // multiple choice
+      if (currentSelected.includes(optionId)) {
+        setSelectedAnswers({
+          ...selectedAnswers,
+          [question.id]: currentSelected.filter((id) => id !== optionId),
+        });
+      } else {
+        setSelectedAnswers({
+          ...selectedAnswers,
+          [question.id]: [...currentSelected, optionId],
+        });
+      }
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8 text-center space-y-3">
-        <Loader2 className="size-7 animate-spin text-primary mx-auto" />
-        <p className="text-xs text-muted-foreground">
-          Loading quiz for &quot;{lessonTitle}&quot;...
-        </p>
-      </div>
-    );
-  }
+  // Helper format time mm:ss
+  const formatTime = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  };
 
-  if (loadError) {
+  if (!quiz) {
     return (
-      <div
-        role="alert"
-        className="rounded-xl border border-destructive/30 bg-card p-6 text-center space-y-3"
-      >
-        {isSequentialLocked ? (
-          <Lock className="size-8 text-amber-500 mx-auto" />
-        ) : (
-          <AlertCircle className="size-8 text-destructive mx-auto" />
-        )}
-        <h3 className="text-sm font-semibold text-foreground">
-          {isSequentialLocked ? "Lesson Locked (Sequential Learning)" : "Unable to Load Quiz"}
-        </h3>
-        <p className="text-xs text-muted-foreground max-w-md mx-auto">
-          {loadError}
-        </p>
-        {!isSequentialLocked && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRetry}
-            className="gap-1.5"
-          >
-            <RefreshCw className="size-3.5" />
-            <span>Retry</span>
-          </Button>
-        )}
-      </div>
-    );
-  }
-
-  if (!quiz || quiz.questions.length === 0) {
-    return (
-      <div className="rounded-xl border border-border bg-card p-6 text-center space-y-3">
-        <HelpCircle className="size-9 text-muted-foreground mx-auto" />
+      <div className="rounded-xl border bg-card p-6 text-center space-y-3">
+        <HelpCircle className="h-10 w-10 text-muted-foreground mx-auto" />
         <h3 className="text-base font-semibold text-foreground">
           No quiz available for this lesson
         </h3>
         <p className="text-xs text-muted-foreground max-w-md mx-auto">
-          The instructor has not configured an automated MCQ quiz for &quot;{lessonTitle}&quot;.
-          Check the Coding Assignment tab or continue with the lesson materials.
+          The instructor has not configured an automated quiz for lesson &quot;{lessonTitle}&quot;.
+          You can submit an assignment or check back later when updated.
         </p>
       </div>
     );
   }
 
-  const answeredCount = Object.keys(selectedAnswers).length;
+  const isQuestionAnswered = (q: QuizQuestion) =>
+    q.type === "programming"
+      ? (codeAnswers[q.id] ?? "").trim().length > 0
+      : (selectedAnswers[q.id] || []).length > 0;
+  const answeredCount = quiz.questions.filter(isQuestionAnswered).length;
   const currentQuestion = quiz.questions[currentIndex];
-  const passingPercent =
-    quiz.totalPoints > 0
-      ? Math.round((quiz.passingScore / quiz.totalPoints) * 100)
-      : quiz.passingScore;
 
   return (
     <div className="space-y-4">
+      {quizError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
+        >
+          {quizError}
+        </div>
+      )}
+      {/* ======================================================== */}
       {/* 1. INTRO MODE */}
+      {/* ======================================================== */}
       {mode === "intro" && (
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-5 shadow-xs space-y-5">
-          <div className="border-b border-border pb-4">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary mb-2">
-              <Award className="size-3.5" />
-              Auto-Graded MCQ Quiz
+        <div className="bg-card text-card-foreground rounded-xl border p-5 shadow-sm space-y-5">
+          <div className="border-b pb-4">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary">
+                <Award className="h-3.5 w-3.5" />
+                Auto-Graded Quiz
+              </div>
+              {isLiveM3 && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Live M3 Microservice
+                </div>
+              )}
             </div>
-            <h2 className="text-xl font-bold tracking-tight text-foreground">
-              {lessonTitle} — Knowledge Check
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              {quiz.title}
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-              Complete the multiple-choice questions below to verify your understanding.
+              {quiz.description}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-            <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-1">
+          {/* Quiz Metadata Badges */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-1">
               <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
-                <FileCheck2 className="size-3.5" /> Questions
+                <FileCheck2 className="h-3.5 w-3.5" /> Questions
               </span>
               <p className="text-base font-bold text-foreground">
                 {quiz.questions.length} questions
               </p>
             </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-1">
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-1">
               <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
-                <Award className="size-3.5" /> Total Points
+                <Clock className="h-3.5 w-3.5" /> Time Limit
               </span>
               <p className="text-base font-bold text-foreground">
-                {quiz.totalPoints} pts
+                {quiz.time_limit_minutes > 0 ? `${quiz.time_limit_minutes} min` : "No limit"}
               </p>
             </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-1 col-span-2 sm:col-span-1">
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-1">
               <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
-                <Flame className="size-3.5" /> Passing Score
+                <Flame className="h-3.5 w-3.5" /> Passing Score
               </span>
               <p className="text-base font-bold text-emerald-600 dark:text-emerald-400">
-                &ge; {quiz.passingScore} pts ({passingPercent}%)
+                &ge; {quiz.passing_score_percentage}%
+              </p>
+            </div>
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-1">
+              <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
+                <RotateCcw className="h-3.5 w-3.5" /> Max Attempts
+              </span>
+              <p className="text-base font-bold text-foreground">
+                {quiz.max_attempts > 0 ? `${quiz.max_attempts} max` : "Unlimited"}
               </p>
             </div>
           </div>
 
+          {/* Instructions Alert */}
           <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-xs space-y-2 text-foreground/90">
             <h4 className="font-semibold flex items-center gap-1.5 text-primary">
-              <AlertCircle className="size-4" /> Quiz Instructions
+              <AlertCircle className="h-4 w-4" /> Quiz Instructions:
             </h4>
             <ul className="list-disc list-inside space-y-1 text-muted-foreground pl-1">
-              <li>Answers are automatically graded upon submission.</li>
-              <li>
-                Scoring at least {quiz.passingScore} pts marks this lesson as completed and unlocks the next lesson.
-              </li>
+              <li>Your answers will be automatically graded as soon as you submit.</li>
+              <li>Multiple-choice questions require selecting all correct answers.</li>
+              <li>Scoring {quiz.passing_score_percentage}% or higher marks the lesson completed.</li>
             </ul>
           </div>
 
-          <div className="flex justify-end pt-1">
-            <Button onClick={handleStartQuiz} size="lg" className="gap-2 px-6 font-semibold">
+          {/* Action button */}
+          <div className="flex justify-end pt-2">
+            <Button
+              onClick={handleStartQuiz}
+              size="lg"
+              className="gap-2 px-6 font-semibold"
+            >
               <span>Start Quiz</span>
-              <ChevronRight className="size-4" />
+              <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         </div>
       )}
 
-      {/* 2. TAKING MODE */}
+      {/* ======================================================== */}
+      {/* 2. TAKING TEST MODE */}
+      {/* ======================================================== */}
       {mode === "taking" && currentQuestion && (
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-5 shadow-xs space-y-5">
-          <div className="flex items-center justify-between gap-3 border-b border-border pb-3.5">
+        <div className="bg-card text-card-foreground rounded-xl border p-5 shadow-sm space-y-5">
+          {/* Top Bar: Progress & Countdown Timer */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3.5">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-primary">
                 Question {currentIndex + 1} / {quiz.questions.length}
               </span>
-              <h3 className="text-xs font-medium text-muted-foreground mt-0.5">
-                Select the best answer &bull; {currentQuestion.points} pts
+              <h3 className="text-sm font-medium text-muted-foreground mt-0.5">
+                {currentQuestion.type === "programming"
+                  ? `Programming Challenge (${(currentQuestion.programming_payload?.language || "python").toUpperCase()})`
+                  : currentQuestion.type === "single_choice"
+                  ? "Select single best answer"
+                  : "Select all that apply"}
+                {" "}&bull; {currentQuestion.points} pts
               </h3>
             </div>
-            <span className="text-xs text-muted-foreground font-mono">
-              {answeredCount}/{quiz.questions.length} answered
-            </span>
-          </div>
 
-          <div className="space-y-4">
-            <p className="text-sm sm:text-base font-semibold text-foreground leading-relaxed whitespace-pre-line">
-              {currentQuestion.question}
-            </p>
-
-            <div className="space-y-2.5">
-              {currentQuestion.options.map((opt, idx) => {
-                const isSelected = selectedAnswers[currentQuestion.id] === idx;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => handleSelectOption(currentQuestion.id, idx)}
-                    className={`w-full text-left flex items-center gap-3 rounded-lg border p-3.5 text-xs sm:text-sm transition-all ${
-                      isSelected
-                        ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary"
-                        : "border-border bg-background hover:bg-muted/40 text-foreground"
-                    }`}
-                  >
-                    <span
-                      className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
-                        isSelected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-muted-foreground/40 text-muted-foreground"
-                      }`}
-                    >
-                      {opt.label}
-                    </span>
-                    <span className="flex-1">{opt.text}</span>
-                    {isSelected && <Check className="size-4 text-primary shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {submitError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2"
-            >
-              <AlertCircle className="size-4 shrink-0" />
-              <span>{submitError}</span>
-            </div>
-          )}
-
-          {/* Question Navigator & Controls */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-border pt-4">
-            <div className="flex flex-wrap gap-1.5">
-              {quiz.questions.map((q, idx) => {
-                const isAnswered = selectedAnswers[q.id] !== undefined;
-                const isCurrent = idx === currentIndex;
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => setCurrentIndex(idx)}
-                    className={`size-7 rounded-md text-xs font-semibold transition-colors ${
-                      isCurrent
-                        ? "bg-primary text-primary-foreground"
-                        : isAnswered
-                        ? "bg-primary/20 text-primary"
-                        : "bg-muted text-muted-foreground hover:bg-muted/80"
-                    }`}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-2 justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-                disabled={currentIndex === 0 || isSubmitting}
+            {/* Countdown timer pill */}
+            {quiz.time_limit_minutes > 0 && (
+              <div
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold font-mono transition-colors ${
+                  timeRemaining < 120
+                    ? "bg-rose-100 text-rose-700 animate-pulse dark:bg-rose-950 dark:text-rose-300"
+                    : "bg-muted text-foreground"
+                }`}
               >
-                <ChevronLeft className="size-4" />
-                <span>Prev</span>
-              </Button>
-
-              {currentIndex < quiz.questions.length - 1 ? (
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    setCurrentIndex((i) => Math.min(quiz.questions.length - 1, i + 1))
-                  }
-                >
-                  <span>Next</span>
-                  <ChevronRight className="size-4" />
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  onClick={handleSubmitQuiz}
-                  disabled={isSubmitting || answeredCount === 0}
-                  className="gap-1.5"
-                >
-                  {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}
-                  <span>{isSubmitting ? "Submitting..." : "Submit Quiz"}</span>
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 3. REVIEW MODE */}
-      {mode === "review" && latestAttempt && (
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-5 shadow-xs space-y-5">
-          <div
-            className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-              latestAttempt.passed
-                ? "border-emerald-500/30 bg-emerald-500/10"
-                : "border-amber-500/30 bg-amber-500/10"
-            }`}
-          >
-            <div className="flex items-start gap-3">
-              {latestAttempt.passed ? (
-                <CheckCircle2 className="size-6 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-              ) : (
-                <XCircle className="size-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              )}
-              <div>
-                <h3 className="text-base font-bold text-foreground">
-                  {latestAttempt.passed
-                    ? "Quiz Passed! Lesson Completed"
-                    : "Not Passed Yet — Keep Trying"}
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Score:{" "}
-                  <strong className="text-foreground">
-                    {latestAttempt.score} / {latestAttempt.maxScore} pts
-                  </strong>{" "}
-                  ({Math.round(latestAttempt.percentage)}%)
-                </p>
+                <Clock className="h-3.5 w-3.5" />
+                <span>{formatTime(timeRemaining)}</span>
               </div>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleStartQuiz}
-              className="gap-1.5 shrink-0"
-            >
-              <RotateCcw className="size-3.5" />
-              <span>Retake Quiz</span>
-            </Button>
+            )}
           </div>
 
-          <div className="space-y-4">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Detailed Breakdown
-            </h4>
+          {/* Question Navigator Pills */}
+          <div className="flex items-center gap-1.5 flex-wrap">
             {quiz.questions.map((q, idx) => {
-              const result = latestAttempt.answers.find((a) => a.questionId === q.id);
-              const isCorrect = result?.isCorrect ?? false;
-              const selectedIdx = result?.selectedOptionIndex;
-              const correctIdx = result?.correctOptionIndex ?? q.correctOptionIndex;
-              const explanation = result?.explanation ?? q.explanation;
-
+              const isAnswered = isQuestionAnswered(q);
+              const isCurrent = idx === currentIndex;
               return (
-                <div
+                <button
                   key={q.id}
-                  className="rounded-lg border border-border bg-muted/20 p-4 space-y-3 text-xs"
+                  onClick={() => setCurrentIndex(idx)}
+                  className={`h-8 w-8 rounded-lg text-xs font-bold transition-all relative ${
+                    isCurrent
+                      ? "ring-2 ring-primary ring-offset-2 bg-primary text-primary-foreground"
+                      : isAnswered
+                      ? "bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700"
+                      : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
+                  }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 font-semibold">
-                      {isCorrect ? (
-                        <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                          <CheckCircle2 className="size-4" />
-                          Question {idx + 1}: Correct
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 text-rose-600 dark:text-rose-400">
-                          <XCircle className="size-4" />
-                          Question {idx + 1}: Incorrect
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-mono font-semibold text-foreground">
-                      {result?.pointsEarned ?? 0} / {q.points} pts
+                  {idx + 1}
+                  {isAnswered && !isCurrent && (
+                    <span className="absolute -top-1 -right-1 flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                     </span>
-                  </div>
-
-                  <p className="font-medium text-foreground whitespace-pre-line pl-5">
-                    {q.question}
-                  </p>
-
-                  <div className="space-y-1.5 pl-5">
-                    {q.options.map((opt, optIdx) => {
-                      const isChosen = selectedIdx === optIdx;
-                      const isRight = correctIdx === optIdx;
-
-                      let optStyle = "border-border bg-background text-foreground";
-                      if (isRight) {
-                        optStyle =
-                          "border-emerald-500/60 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200 font-medium";
-                      } else if (isChosen && !isRight) {
-                        optStyle =
-                          "border-rose-500/60 bg-rose-500/10 text-rose-900 dark:text-rose-200 line-through";
-                      }
-
-                      return (
-                        <div
-                          key={opt.id}
-                          className={`flex items-center justify-between rounded-md border p-2.5 ${optStyle}`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold">{opt.label}.</span>
-                            <span>{opt.text}</span>
-                          </div>
-                          <div className="shrink-0 flex items-center gap-2 text-[11px]">
-                            {isRight && (
-                              <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5 font-semibold">
-                                <Check className="size-3.5" /> Correct
-                              </span>
-                            )}
-                            {isChosen && (
-                              <span className="text-muted-foreground italic">
-                                (Selected)
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {explanation && (
-                    <div className="ml-5 rounded-md border border-primary/20 bg-primary/5 p-3 space-y-1">
-                      <div className="font-semibold text-primary flex items-center gap-1.5">
-                        <Lightbulb className="size-3.5" />
-                        <span>Explanation</span>
-                      </div>
-                      <p className="text-muted-foreground pl-5 leading-relaxed">
-                        {explanation}
-                      </p>
-                    </div>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
 
+          {/* Question Prompt */}
+          <div className="rounded-lg border bg-background/50 p-4 space-y-3">
+            <p className="text-sm sm:text-base font-medium text-foreground leading-relaxed whitespace-pre-line">
+              {currentQuestion.prompt}
+            </p>
+          </div>
+
+          {/* Question Body: Programming vs MCQ */}
+          {currentQuestion.type === "programming" ? (
+            <div className="space-y-4">
+              {/* Language & Limits Pill */}
+              <div className="flex items-center justify-between text-xs bg-muted/40 rounded-lg p-2.5 border">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono flex items-center gap-1">
+                    <Code2 className="h-3.5 w-3.5" />
+                    <span>{currentQuestion.programming_payload?.language || "python"}</span>
+                  </span>
+                  <span className="text-muted-foreground text-[11px]">
+                    Limits: {currentQuestion.programming_payload?.limits?.timeoutMs || 3000}ms &bull; {currentQuestion.programming_payload?.limits?.memoryMb || 128}MB RAM
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <Terminal className="h-3 w-3" /> M6 Sandbox Automated Judge
+                </span>
+              </div>
+
+              {/* Code Editor Box */}
+              <div className="rounded-xl border border-zinc-800 overflow-hidden bg-zinc-950 shadow-inner">
+                <div className="flex items-center justify-between bg-zinc-900 px-3 py-1.5 border-b border-zinc-800 text-[11px] text-zinc-400 font-mono">
+                  <span>{currentQuestion.programming_payload?.language === "cpp" ? "solution.cpp" : "solution.py"}</span>
+                  <span className="text-emerald-400 font-medium">Editable Code</span>
+                </div>
+                <textarea
+                  value={codeAnswers[currentQuestion.id] ?? currentQuestion.programming_payload?.starter_code ?? ""}
+                  onChange={(e) => setCodeAnswers({ ...codeAnswers, [currentQuestion.id]: e.target.value })}
+                  rows={8}
+                  spellCheck={false}
+                  className="w-full bg-transparent p-3 text-xs sm:text-sm font-mono text-emerald-400 focus:outline-none resize-y selection:bg-emerald-900/50"
+                  placeholder={
+                    currentQuestion.programming_payload?.language === "cpp"
+                      ? "// Write your C++ solution here..."
+                      : "# Write your Python solution here..."
+                  }
+                />
+              </div>
+
+              {/* Sample Test Cases */}
+              {currentQuestion.programming_payload?.sample_test_cases && currentQuestion.programming_payload.sample_test_cases.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold text-foreground">Sample Test Cases (Visible in Spec):</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {currentQuestion.programming_payload.sample_test_cases.map((tc, idx) => (
+                      <div key={tc.id || idx} className="rounded-lg border bg-muted/30 p-2.5 text-xs font-mono space-y-1">
+                        <div className="text-muted-foreground text-[11px]">Test Case {idx + 1}:</div>
+                        <div><strong className="text-foreground">Input:</strong> <code>{tc.input}</code></div>
+                        <div><strong className="text-emerald-600 dark:text-emerald-400">Expected:</strong> <code>{tc.expectedOutput}</code></div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {currentQuestion.options.map((opt, optIdx) => {
+                const isChecked = (selectedAnswers[currentQuestion.id] || []).includes(opt.id);
+                const letter = String.fromCharCode(65 + optIdx);
+
+                return (
+                  <div
+                    key={opt.id}
+                    onClick={() => handleSelectOption(currentQuestion, opt.id)}
+                    className={`flex items-start gap-3 rounded-lg border p-3.5 text-xs sm:text-sm cursor-pointer transition-all ${
+                      isChecked
+                        ? "border-primary bg-primary/5 shadow-xs"
+                        : "border-border hover:border-muted-foreground/40 hover:bg-muted/20"
+                    }`}
+                  >
+                    <div
+                      className={`h-5 w-5 rounded shrink-0 flex items-center justify-center font-bold text-xs mt-0.5 transition-colors ${
+                        currentQuestion.type === "single_choice" ? "rounded-full" : "rounded-md"
+                      } ${
+                        isChecked
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-muted-foreground/40 text-muted-foreground"
+                      }`}
+                    >
+                      {isChecked ? <Check className="h-3 w-3 stroke-[3]" /> : letter}
+                    </div>
+
+                    <div className="flex-1 text-foreground leading-relaxed">
+                      <span className="font-semibold mr-1.5">{letter}.</span>
+                      {opt.text}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Navigation & Submit Bar */}
+          <div className="flex items-center justify-between border-t pt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentIndex === 0}
+              onClick={() => setCurrentIndex(currentIndex - 1)}
+              className="gap-1 text-xs"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span>Previous</span>
+            </Button>
+
+            <span className="text-xs text-muted-foreground">
+              Answered: <strong className="text-foreground">{answeredCount}</strong> / {quiz.questions.length}
+            </span>
+
+            {currentIndex < quiz.questions.length - 1 ? (
+              <Button
+                size="sm"
+                onClick={() => setCurrentIndex(currentIndex + 1)}
+                className="gap-1 text-xs"
+              >
+                <span>Next</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={handleSubmitQuiz}
+                disabled={isSubmitting}
+                className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              >
+                {isSubmitting ? "Grading..." : "Submit Quiz"}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 3. REVIEW & AUTO-GRADED FEEDBACK MODE */}
+      {/* ======================================================== */}
+      {mode === "review" && latestAttempt && (
+        <div className="bg-card text-card-foreground rounded-xl border p-5 shadow-sm space-y-6">
+          {/* Top Score Banner */}
+          <div
+            className={`rounded-xl border p-5 text-center space-y-2.5 transition-all ${
+              latestAttempt.passed
+                ? "border-emerald-200 bg-emerald-50/80 dark:border-emerald-900/60 dark:bg-emerald-950/40"
+                : "border-amber-200 bg-amber-50/80 dark:border-amber-900/60 dark:bg-amber-950/40"
+            }`}
+          >
+            <div className="inline-flex items-center justify-center p-3 rounded-full bg-background shadow-xs">
+              {latestAttempt.passed ? (
+                <CheckCircle2 className="h-10 w-10 text-emerald-600" />
+              ) : (
+                <XCircle className="h-10 w-10 text-amber-600" />
+              )}
+            </div>
+
+            <div>
+              <span
+                className={`inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-1 ${
+                  latestAttempt.passed
+                    ? "bg-emerald-600 text-white"
+                    : "bg-amber-600 text-white"
+                }`}
+              >
+                {latestAttempt.passed ? "Result: PASSED" : "Result: NOT PASSED"}
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+                {latestAttempt.score} / {latestAttempt.max_score} pts ({latestAttempt.percentage}%)
+              </h2>
+            </div>
+
+            <p className="text-xs sm:text-sm max-w-lg mx-auto text-muted-foreground">
+              {latestAttempt.passed
+                ? "🎉 Congratulations! You passed the quiz. The system recorded your completion on your syllabus."
+                : `Required passing score is ${quiz.passing_score_percentage}%. Please review explanations below and try again.`}
+            </p>
+
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleStartQuiz}
+                className="gap-1.5 text-xs bg-background hover:bg-accent"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Retake Quiz</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Detailed Question-by-Question Breakdown */}
+          <div className="space-y-4">
+            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+              <span>Detailed Automated Feedback</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                ({latestAttempt.feedback.filter((f) => f.is_correct).length} / {quiz.questions.length} correct)
+              </span>
+            </h3>
+
+            <div className="space-y-4">
+              {quiz.questions.map((q, idx) => {
+                const feedback = latestAttempt.feedback.find((f) => f.question_id === q.id);
+                const isCorrect = feedback?.is_correct ?? false;
+                const userAnswers = feedback?.user_answers ?? [];
+
+                return (
+                  <div
+                    key={q.id}
+                    className={`rounded-lg border p-4 space-y-3 text-xs sm:text-sm ${
+                      isCorrect
+                        ? "border-emerald-200 bg-emerald-50/20 dark:border-emerald-900/40 dark:bg-emerald-950/10"
+                        : "border-rose-200 bg-rose-50/20 dark:border-rose-900/40 dark:bg-rose-950/10"
+                    }`}
+                  >
+                    {/* Question Header */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {isCorrect ? (
+                          <div className="flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-4 w-4" />
+                            <span>Question {idx + 1}: Correct</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+                            <XCircle className="h-4 w-4" />
+                            <span>Question {idx + 1}: Incorrect</span>
+                          </div>
+                        )}
+                      </div>
+                      <span className="font-mono text-xs font-semibold text-foreground">
+                        {feedback?.points_earned ?? 0} / {q.points} pts
+                      </span>
+                    </div>
+
+                    {/* Prompt */}
+                    <p className="font-medium text-foreground whitespace-pre-line pl-6">
+                      {q.prompt}
+                    </p>
+
+                    {/* Review Content: Code submission vs MCQ options */}
+                    {q.type === "programming" ? (
+                      <div className="pl-6 space-y-2">
+                        <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-emerald-400">
+                          <div className="text-[11px] text-zinc-500 mb-1 border-b border-zinc-800 pb-1 flex items-center justify-between">
+                            <span>Learner Code Submission</span>
+                            <span
+                              className={`font-bold ${
+                                isCorrect ? "text-emerald-400" : "text-rose-400"
+                              }`}
+                            >
+                              {feedback?.explanation || (isCorrect ? "Verdict: AC" : "Pending / Failed")}
+                            </span>
+                          </div>
+                          <pre className="overflow-x-auto whitespace-pre-wrap">{userAnswers[0] || codeAnswers[q.id] || "# No code recorded"}</pre>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <span
+                            className={`font-semibold ${
+                              isCorrect
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {isCorrect
+                              ? "✓ Automated M6 Sandbox Evaluation Passed"
+                              : "✗ Automated M6 Sandbox Evaluation Failed"}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                    <div className="space-y-2 pl-6 pt-1">
+                      {q.options.map((opt, optIdx) => {
+                        const isChosen = userAnswers.includes(opt.id);
+                        const isRightAnswer =
+                          opt.is_correct ||
+                          (feedback?.correct_answers?.includes(opt.id) ?? false) ||
+                          (isCorrect && isChosen);
+                        const letter = String.fromCharCode(65 + optIdx);
+
+                        let optStyle = "border-border bg-background text-foreground";
+                        if (isRightAnswer) {
+                          optStyle =
+                            "border-emerald-500 bg-emerald-100/60 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-200 font-medium";
+                        } else if (isChosen && !isRightAnswer) {
+                          optStyle =
+                            "border-rose-500 bg-rose-100/60 text-rose-900 dark:bg-rose-950/70 dark:text-rose-200 line-through";
+                        }
+
+                        return (
+                          <div
+                            key={opt.id}
+                            className={`flex items-center justify-between rounded-md border p-2.5 text-xs ${optStyle}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold">{letter}.</span>
+                              <span>{opt.text}</span>
+                            </div>
+
+                            <div className="shrink-0 flex items-center gap-1 font-semibold text-[11px]">
+                              {isRightAnswer && (
+                                <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+                                  <Check className="h-3.5 w-3.5" /> Correct answer
+                                </span>
+                              )}
+                              {isChosen && (
+                                <span className="text-muted-foreground ml-2 text-[10px] font-normal italic">
+                                  (Selected)
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    )}
+
+                    {/* Explanation Box */}
+                    {q.explanation && (
+                      <div className="ml-6 rounded-md border border-primary/20 bg-primary/5 p-3 text-xs space-y-1">
+                        <div className="font-semibold text-primary flex items-center gap-1.5">
+                          <Lightbulb className="h-3.5 w-3.5" />
+                          <span>Instructor Explanation:</span>
+                        </div>
+                        <p className="text-muted-foreground pl-5 leading-relaxed">
+                          {q.explanation}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Previous Attempts History */}
           {allAttempts.length > 1 && (
-            <div className="border-t border-border pt-4 space-y-2">
+            <div className="border-t pt-4 space-y-2">
               <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
                 Attempt History ({allAttempts.length})
               </h4>
@@ -587,23 +1000,28 @@ function LessonQuizCardContent({
                 {allAttempts.map((att, i) => (
                   <div
                     key={att.id}
-                    className="flex items-center justify-between rounded-md border border-border bg-muted/20 p-2 text-xs"
+                    className="flex items-center justify-between rounded-md border bg-muted/20 p-2 text-xs"
                   >
                     <span className="font-medium text-foreground">
                       Attempt {allAttempts.length - i}:{" "}
                       <span
                         className={
                           att.passed
-                            ? "text-emerald-600 dark:text-emerald-400 font-bold"
-                            : "text-amber-600 dark:text-amber-400 font-bold"
+                            ? "text-emerald-600 font-bold"
+                            : "text-amber-600 font-bold"
                         }
                       >
-                        {att.score}/{att.maxScore} pts ({Math.round(att.percentage)}%) &bull;{" "}
+                        {att.score}/{att.max_score} pts ({att.percentage}%) -{" "}
                         {att.passed ? "Passed" : "Failed"}
                       </span>
                     </span>
                     <span className="text-muted-foreground text-[11px]">
-                      {new Date(att.submittedAt).toLocaleString()}
+                      {new Date(att.submitted_at).toLocaleDateString("en-US", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        day: "2-digit",
+                        month: "2-digit",
+                      })}
                     </span>
                   </div>
                 ))}
@@ -615,3 +1033,4 @@ function LessonQuizCardContent({
     </div>
   );
 }
+
