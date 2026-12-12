@@ -53,6 +53,29 @@ function buildStarterPrompts(lessonTitle: string): string[] {
   ];
 }
 
+const RAG_FEEDBACK_STORAGE_KEY = "lurnkode_rag_feedback_v1";
+
+function loadStoredRagFeedback(): Record<string, RagFeedbackRating> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(RAG_FEEDBACK_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, RagFeedbackRating>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveStoredRagFeedback(messageId: string, rating: RagFeedbackRating) {
+  if (typeof window === "undefined") return;
+  try {
+    const current = loadStoredRagFeedback();
+    current[messageId] = rating;
+    window.localStorage.setItem(RAG_FEEDBACK_STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 function formatRagErrorMessage(err: unknown): string {
   if (err instanceof ApiClientError) {
     if (
@@ -176,8 +199,13 @@ export function LessonAiTutorCard({
         activeConversation = toUiRagConversation(created);
       }
 
-      setConversation(activeConversation);
-      setMessages(activeConversation.messages);
+      const storedFeedback = loadStoredRagFeedback();
+      const hydratedMessages = activeConversation.messages.map((m) => ({
+        ...m,
+        feedback: m.feedback ?? storedFeedback[m.id],
+      }));
+      setConversation({ ...activeConversation, messages: hydratedMessages });
+      setMessages(hydratedMessages);
     } catch (err) {
       if (!isMountedRef.current) return;
       setConversation(null);
@@ -280,6 +308,7 @@ export function LessonAiTutorCard({
 
     try {
       await ragApi.sendFeedback(messageId, rating);
+      saveStoredRagFeedback(messageId, rating);
       if (!isMountedRef.current) return;
       setMessages((prev) =>
         prev.map((m) => (m.id === messageId ? { ...m, feedback: rating } : m))

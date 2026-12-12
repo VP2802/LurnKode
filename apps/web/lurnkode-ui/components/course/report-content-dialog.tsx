@@ -72,10 +72,13 @@ export function ReportContentDialog({
 
     try {
       setIsSubmitting(true);
+      const combinedReason = trimmedDetails
+        ? `${selectedReasonLabel} — ${trimmedDetails}`
+        : selectedReasonLabel;
       await reportsApi.create({
         targetType,
         targetId,
-        reason: selectedReasonLabel,
+        reason: combinedReason,
         details: trimmedDetails || undefined,
       });
       setIsSubmitted(true);

@@ -23,6 +23,7 @@ import { mockDb } from "@/lib/db/mock-db";
 import { CURRENT_USER } from "@/lib/db/mock-data";
 import { Quiz, QuizAttempt, QuizQuestion } from "@/lib/db/schema";
 import { assessmentsApi, type LiveAssessmentItem } from "@/lib/api";
+import { smartPoll } from "@/lib/api/smart-poll";
 
 function mapLiveItemsToQuestions(assessmentId: string, items: LiveAssessmentItem[]): QuizQuestion[] {
   return items.map((item) => ({
@@ -90,6 +91,13 @@ function LessonQuizCardContent({
   const [isLiveM3, setIsLiveM3] = useState<boolean>(false);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
   const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
+  const pollAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      pollAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -157,8 +165,37 @@ function LessonQuizCardContent({
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [timeSpent, setTimeSpent] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRefreshingResult, setIsRefreshingResult] = useState(false);
+  const [isStillGrading, setIsStillGrading] = useState(false);
   const [quizError, setQuizError] = useState<string | null>(null);
+  const [attemptLimitReached, setAttemptLimitReached] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const draftKey = (attemptId: string) => `lurnkode_quiz_draft_${attemptId}`;
+
+  const loadDraftAnswers = (attemptId: string): Record<string, string[]> => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = window.sessionStorage.getItem(draftKey(attemptId));
+      return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const saveDraftAnswers = (attemptId: string, answers: Record<string, string[]>) => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(draftKey(attemptId), JSON.stringify(answers));
+    } catch {}
+  };
+
+  const clearDraftAnswers = (attemptId: string) => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.removeItem(draftKey(attemptId));
+    } catch {}
+  };
 
   const handleSubmitQuiz = async () => {
     if (!quiz) return;
@@ -200,6 +237,21 @@ function LessonQuizCardContent({
                   explanation: `Submitted to M6 Sandbox (Job: ${codeSub.judgeJobId || codeSub.id}, Status: ${codeSub.status})`,
                 });
               } catch (err) {
+                const statusCode =
+                  typeof err === "object" && err !== null && "statusCode" in err
+                    ? (err as { statusCode?: number }).statusCode
+                    : undefined;
+                const msg = err instanceof Error ? err.message : String(err);
+                if (
+                  statusCode === 0 ||
+                  (typeof statusCode === "number" && statusCode >= 500) ||
+                  /unavailable/i.test(msg)
+                ) {
+                  // Do NOT finish the attempt on transient judge/service outages so the learner keeps their attempt.
+                  throw new Error(
+                    msg || "The code judge service is temporarily unavailable. Your attempt is still open—please try submitting again shortly."
+                  );
+                }
                 console.warn("Code submission error:", err);
                 feedbackByItem.set(q.id, {
                   question_id: q.id,
@@ -208,7 +260,7 @@ function LessonQuizCardContent({
                   correct_answers: ["AC"],
                   points_earned: 0,
                   max_points: q.points,
-                  explanation: `Code submission failed: ${err instanceof Error ? err.message : String(err)}`,
+                  explanation: `Code submission failed: ${msg}`,
                 });
               }
             }
@@ -237,44 +289,84 @@ function LessonQuizCardContent({
         }
 
         let finishRes = await assessmentsApi.finishAttempt(liveAttemptId);
+        clearDraftAnswers(liveAttemptId);
 
-        // Poll M3 until M6 Judge callback completes asynchronous grading
+        // Smart-poll M3 DB until M6 Judge callback completes asynchronous grading:
+        // - Reads only from M3 DB (never proxies to M6)
+        // - Adaptive interval: 2000ms for first 15s, then 4000ms up to 60s
+        // - Visibility-aware: pauses when tab is hidden, polls immediately on tab return
+        // - Resilient: backs off on 429/5xx/network errors without failing the attempt
         let attemptDetail: Awaited<ReturnType<typeof assessmentsApi.getAttempt>> | null = null;
         if (hasCodeSubmission || finishRes.status === "grading") {
-          const deadline = Date.now() + 20_000;
-          while (Date.now() < deadline) {
-            attemptDetail = await assessmentsApi.getAttempt(liveAttemptId);
+          pollAbortRef.current?.abort();
+          const controller = new AbortController();
+          pollAbortRef.current = controller;
+
+          attemptDetail = await smartPoll({
+            fetchFn: () => assessmentsApi.getAttempt(liveAttemptId),
+            isDone: (detail) => {
+              const subs = detail.codeSubmissions ?? detail.submissions ?? [];
+              const anyPending = subs.some((s) => {
+                const v = s.finalStatus || s.status;
+                return v === "queued" || v === "grading" || v === "running";
+              });
+              return (
+                (detail.attempt.status === "completed" ||
+                  detail.attempt.status === "failed") &&
+                !anyPending
+              );
+            },
+            maxWindowMs: 60_000,
+            initialIntervalMs: 2000,
+            fastWindowMs: 15_000,
+            slowIntervalMs: 4000,
+            maxErrorBackoffMs: 8000,
+            signal: controller.signal,
+          });
+
+          if (attemptDetail?.attempt) {
+            const subs = attemptDetail.codeSubmissions ?? attemptDetail.submissions ?? [];
+            const anyPending = subs.some((s) => {
+              const v = s.finalStatus || s.status;
+              return v === "queued" || v === "grading" || v === "running";
+            });
             if (
-              attemptDetail.attempt.status === "completed" ||
-              attemptDetail.attempt.status === "failed"
+              (attemptDetail.attempt.status === "completed" ||
+                attemptDetail.attempt.status === "failed") &&
+              !anyPending
             ) {
               finishRes = attemptDetail.attempt;
-              break;
             }
-            await new Promise((r) => setTimeout(r, 500));
           }
         }
 
         // Merge real M6 verdicts from attemptDetail.codeSubmissions (or submissions)
         const liveCodeSubs = attemptDetail?.codeSubmissions ?? attemptDetail?.submissions ?? [];
+        let pendingGrading =
+          finishRes.status === "grading" || (hasCodeSubmission && !attemptDetail);
         if (liveCodeSubs.length > 0) {
           for (const sub of liveCodeSubs) {
             const q = quiz.questions.find((item) => item.id === sub.itemId);
             const verdict = sub.finalStatus || sub.status;
+            const isPending = verdict === "queued" || verdict === "grading" || verdict === "running";
+            if (isPending) pendingGrading = true;
             const pts = sub.score ?? 0;
             const maxPts = sub.maxScore ?? q?.points ?? 0;
             const timeSuffix = typeof sub.executionMs === "number" && sub.executionMs > 0 ? ` • ${sub.executionMs}ms` : "";
             feedbackByItem.set(sub.itemId, {
               question_id: sub.itemId,
-              is_correct: verdict === "AC" || (maxPts > 0 && pts >= maxPts),
+              is_correct: !isPending && (verdict === "AC" || (maxPts > 0 && pts >= maxPts)),
               user_answers: [codeAnswers[sub.itemId] ?? ""],
               correct_answers: ["AC"],
               points_earned: pts,
               max_points: maxPts,
-              explanation: `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
+              explanation: isPending
+                ? `Still grading... (Status: ${verdict})`
+                : `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
             });
           }
         }
+        setIsStillGrading(pendingGrading);
 
         const feedbackList = quiz.questions
           .map((q) => feedbackByItem.get(q.id))
@@ -367,15 +459,85 @@ function LessonQuizCardContent({
     }
   }, [mode, quiz]);
 
+  const handleRefreshResult = async () => {
+    if (!liveAttemptId || !quiz || !latestAttempt) return;
+    setIsRefreshingResult(true);
+    setQuizError(null);
+    try {
+      const attemptDetail = await assessmentsApi.getAttempt(liveAttemptId);
+      const liveCodeSubs = attemptDetail.codeSubmissions ?? attemptDetail.submissions ?? [];
+      let pendingGrading = attemptDetail.attempt.status === "grading";
+
+      const updatedFeedback = latestAttempt.feedback.map((f) => {
+        const sub = liveCodeSubs.find((s) => s.itemId === f.question_id);
+        if (!sub) return f;
+        const verdict = sub.finalStatus || sub.status;
+        const isPending = verdict === "queued" || verdict === "grading" || verdict === "running";
+        if (isPending) pendingGrading = true;
+        const pts = sub.score ?? 0;
+        const maxPts = sub.maxScore ?? f.max_points;
+        const timeSuffix = typeof sub.executionMs === "number" && sub.executionMs > 0 ? ` • ${sub.executionMs}ms` : "";
+        return {
+          ...f,
+          is_correct: !isPending && (verdict === "AC" || (maxPts > 0 && pts >= maxPts)),
+          points_earned: pts,
+          max_points: maxPts,
+          explanation: isPending
+            ? `Still grading... (Status: ${verdict})`
+            : `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
+        };
+      });
+
+      const finalScore = typeof attemptDetail.attempt.score === "number" ? attemptDetail.attempt.score : latestAttempt.score;
+      const finalMax = attemptDetail.attempt.maxScore || latestAttempt.max_score || 1;
+      const percentage = Math.round((finalScore / finalMax) * 100);
+      const passed = !pendingGrading && percentage >= quiz.passing_score_percentage;
+
+      const refreshed: QuizAttempt = {
+        ...latestAttempt,
+        score: finalScore,
+        max_score: finalMax,
+        percentage,
+        passed,
+        feedback: updatedFeedback,
+      };
+      setLatestAttempt(refreshed);
+      setAllAttempts((prev) => [refreshed, ...prev.slice(1)]);
+      setIsStillGrading(pendingGrading);
+      if (passed) onQuizCompleted?.(true);
+    } catch (err) {
+      setQuizError(err instanceof Error ? err.message : "Could not refresh grading result.");
+    } finally {
+      setIsRefreshingResult(false);
+    }
+  };
+
   const handleStartQuiz = async () => {
     setQuizError(null);
+    setIsStillGrading(false);
+    let resumedAttemptId: string | null = null;
+    let computedRemaining: number | null = null;
+    let computedSpent = 0;
+
     if (liveAssessment) {
       try {
         setIsSubmitting(true);
         const res = await assessmentsApi.startAttempt(liveAssessment.id);
         if (res && res.attempt) {
+          resumedAttemptId = res.attempt.id;
           setLiveAttemptId(res.attempt.id);
           setIsLiveM3(true);
+          const limitSec =
+            liveAssessment.timeLimitSec ??
+            (quiz ? quiz.time_limit_minutes * 60 : 0);
+          const startedMs = res.attempt.startedAt
+            ? Date.parse(res.attempt.startedAt)
+            : Date.now();
+          const elapsedSec = Number.isFinite(startedMs)
+            ? Math.max(0, Math.floor((Date.now() - startedMs) / 1000))
+            : 0;
+          computedRemaining = limitSec > 0 ? Math.max(0, limitSec - elapsedSec) : 0;
+          computedSpent = elapsedSec;
           if (res.items && res.items.length > 0) {
             setQuiz((prev) => ({
               ...(prev || {
@@ -416,11 +578,21 @@ function LessonQuizCardContent({
         }
       } catch (err) {
         console.warn("[LessonQuizCard] Start live attempt failed:", err);
-        setQuizError(
-          err instanceof Error
-            ? err.message
-            : "Could not start the assessment. Please try again."
-        );
+        const statusCode =
+          typeof err === "object" && err !== null && "statusCode" in err
+            ? (err as { statusCode?: number }).statusCode
+            : undefined;
+        const msg = err instanceof Error ? err.message : "Could not start the assessment. Please try again.";
+        if (statusCode === 409 || /attempt limit|ATTEMPT_LIMIT_REACHED/i.test(msg)) {
+          setAttemptLimitReached(true);
+          setQuizError(
+            msg && msg !== "Request failed"
+              ? msg
+              : "Maximum attempt limit reached for this assessment."
+          );
+        } else {
+          setQuizError(msg);
+        }
         return;
       } finally {
         setIsSubmitting(false);
@@ -428,34 +600,40 @@ function LessonQuizCardContent({
     }
 
     if (!quiz) return;
-    setSelectedAnswers({});
+    const restoredAnswers = resumedAttemptId ? loadDraftAnswers(resumedAttemptId) : {};
+    setSelectedAnswers(restoredAnswers);
     setCurrentIndex(0);
-    setTimeRemaining(quiz.time_limit_minutes * 60);
-    setTimeSpent(0);
+    setTimeRemaining(computedRemaining !== null ? computedRemaining : quiz.time_limit_minutes * 60);
+    setTimeSpent(computedSpent);
     setMode("taking");
   };
 
   const handleSelectOption = (question: QuizQuestion, optionId: string) => {
     const currentSelected = selectedAnswers[question.id] || [];
+    let nextAnswers: Record<string, string[]>;
 
     if (question.type === "single_choice") {
-      setSelectedAnswers({
+      nextAnswers = {
         ...selectedAnswers,
         [question.id]: [optionId],
-      });
+      };
     } else {
       // multiple choice
       if (currentSelected.includes(optionId)) {
-        setSelectedAnswers({
+        nextAnswers = {
           ...selectedAnswers,
           [question.id]: currentSelected.filter((id) => id !== optionId),
-        });
+        };
       } else {
-        setSelectedAnswers({
+        nextAnswers = {
           ...selectedAnswers,
           [question.id]: [...currentSelected, optionId],
-        });
+        };
       }
+    }
+    setSelectedAnswers(nextAnswers);
+    if (liveAttemptId) {
+      saveDraftAnswers(liveAttemptId, nextAnswers);
     }
   };
 
@@ -834,14 +1012,27 @@ function LessonQuizCardContent({
             </p>
 
             <div className="flex items-center justify-center gap-3 pt-2">
+              {isStillGrading && (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={handleRefreshResult}
+                  disabled={isRefreshingResult}
+                  className="gap-1.5 text-xs"
+                >
+                  <RotateCcw className={`h-3.5 w-3.5 ${isRefreshingResult ? "animate-spin" : ""}`} />
+                  <span>{isRefreshingResult ? "Refreshing..." : "Refresh Result"}</span>
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleStartQuiz}
+                disabled={isSubmitting || attemptLimitReached}
                 className="gap-1.5 text-xs bg-background hover:bg-accent"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>Retake Quiz</span>
+                <span>{attemptLimitReached ? "No Attempts Remaining" : "Retake Quiz"}</span>
               </Button>
             </div>
           </div>
@@ -897,34 +1088,49 @@ function LessonQuizCardContent({
 
                     {/* Review Content: Code submission vs MCQ options */}
                     {q.type === "programming" ? (
-                      <div className="pl-6 space-y-2">
-                        <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-emerald-400">
-                          <div className="text-[11px] text-zinc-500 mb-1 border-b border-zinc-800 pb-1 flex items-center justify-between">
-                            <span>Learner Code Submission</span>
-                            <span
-                              className={`font-bold ${
-                                isCorrect ? "text-emerald-400" : "text-rose-400"
-                              }`}
-                            >
-                              {feedback?.explanation || (isCorrect ? "Verdict: AC" : "Pending / Failed")}
-                            </span>
+                      (() => {
+                        const isPendingJudge =
+                          !isCorrect &&
+                          Boolean(feedback?.explanation?.startsWith("Still grading..."));
+                        return (
+                          <div className="pl-6 space-y-2">
+                            <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-emerald-400">
+                              <div className="text-[11px] text-zinc-500 mb-1 border-b border-zinc-800 pb-1 flex items-center justify-between">
+                                <span>Learner Code Submission</span>
+                                <span
+                                  className={`font-bold ${
+                                    isCorrect
+                                      ? "text-emerald-400"
+                                      : isPendingJudge
+                                      ? "text-amber-400"
+                                      : "text-rose-400"
+                                  }`}
+                                >
+                                  {feedback?.explanation || (isCorrect ? "Verdict: AC" : "Pending / Failed")}
+                                </span>
+                              </div>
+                              <pre className="overflow-x-auto whitespace-pre-wrap">{userAnswers[0] || codeAnswers[q.id] || "# No code recorded"}</pre>
+                            </div>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <span
+                                className={`font-semibold ${
+                                  isCorrect
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : isPendingJudge
+                                    ? "text-amber-600 dark:text-amber-400"
+                                    : "text-rose-600 dark:text-rose-400"
+                                }`}
+                              >
+                                {isCorrect
+                                  ? "✓ Automated M6 Sandbox Evaluation Passed"
+                                  : isPendingJudge
+                                  ? "⏳ Still grading in M6 Sandbox — click Refresh Result above"
+                                  : "✗ Automated M6 Sandbox Evaluation Failed"}
+                              </span>
+                            </div>
                           </div>
-                          <pre className="overflow-x-auto whitespace-pre-wrap">{userAnswers[0] || codeAnswers[q.id] || "# No code recorded"}</pre>
-                        </div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span
-                            className={`font-semibold ${
-                              isCorrect
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-rose-600 dark:text-rose-400"
-                            }`}
-                          >
-                            {isCorrect
-                              ? "✓ Automated M6 Sandbox Evaluation Passed"
-                              : "✗ Automated M6 Sandbox Evaluation Failed"}
-                          </span>
-                        </div>
-                      </div>
+                        );
+                      })()
                     ) : (
                     <div className="space-y-2 pl-6 pt-1">
                       {q.options.map((opt, optIdx) => {

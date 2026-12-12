@@ -1,0 +1,112 @@
+% !TeX program = pdflatex
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{hcmutblue}{RGB}{3, 43, 145}
+\definecolor{mutedgray}{RGB}{90, 98, 110}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=hcmutblue,
+  urlcolor=hcmutblue,
+  citecolor=hcmutblue,
+  pdftitle={LurnKode - CO3103 Final Report},
+  pdfauthor={Group 4 - HCMUT}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedgray}HCMUT Faculty of Computer Science \& Engineering}
+\fancyhead[R]{\footnotesize\color{mutedgray}CO3103 Final Report}
+\fancyfoot[L]{\footnotesize\color{mutedgray}LurnKode}
+\fancyfoot[R]{\footnotesize\color{mutedgray}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ==============================================================================
+% COVER PAGE
+% ==============================================================================
+\begin{titlepage}
+  \centering
+  {\large\bfseries VIETNAM NATIONAL UNIVERSITY, HO CHI MINH CITY\par}
+  {\large\bfseries UNIVERSITY OF TECHNOLOGY\par}
+  {\normalsize\bfseries FACULTY OF COMPUTER SCIENCE AND ENGINEERING\par}
+
+  \vspace{1.2cm}
+  % In Prism/Overleaf: uncomment the line below and delete the framebox
+  \includegraphics[width=3.2cm]{Graphics/Logohcmut.png}
+
+  \vspace{1.2cm}
+  {\large\bfseries PROGRAMMING INTEGRATION PROJECT (CO3103)\par}
+  \vspace{0.3cm}
+  {\Large\bfseries\color{hcmutblue} FINAL REPORT\par}
+
+  \vspace{0.9cm}
+  {\Huge\bfseries LURNKODE\par}
+  \vspace{0.35cm}
+  {\large\itshape An AI-Assisted Learning Platform with\\Evidence-Based Tutoring and Automated Code Assessment\par}
+
+  \vspace{1.0cm}
+  {\normalsize\textbf{Advisor:} MEng. Tran Truong Tuan Phat\par}
+
+  \vspace{0.8cm}
+  {\normalsize\textbf{Students (Group 4):}\par}
+  \vspace{0.4cm}
+
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}c l c X@{}}
+    \toprule
+    \textbf{No.} & \textbf{Full Name} & \textbf{Student ID} & \textbf{Role and Primary Module Ownership} \\
+    \midrule
+    1 & Bui Vu Thien Dang & 2252151 & Team Leader \& M5: Frontend, UI/UX, role-based flows, responsive and usability testing \\
+    2 & Dinh Phuc Khang & 2452453 & M2: Courses, materials, enrollment, progress, discussions and learning flows \\
+    3 & Nguyen Tat Dat & 2452248 & M3: Question bank, assessments, attempts and automated grading \\
+    4 & Vo Luu Thien Phu & 2412693 & M6: Judge service, execution queue, Docker isolation, integrity monitoring and CI/CD \\
+    5 & Nguyen Hong Phuc & 2412732 & M4: RAG, embeddings, retrieval, citations, out-of-scope handling and AI evaluation \\
+    6 & Tran Minh Thuat & 2413393 & M1: Backend/API architecture, authentication, security, integration and deployment \\
+    \bottomrule
+  \end{tabularx}
+
+  \vfill
+  {\normalsize Ho Chi Minh City, December 2026\par}
+\end{titlepage}
+
+% ==============================================================================
+% TABLE OF CONTENTS
+% ==============================================================================
+\pagenumbering{roman}
+\setcounter{tocdepth}{2}
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ==============================================================================
+\input{sections/01-problem-statement}
+\input{sections/02-system-architecture}
+\input{sections/03-advanced-components}
+\input{sections/04-testing-security-quality}
+\input{sections/05-deployment-reproduction}
+\input{sections/06-limitations-contributions}
+\input{sections/07-references}
+\input{sections/08-appendices}
+\end{document}

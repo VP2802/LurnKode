@@ -26,12 +26,29 @@ interface LessonContentCardProps {
   markdownContent?: string;
 }
 
-function mapDiscussion(entry: BackendDiscussion, currentUserId?: string): Comment {
-  const author = entry.userId === currentUserId ? "You" : "Participant";
+function mapDiscussion(
+  entry: BackendDiscussion & { authorName?: string | null; authorRole?: string | null },
+  currentUserId?: string,
+): Comment {
+  const isMe = entry.userId === currentUserId;
+  const rawName = entry.authorName?.trim() || "Learner";
+  const roleSuffix =
+    !isMe && entry.authorRole && entry.authorRole !== "Learner"
+      ? ` (${entry.authorRole})`
+      : "";
+  const author = isMe ? "You" : `${rawName}${roleSuffix}`;
+  const initials = isMe
+    ? "ME"
+    : rawName
+        .split(/\s+/)
+        .map((part) => part[0] || "")
+        .join("")
+        .slice(0, 2)
+        .toUpperCase() || "U";
   return {
     id: entry.id,
     author,
-    avatar: author === "You" ? "ME" : "P",
+    avatar: initials,
     time: new Date(entry.createdAt).toLocaleString(),
     content: entry.textContent,
     replies: (entry.replies || []).map((reply) => mapDiscussion(reply, currentUserId)),

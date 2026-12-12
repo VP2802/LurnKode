@@ -31,6 +31,10 @@ export function LearningView({
   const [hasEnrollment, setHasEnrollment] = useState(false);
   const [lastAccessedRank, setLastAccessedRank] = useState(0);
   const [materialsError, setMaterialsError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [accessStatus, setAccessStatus] = useState<"checking" | "granted" | "denied">(
+    materials.length > 0 ? "granted" : "checking",
+  );
   const [assessmentTab, setAssessmentTab] = useState<"quiz" | "code" | "tutor">(
     "quiz",
   );
@@ -86,10 +90,14 @@ export function LearningView({
   useEffect(() => {
     if (materials.length === 0) {
       let isMounted = true;
+      setAccessStatus("checking");
       enrollmentsApi
         .accessLesson(lesson.id)
         .then((raw) => {
-          if (isMounted && raw && raw.length > 0) {
+          if (!isMounted) return;
+          setAccessStatus("granted");
+          setMaterialsError(null);
+          if (raw && raw.length > 0) {
             setFetchedMaterials(
               raw.map((m) => ({
                 id: m.id,
@@ -105,6 +113,7 @@ export function LearningView({
         })
         .catch((err) => {
           if (!isMounted) return;
+          setAccessStatus("denied");
           if (
             err instanceof ApiClientError &&
             err.code === "SEQUENTIAL_PREREQUISITE_FAILED"
@@ -123,12 +132,15 @@ export function LearningView({
       return () => {
         isMounted = false;
       };
+    } else {
+      setAccessStatus("granted");
     }
   }, [lesson.id, materials.length]);
 
   const activeMaterials = materials.length > 0 ? materials : fetchedMaterials;
 
   const handleToggleComplete = useCallback(async () => {
+    setActionError(null);
     try {
       await enrollmentsApi.completeLesson(lesson.id);
       const currentRank =
@@ -140,9 +152,16 @@ export function LearningView({
         err instanceof ApiClientError &&
         err.code === "SEQUENTIAL_PREREQUISITE_FAILED"
       ) {
+        setAccessStatus("denied");
         setMaterialsError(
           err.message ||
             "Previous lesson must be completed before marking this lesson complete.",
+        );
+      } else {
+        setActionError(
+          err instanceof Error && err.message
+            ? err.message
+            : "Could not mark this lesson as completed. Please try again.",
         );
       }
     }
@@ -188,7 +207,20 @@ export function LearningView({
         }))}
       />
 
-      {materialsError ? (
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
+        >
+          {actionError}
+        </div>
+      )}
+
+      {accessStatus === "checking" ? (
+        <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+          Verifying lesson access...
+        </div>
+      ) : materialsError || accessStatus === "denied" ? (
         <div
           role="alert"
           className="rounded-xl border border-amber-300/60 bg-amber-50/70 dark:border-amber-800/60 dark:bg-amber-950/20 p-6 space-y-3"

@@ -40,8 +40,19 @@ export const InteractionService = {
     await this.verifyDiscussionAccess(lessonId, user);
 
     const all = await db
-      .select()
+      .select({
+        id: discussions.id,
+        lessonId: discussions.lessonId,
+        userId: discussions.userId,
+        parentId: discussions.parentId,
+        textContent: discussions.textContent,
+        createdAt: discussions.createdAt,
+        updatedAt: discussions.updatedAt,
+        authorName: users.fullName,
+        authorRole: users.role,
+      })
       .from(discussions)
+      .leftJoin(users, eq(discussions.userId, users.id))
       .where(eq(discussions.lessonId, lessonId))
       .orderBy(asc(discussions.createdAt));
 

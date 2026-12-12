@@ -11,10 +11,21 @@ const sql = await connectDb();
 const store = createStore(sql);
 const connection = new IORedis(env.redisUrl(), { maxRetriesPerRequest: null });
 
+const isSubprocess = process.env.M6_SANDBOX_MODE === "subprocess";
+const lockDuration = Number(process.env.M6_WORKER_LOCK_DURATION_MS ?? (isSubprocess ? 180_000 : 60_000));
+
 const worker = new Worker(
   QUEUE_NAME,
   (job) => processJob({ store, execute: executeSubmission }, job as never),
-  { connection, concurrency: Number(process.env.WORKER_CONCURRENCY ?? 2) },
+  {
+    connection,
+    concurrency: Number(process.env.WORKER_CONCURRENCY ?? (isSubprocess ? 1 : 2)),
+    lockDuration,
+    stalledInterval: 60_000,
+  },
+);
+worker.on("stalled", (jobId) =>
+  console.warn(JSON.stringify({ level: "warn", msg: "job stalled", jobId })),
 );
 worker.on("failed", (job, err) =>
   console.warn(JSON.stringify({ level: "warn", msg: "job attempt failed", jobId: job?.id, err: err.message })),

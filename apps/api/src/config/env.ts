@@ -9,6 +9,12 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535");
 }
 
+function normalizeServiceUrl(raw: string | undefined, fallback: string): string {
+  const trimmed = raw?.trim().replace(/\/+$/, "");
+  if (!trimmed) return fallback;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+}
+
 export const env = {
   PORT: port,
   HOST: process.env.HOST?.trim() || "0.0.0.0",
@@ -19,6 +25,6 @@ export const env = {
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
-  M3_ASSESSMENT_SERVICE_URL: process.env.M3_ASSESSMENT_SERVICE_URL?.trim().replace(/\/+$/, "") || "http://localhost:4003",
-  M4_RAG_SERVICE_URL: process.env.M4_RAG_SERVICE_URL?.trim().replace(/\/+$/, "") || "http://localhost:4004",
+  M3_ASSESSMENT_SERVICE_URL: normalizeServiceUrl(process.env.M3_ASSESSMENT_SERVICE_URL, "http://localhost:4003"),
+  M4_RAG_SERVICE_URL: normalizeServiceUrl(process.env.M4_RAG_SERVICE_URL, "http://localhost:4004"),
 };

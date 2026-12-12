@@ -41,11 +41,13 @@ export interface CallbackDeps {
   callbackToken: string;
   fetch: typeof fetch;
   rand?: () => number;
+  timeoutMs?: number;
 }
 
 /** Deliver result callbacks: durable at-least-once with a stable eventId (consumer is idempotent). */
 export async function dispatchCallbacks(d: CallbackDeps): Promise<number> {
   const rows = await d.store.claimDueOutbox("callback", 20, 60_000);
+  const timeoutMs = d.timeoutMs ?? (Number(process.env.CALLBACK_TIMEOUT_MS) || 10_000);
   let delivered = 0;
   for (const row of rows) {
     let status = 0;
@@ -59,7 +61,7 @@ export async function dispatchCallbacks(d: CallbackDeps): Promise<number> {
           "idempotency-key": row.eventId ?? String((row.payload as { eventId?: string }).eventId),
         },
         body: JSON.stringify(row.payload),
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       status = res.status;
       await res.body?.cancel();

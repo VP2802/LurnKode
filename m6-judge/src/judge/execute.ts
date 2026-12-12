@@ -11,6 +11,7 @@ import {
   type SandboxRunOptions,
   type SandboxRunResult,
 } from "../sandbox/docker";
+import { runInSubprocess } from "../sandbox/subprocess";
 
 export type RunFn = (o: SandboxRunOptions) => Promise<SandboxRunResult>;
 
@@ -62,7 +63,8 @@ const EXIT_TIMEOUT = 124;
 
 /** Runs the whole judge package in the sandbox and computes a verdict. Never returns hidden data. */
 export async function executeSubmission(input: ExecuteInput): Promise<ExecutionOutcome> {
-  const run = input.run ?? runInSandbox;
+  const defaultRunner = process.env.M6_SANDBOX_MODE === "subprocess" ? runInSubprocess : runInSandbox;
+  const run = input.run ?? defaultRunner;
   const { language, limits, pkg } = input;
   const events: TechnicalEvent[] = [];
   const runBase = {

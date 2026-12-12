@@ -1,68 +1,88 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { ragApi } from "./rag";
 
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
 describe("api/rag", () => {
-  const originalFetch = globalThis.fetch;
-  const originalPublicRagUrl = process.env.NEXT_PUBLIC_RAG_API_URL;
+  test("calls M1 Gateway /api/v1/rag endpoints for conversations, messages, askQuestion, and feedback", async () => {
+    const calls: Array<{ url: string; method: string }> = [];
 
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-    if (originalPublicRagUrl === undefined) {
-      delete process.env.NEXT_PUBLIC_RAG_API_URL;
-    } else {
-      process.env.NEXT_PUBLIC_RAG_API_URL = originalPublicRagUrl;
-    }
-  });
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      calls.push({ url, method: init?.method ?? "GET" });
 
-  it("calls default /api/v1/rag endpoints when NEXT_PUBLIC_RAG_API_URL is unset", async () => {
-    delete process.env.NEXT_PUBLIC_RAG_API_URL;
-    const calls: Array<{ url: string; method: string; body?: string }> = [];
-
-    globalThis.fetch = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
-      calls.push({
-        url: String(input),
-        method: init?.method ?? "GET",
-        body: typeof init?.body === "string" ? init.body : undefined,
-      });
-
+      if (url.endsWith("/conversations") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({ success: true, data: { id: "conv-1", courseId: "course-1", title: "Intro" } }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/conversations")) {
+        return new Response(
+          JSON.stringify({ success: true, data: [{ id: "conv-1", courseId: "course-1", title: "Intro" }] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/messages") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { message: { id: "msg-1", conversationId: "conv-1", role: "assistant", content: "Binary search runs in O(log n).", status: "answered", citations: [] } },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/messages")) {
+        return new Response(
+          JSON.stringify({ success: true, data: [{ id: "msg-1", conversationId: "conv-1", role: "assistant", content: "Hello" }] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
       return new Response(
-        JSON.stringify({
-          data: {
-            id: "conv-1",
-            courseId: "course-1",
-            createdAt: "2026-01-01T00:00:00Z",
-          },
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
+        JSON.stringify({ success: true, data: { rating: "helpful" } }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
       );
     }) as unknown as typeof fetch;
 
-    await ragApi.createConversation({ courseId: "course-1", title: "Intro" });
-    await ragApi.listConversations({ limit: 10, offset: 0 });
-    await ragApi.sendMessage("conv-1", { content: "What is recursion?" });
-    await ragApi.submitFeedback("msg-1", { rating: "helpful" });
+    const created = await ragApi.createConversation("course-1", "Intro");
+    expect(created.id).toBe("conv-1");
 
-    expect(calls[0].url).toBe("/api/backend/api/v1/rag/conversations");
-    expect(calls[0].method).toBe("POST");
-    expect(calls[1].url).toBe("/api/backend/api/v1/rag/conversations?limit=10&offset=0");
-    expect(calls[2].url).toBe("/api/backend/api/v1/rag/conversations/conv-1/messages");
-    expect(calls[3].url).toBe("/api/backend/api/v1/rag/messages/msg-1/feedback");
-    expect(calls[3].body).toBe(JSON.stringify({ rating: "helpful" }));
+    const list = await ragApi.listConversations();
+    expect(list).toHaveLength(1);
+
+    const reply = await ragApi.askQuestion("conv-1", "What is binary search?");
+    expect(reply.id).toBe("msg-1");
+    expect(reply.status).toBe("answered");
+
+    const history = await ragApi.listMessages("conv-1");
+    expect(history).toHaveLength(1);
+
+    await ragApi.sendFeedback("msg-1", "helpful");
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "POST /api/backend/api/v1/rag/conversations",
+      "GET /api/backend/api/v1/rag/conversations",
+      "POST /api/backend/api/v1/rag/conversations/conv-1/messages",
+      "GET /api/backend/api/v1/rag/conversations/conv-1/messages",
+      "POST /api/backend/api/v1/rag/messages/msg-1/feedback",
+    ]);
   });
 
-  it("uses NEXT_PUBLIC_RAG_API_URL as custom baseUrl when configured", async () => {
-    process.env.NEXT_PUBLIC_RAG_API_URL = "http://localhost:8004/";
+  test("properly URL-encodes conversationId when listing messages", async () => {
     let capturedUrl = "";
-
-    globalThis.fetch = mock(async (input: RequestInfo | URL) => {
-      capturedUrl = String(input);
-      return new Response(JSON.stringify({ data: [] }), {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      capturedUrl = typeof input === "string" ? input : input.toString();
+      return new Response(JSON.stringify({ success: true, data: [] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
     }) as unknown as typeof fetch;
 
     await ragApi.listMessages("conv 1");
-    expect(capturedUrl).toBe("http://localhost:8004/conversations/conv%201/messages");
+    expect(capturedUrl).toBe("/api/backend/api/v1/rag/conversations/conv%201/messages");
   });
 });

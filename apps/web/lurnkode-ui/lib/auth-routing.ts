@@ -25,8 +25,8 @@ export function getSafeRedirectTarget(
       return null;
     }
     if (isPublicAuthRoute(target.pathname)) return null;
-    if (role !== "Instructor" && target.pathname.startsWith("/studio")) return null;
-    if (role !== "Admin" && target.pathname.startsWith("/admin")) return null;
+    if (role && role !== "Instructor" && target.pathname.startsWith("/studio")) return null;
+    if (role && role !== "Admin" && target.pathname.startsWith("/admin")) return null;
     return `${target.pathname}${target.search}${target.hash}`;
   } catch {
     return null;
