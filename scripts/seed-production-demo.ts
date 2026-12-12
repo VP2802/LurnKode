@@ -977,7 +977,7 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
                 },
               }),
             });
-            // Q3: Python Programming (public + hidden with weights)
+            // Q3: Python Programming (4 public + 6 hidden = 10 test cases)
             await fetch(`${API_URL}/api/v1/assessments/instructor/assessments/${created.id}/items`, {
               method: "POST",
               headers,
@@ -993,14 +993,20 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
                   limits: { cpu: 1, memoryMb: 128, timeoutMs: 2000 },
                   hiddenTestCases: [
                     { id: "a_py_pub1", input: ")()())\n", expectedOutput: "4", hidden: false, weight: 1 },
-                    { id: "a_py_hid1", input: "(()(((()\n", expectedOutput: "2", hidden: true, weight: 2 },
-                    { id: "a_py_hid2", input: "((((((\n", expectedOutput: "0", hidden: true, weight: 2 },
-                    { id: "a_py_hid3", input: `${"()".repeat(5000)}\n`, expectedOutput: "10000", hidden: true, weight: 5 },
+                    { id: "a_py_pub2", input: "(()\n", expectedOutput: "2", hidden: false, weight: 1 },
+                    { id: "a_py_pub3", input: "((()))\n", expectedOutput: "6", hidden: false, weight: 1 },
+                    { id: "a_py_pub4", input: ")(\n", expectedOutput: "0", hidden: false, weight: 1 },
+                    { id: "a_py_hid1", input: "(()(((()\n", expectedOutput: "2", hidden: true, weight: 1 },
+                    { id: "a_py_hid2", input: "((((((\n", expectedOutput: "0", hidden: true, weight: 1 },
+                    { id: "a_py_hid3", input: "()(()\n", expectedOutput: "2", hidden: true, weight: 1 },
+                    { id: "a_py_hid4", input: "(()())(()\n", expectedOutput: "6", hidden: true, weight: 1 },
+                    { id: "a_py_hid5", input: ")(()())())(\n", expectedOutput: "8", hidden: true, weight: 1 },
+                    { id: "a_py_hid6", input: `${"()".repeat(5000)}\n`, expectedOutput: "10000", hidden: true, weight: 1 },
                   ],
                 },
               }),
             });
-            // Q4: C++ Programming (public + hidden with weights)
+            // Q4: C++ Programming (4 public + 6 hidden = 10 test cases)
             await fetch(`${API_URL}/api/v1/assessments/instructor/assessments/${created.id}/items`, {
               method: "POST",
               headers,
@@ -1017,9 +1023,15 @@ The planner estimates startup and total cost using \`pg_statistic\` histograms t
                   limits: { cpu: 1, memoryMb: 128, timeoutMs: 2000 },
                   hiddenTestCases: [
                     { id: "a_cpp_pub1", input: "2 10 1000\n", expectedOutput: "24", hidden: false, weight: 1 },
-                    { id: "a_cpp_hid1", input: "0 0 1\n", expectedOutput: "0", hidden: true, weight: 2 },
-                    { id: "a_cpp_hid2", input: "123456789 987654321 1000000007\n", expectedOutput: "652541198", hidden: true, weight: 4 },
-                    { id: "a_cpp_hid3", input: "999999999989 999999999989 1000000007\n", expectedOutput: "936996052", hidden: true, weight: 3 },
+                    { id: "a_cpp_pub2", input: "3 0 7\n", expectedOutput: "1", hidden: false, weight: 1 },
+                    { id: "a_cpp_pub3", input: "5 3 13\n", expectedOutput: "8", hidden: false, weight: 1 },
+                    { id: "a_cpp_pub4", input: "7 1 10\n", expectedOutput: "7", hidden: false, weight: 1 },
+                    { id: "a_cpp_hid1", input: "0 0 1\n", expectedOutput: "0", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid2", input: "0 5 100\n", expectedOutput: "0", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid3", input: "10 9 1000000007\n", expectedOutput: "1000000000", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid4", input: "2 60 1000000007\n", expectedOutput: "536396504", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid5", input: "123456789 987654321 1000000007\n", expectedOutput: "652541198", hidden: true, weight: 1 },
+                    { id: "a_cpp_hid6", input: "999999999989 999999999989 1000000007\n", expectedOutput: "936996052", hidden: true, weight: 1 },
                   ],
                 },
               }),
