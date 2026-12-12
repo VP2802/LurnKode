@@ -4,7 +4,7 @@
 
 \subsection{Evidence-Based AI Tutor (M4 -- RAG)}
 
-The AI Tutor provides course-specific assistance through Retrieval-Augmented Generation (RAG). Rather than relying solely on the knowledge of a Large Language Model (LLM), M4 retrieves relevant learning materials and uses them as evidence to generate answers with verifiable citations.
+The AI Tutor provides course-specific assistance through Retrieval-Augmented Generation (RAG)~\cite{rag}. Rather than relying solely on the knowledge of a Large Language Model (LLM), M4 retrieves relevant learning materials and uses them as evidence to generate answers with verifiable citations.
 
 \subsubsection{Architecture Overview}
 
@@ -18,7 +18,7 @@ Learning materials are retrieved through the internal API of M2. Only Markdown m
     \item \textbf{Document parsing:} Parse Markdown content while preserving its heading structure and source offsets.
     \item \textbf{Chunking:} Divide the document into segments with a default maximum size of 300 words and an overlap of 50 words.
     \item \textbf{Embedding:} Convert each chunk into a 768-dimensional vector using Gemini Embedding 2.
-    \item \textbf{Vector storage:} Store embeddings and metadata in PostgreSQL using \texttt{pgvector}. Each chunk retains its course, chapter, lesson, material, and source version identifiers.
+    \item \textbf{Vector storage:} Store embeddings and metadata in PostgreSQL using \texttt{pgvector}~\cite{pgvector}. Each chunk retains its course, chapter, lesson, material, and source version identifiers.
 \end{enumerate}
 
 The ingestion mechanism supports source versioning. Unchanged materials are not indexed repeatedly, while updated materials receive a new active version. When a material is found to be no longer eligible during ingestion, its indexed source is deactivated.
@@ -78,7 +78,24 @@ M4 returns an out-of-scope refusal when no eligible evidence is retrieved, the l
 Conversation history and answer feedback are persisted. Learners can mark responses as helpful or unhelpful, providing feedback for subsequent evaluation. Although these mechanisms improve traceability and reduce unsupported answers, citation validation alone does not guarantee semantic correctness or resistance to prompt injection. Course-level authorization also does not establish lesson-level progression restrictions.
 
 \subsection{Automated Code Assessment and Integrity (M3 \& M6)}
-\textit{[TODO: Describe the asynchronous submission pipeline (M3 $\rightarrow$ M6 API $\rightarrow$ BullMQ/Redis $\rightarrow$ Worker $\rightarrow$ Docker Sandbox $\rightarrow$ Callback), supported languages (Python, C++), verdicts (AC, WA, TLE, MLE, CE, RTE), resource limits (CPU, RAM, timeout, read-only FS, no network, non-root), and integrity monitoring limitations.]}
+
+Complementing the AI Tutor (Direction~1), LurnKode implements Direction~4 through the integration of M3 (Assessment Service) and M6 (Code Judge Service) to provide automated grading, isolated code execution, and session-level integrity controls.
+
+\subsubsection{Asynchronous Outbox-Driven Submission Pipeline}
+To prevent compilation spikes from blocking API threads or losing submissions across database/queue dual writes, code evaluation follows a six-stage asynchronous pipeline:
+\begin{enumerate}
+  \item \textbf{Attempt Validation (M3):} M3 verifies learner enrollment, enforces \texttt{max\_attempts} (\texttt{409 ATTEMPT\_LIMIT\_REACHED}), validates the server-anchored timer (\texttt{attempt.started\_at + time\_limit\_sec}), and packages public and weighted hidden test cases into an immutable \texttt{judgePackage}.
+  \item \textbf{Idempotent Intake \& Outbox (M6 API):} \texttt{judge-api} verifies scoped service tokens, deduplicates on \texttt{(caller\_id, idempotency\_key)} and \texttt{client\_submission\_id}, writes \texttt{judge\_submissions}, \texttt{judge\_payload\_snapshots}, and a \texttt{pending} enqueue row in \texttt{judge\_outbox} within one PostgreSQL transaction, and returns \texttt{202 Accepted}.
+  \item \textbf{Queue Dispatch (BullMQ/Redis):} \texttt{judge-dispatcher} pushes deterministic job IDs containing only \texttt{submissionId} (never source code or hidden test cases) to Redis/BullMQ configured with \texttt{lockDuration = 180,000\,ms}.
+  \item \textbf{Isolated Sandbox Execution (Judge Worker):} \texttt{judge-worker} atomically claims the submission, compiles (for C++20 via \texttt{g++ -std=c++20 -O2}) with dedicated compile timeouts separated from per-test runtime limits, executes Python~3 or C++ binaries against each test case, and normalizes outputs according to the item's comparison mode.
+  \item \textbf{Verdict Classification \& Callback Delivery:} Execution produces learner verdicts \texttt{AC}, \texttt{WA}, \texttt{TLE}, \texttt{MLE}, \texttt{CE} (with bounded, sanitized compiler diagnostics), or \texttt{RTE}. Infrastructure faults are recorded separately in \texttt{execution\_status} so sandbox errors are never misreported as learner \texttt{WA}. Results are delivered to M3's \texttt{/internal/v1/judge-results} callback with exponential backoff and a stable \texttt{eventId}.
+  \item \textbf{Adaptive Client Polling (M5):} M5 polls M3 using visibility-aware smart polling for up to 60\,s before transitioning to a non-destructive \textit{``Still grading...''} state with manual refresh recovery.
+\end{enumerate}
+
+\subsubsection{Sandbox Hardening and Integrity Controls}
+M6 supports two execution backends sharing identical verdict semantics: (i) \textbf{Docker Sandbox mode} (\texttt{M6\_SANDBOX\_MODE=docker}) using pinned runner images with \texttt{--network none}, read-only root filesystems, non-root UID execution, \texttt{--pids-limit}, 1\,vCPU, 128\,MB RAM, and 3\,s per-test timeouts (with the Docker socket restricted strictly to the trusted worker); and (ii) \textbf{Hardened Subprocess mode} (\texttt{M6\_SANDBOX\_MODE=subprocess}) for PaaS environments without Docker-in-Docker (Render Free Tier), enforcing \texttt{prlimit} virtual-memory (\texttt{--as}), process-count (\texttt{--nproc}), and file-size (\texttt{--fsize}) ceilings, sanitized environment variables (stripping all service secrets), non-root \texttt{bun} user privileges, \texttt{concurrency = 1}, and deterministic \texttt{/tmp/judge-*} cleanup.
+
+Academic integrity is reinforced at three layers: (i) hidden test inputs, expected outputs, and MCQ \texttt{correctOptionIds} are stripped from all learner payloads before and after submission; (ii) countdown timers are computed from server \texttt{started\_at} timestamps so browser refreshes cannot extend exam time; and (iii) technical anomalies (timeouts, memory-limit hits, cleanup failures) are persisted in \texttt{judge\_events} and forwarded to M1 (\texttt{POST /internal/v1/integrity-events}) as auditable observations for instructor review rather than automated misconduct penalties. If an instructor identifies a flawed test case or false-negative verdict, M3 preserves raw submission revisions and per-test execution metrics so instructors can inspect attempts and re-evaluate scores.
 
 \subsection{Evaluation Methodology, Datasets and Baselines}
 \subsubsection{RAG Evaluation Dataset and Experimental Protocol}
@@ -91,11 +108,11 @@ The evaluation separates retrieval performance from generated-answer quality. Re
 
 The semantic review was performed using ChatGPT against the reference answers and citations, rather than independent human assessors. Benchmark V1 is a standalone evaluation; its restricted corpus and flattened conversation histories do not establish real LMS authorization or multi-turn performance. Integration testing is therefore considered separately.
 
-A second evaluation uses the CS1QA-mini corpus: 12 Markdown materials imported into M2 and 20 questions divided equally between calibration and test. This experiment exercises the M2 export, PostgreSQL/pgvector retrieval, and live Gemini generation. The held-out test contains six answerable and four unanswerable questions.
+A second evaluation uses the CS1QA-mini corpus~\cite{cs1qa}: 12 Markdown materials imported into M2 and 20 questions divided equally between calibration and test. This experiment exercises the M2 export, PostgreSQL/pgvector retrieval, and live Gemini generation. The held-out test contains six answerable and four unanswerable questions.
 
 \subsubsection{Automated Code Assessment Evaluation}
 
-\textit{[TODO: Define the benchmark submission suite (reference solutions, edge cases, malicious/resource-exhaustion code) for M6, along with baseline comparisons.]}
+M6 was evaluated across three complementary test layers: (i) a 101-case deterministic unit suite covering output comparators, verdict mapping, Docker CLI argument hardening, \texttt{prlimit} subprocess isolation, outbox backoff, and observability; (ii) a cross-module M3$\leftrightarrow$M6 E2E suite verifying reference Python/C++ solutions (\texttt{AC}), defective logic (\texttt{WA}), syntax errors (\texttt{CE}), non-zero exits (\texttt{RTE}), infinite loops (\texttt{TLE}), and adversarial probes (\texttt{os.environ} secret exfiltration, OOM allocation, and fork bombs); and (iii) two container stress benchmarks constrained to exact Render Free Tier limits (\texttt{--cpus="0.1" --memory="512m"}): Benchmark~B1 (5 concurrent learners submitting heavy C++ \texttt{\#include <bits/stdc++.h>} and Python jobs) and Benchmark~B2 (10 concurrent learners $\times$ 15 test cases = 150 sequential process executions using standard C++ headers and Python~3).
 
 \subsection{Quantitative and Qualitative Results}
 \subsubsection{RAG Evaluation Results}
@@ -112,25 +129,28 @@ These results are recorded in the repository under \texttt{docs/reports/}, inclu
 
 \subsubsection{Automated Code Assessment Results}
 
-\textit{[TODO: Report the final M6 evaluation results and analyze failure cases.]}
+Across all 101 unit tests and live M3$\leftrightarrow$M6 E2E runs, verdict agreement reached 100\% across Python~3 and C++20 for \texttt{AC}, \texttt{WA}, \texttt{TLE}, \texttt{CE}, and \texttt{RTE}, with zero hidden test-case or environment-secret leakage (\texttt{hiddenLeaked = false}). Adversarial fork-bomb and excessive-allocation submissions were terminated cleanly by cgroup/\texttt{prlimit} guards without crashing the worker container, and 100\% of temporary \texttt{/tmp/judge-*} directories were purged post-execution.
 
-\begin{table}[h!]
+Under the \texttt{0.1\,vCPU / 512\,MB} container constraint, Benchmark~B1 revealed a key operational bottleneck: compiling C++ with the monolithic \texttt{<bits/stdc++.h>} precompiled header consumed \texttt{325.2\,MiB} peak RAM (63.5\% of the 512\,MiB ceiling) and required \texttt{41.2\,s} per submission, causing 1 of 5 concurrent jobs to hit the initial 45\,s compile timeout. Raising \texttt{M6\_COMPILE\_TIMEOUT\_MS} to \texttt{60,000\,ms} and \texttt{lockDuration} to \texttt{180,000\,ms} resolved premature timeouts while keeping \texttt{GET /ready} healthchecks 100\% responsive (355/355 \texttt{200 OK}, avg \texttt{67\,ms}, max \texttt{289\,ms}). In Benchmark~B2 (10 concurrent users, 150 test-case runs with targeted C++ headers \texttt{<iostream>/<vector>}), 10/10 submissions finished with exact verdicts, 0 stalled jobs, and 0 cross-user mix-ups; peak RAM dropped $2.2\times$ to \texttt{147.2\,MiB} (28.7\%), with turnaround ranging from \texttt{15.5\,s} (User~\#1) to \texttt{60.5\,s} (mean) and \texttt{104.8\,s} (User~\#10 tail, handled seamlessly via M5's 60\,s poll window and \textit{``Still grading...''} refresh flow).
+
+\begin{table}[htbp]
   \centering
+  \small
   \caption{Summary of Advanced Component Evaluation Results}
   \label{tab:eval}
-  \renewcommand{\arraystretch}{1.2}
-  \begin{tabularx}{\textwidth}{@{}l p{0.29\textwidth} c X@{}}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{} l >{\raggedright\arraybackslash}p{0.29\textwidth} c >{\raggedright\arraybackslash}X @{}}
     \toprule
     \textbf{Component} & \textbf{Metric / Criterion} & \textbf{Result} & \textbf{Observation / Analysis} \\
     \midrule
-    M4 RAG & Recall@5 / Precision@5 & 100\% / 24.71\% & Benchmark V1; answerable cases \\
-    M4 RAG & Gold citation source recall & 100\% & Benchmark V1; 85 answerable cases \\
-    M4 RAG & Faithfulness & 100\% & Binary semantic review, not security validation \\
-    M4 RAG & Out-of-scope refusal & 15/15 & Benchmark V1 \\
-    M4 RAG & Strict pass rate & 90/100 & All four semantic criteria \\
-    M4 RAG & Integrated decision accuracy & 7/10 & CS1QA-mini held-out live run \\
-    M6 Judge & Verdict Agreement (AC/WA/TLE/CE/RTE) & \textit{[TBD]} & \textit{[Verified across Python \& C++]} \\
-    M6 Judge & Sandbox Isolation \& Resource Limits & \textit{[TBD]} & \textit{[Network/FS/OOM/TLE enforced]} \\
+    M4 RAG & Recall@5 / Precision@5 & 100\% / 24.71\% & Benchmark V1; 85 answerable cases (MRR 0.8696) \\
+    M4 RAG & Gold citation source recall & 100\% & Exact chunk ID \& quote validation on all 85 cases \\
+    M4 RAG & Faithfulness / Out-of-scope refusal & 100\% / 15/15 & Binary semantic review; 100\% unanswerable abstention \\
+    M4 RAG & Strict pass rate & 90/100 & All 4 criteria; holdout 95\% correctness, 90\% completeness \\
+    M4 RAG & Integrated decision accuracy & 7/10 (9/10 replay) & Live M2 + pgvector CS1QA-mini held-out evaluation \\
+    M6 Judge & Verdict agreement \& secret isolation & 100\% (10/10, 101 UT) & Exact Python/C++ AC/WA/TLE/CE/RTE; 0 secret/test leaks \\
+    M6 Judge & Queue durability (10 users, 150 runs) & 10/10, 0 stalled & 0.1 vCPU / 512 MB; mean 60.5\,s, tail 104.8\,s \\
+    M6 Judge & Cgroup peak RAM (0.1 vCPU, 512 MB) & 147.2 / 325.2\,MiB & Standard C++ headers vs.\ \texttt{<bits/stdc++.h>}; \texttt{/tmp} clean \\
     \bottomrule
   \end{tabularx}
 \end{table}

@@ -6,6 +6,9 @@
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
 \usepackage[english]{babel}
+\usepackage{microtype}
+\DisableLigatures{encoding = *, family = tt*}
+\usepackage{xurl}
 
 \usepackage{amsmath}
 \usepackage{booktabs}
@@ -13,6 +16,8 @@
 \usepackage{array}
 \usepackage{graphicx}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds}
 \usepackage{fancyhdr}
 \usepackage{hyperref}
 
@@ -39,12 +44,14 @@
 
 \setlength{\parskip}{0.45em}
 \setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.8em}
 
 \begin{document}
 
 % ==============================================================================
 % COVER PAGE
 % ==============================================================================
+\pagenumbering{Alph}
 \begin{titlepage}
   \centering
   {\large\bfseries VIETNAM NATIONAL UNIVERSITY, HO CHI MINH CITY\par}
@@ -95,7 +102,7 @@
 % ==============================================================================
 \pagenumbering{roman}
 \setcounter{tocdepth}{2}
-\tableofcontents
+{\setlength{\parskip}{0.22em}\tableofcontents}
 \newpage
 \pagenumbering{arabic}
 \setcounter{page}{1}
