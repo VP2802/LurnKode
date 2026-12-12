@@ -13,12 +13,14 @@ import { healthRoutes } from "./routes/health.routes";
 import { instructorRoutes } from "./routes/instructor.assessment.routes";
 import { learnerRoutes } from "./routes/learner.assessment.routes";
 import { internalJudgeRoutes } from "./routes/internal.judge.routes";
+import { lessonAssessmentRoutes } from "./routes/lesson.assessment.routes";
 
 export const app = new Elysia()
   .use(cors())
   .use(healthRoutes)
   .use(instructorRoutes)
   .use(learnerRoutes)
+  .use(lessonAssessmentRoutes)
   .use(internalJudgeRoutes)
   .get("/", () => ({
     name: "LurnKode Assessment Microservice (M3)",

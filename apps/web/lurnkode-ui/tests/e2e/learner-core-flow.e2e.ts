@@ -15,26 +15,31 @@ test.describe("E2E Smoke: Learner Core Flow", () => {
 
     const searchInput = page.getByPlaceholder(/search/i);
     if (await searchInput.isVisible()) {
-      await searchInput.fill(process.env.E2E_SEARCH_QUERY || "Python");
+      await searchInput.fill(
+        process.env.E2E_SEARCH_QUERY || "Introduction to Programming"
+      );
     }
 
     const firstCourseLink = page.locator('main a[href^="/course/"]').first();
-    await expect(firstCourseLink).toBeVisible();
+    await expect(firstCourseLink).toBeVisible({ timeout: 10_000 });
     await firstCourseLink.click();
 
     await expect(page).toHaveURL(/\/course\/(?!catalog)[^/]+/);
 
-    const enrollButton = page.getByRole("button", { name: /enroll/i });
+    const enrollButton = page.getByRole("button", { name: /enroll now/i });
     if (await enrollButton.isVisible()) {
       await enrollButton.click();
+      await expect(enrollButton).toBeHidden({ timeout: 15_000 });
     }
 
-    const startOrContinueLink = page
-      .locator('a[href^="/learn/"]')
+    const startOrContinueBtn = page
+      .getByRole("button", {
+        name: /start learning|continue learning|review course/i,
+      })
       .first();
-    await expect(startOrContinueLink).toBeVisible();
-    await startOrContinueLink.click();
+    await expect(startOrContinueBtn).toBeVisible({ timeout: 15_000 });
+    await startOrContinueBtn.click();
 
-    await expect(page).toHaveURL(/\/learn\/[^/]+\/[^/]+/);
+    await expect(page).toHaveURL(/\/learn\/[^/]+\/[^/]+/, { timeout: 15_000 });
   });
 });

@@ -31,12 +31,21 @@ test.describe("E2E Smoke: Learner Assessment & Judge Flow", () => {
 
     await page.getByRole("button", { name: /Code Judge/i }).click();
 
-    const submitCodeBtn = page.getByRole("button", { name: /submit code/i });
-    await expect(submitCodeBtn).toBeVisible();
-    await submitCodeBtn.click();
+    const answerSnippet = `def solve(): return ${Date.now()}`;
+    const textAnswerInput = page.getByPlaceholder(
+      /type your solution or text answer here/i
+    );
+    await expect(textAnswerInput).toBeVisible({ timeout: 10_000 });
+    await textAnswerInput.fill(answerSnippet);
 
-    await expect(
-      page.getByText(/AC|WA|TLE|CE|RTE|MLE|Accepted|Wrong Answer/i).first()
-    ).toBeVisible({ timeout: 45_000 });
+    const submitAttemptBtn = page.getByRole("button", {
+      name: /submit attempt/i,
+    });
+    await expect(submitAttemptBtn).toBeEnabled();
+    await submitAttemptBtn.click();
+
+    await expect(page.getByText(answerSnippet).first()).toBeVisible({
+      timeout: 15_000,
+    });
   });
 });

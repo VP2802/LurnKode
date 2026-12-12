@@ -12,7 +12,38 @@ import {
 } from "../../../db/schema";
 import { eq, and, ilike, sql, asc, count, desc } from "drizzle-orm";
 import { Errors } from "../../../utils/errors";
+import { env } from "../../../config/env";
+import { logger } from "../../../utils/logger";
 import type { AuthUser } from "../../../middlewares/auth.middleware";
+
+/** Best-effort background notification to M4 RAG service after material changes. */
+function notifyRagReindex(materialId: string): void {
+  if (!env.INTERNAL_SERVICE_KEY || !env.M4_RAG_SERVICE_URL) return;
+
+  void fetch(`${env.M4_RAG_SERVICE_URL}/internal/rag/reindex`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-service-key": env.INTERNAL_SERVICE_KEY,
+    },
+    body: JSON.stringify({ materialId }),
+    signal: AbortSignal.timeout(5000),
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        logger.warn("RAG reindex request returned non-OK status", {
+          materialId,
+          status: res.status,
+        });
+      }
+    })
+    .catch((err) => {
+      logger.warn("Failed to notify RAG service for material reindex", {
+        materialId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+}
 
 export const CourseService = {
   /**
@@ -588,6 +619,9 @@ export const CourseService = {
         isRagSource: data.isRagSource ?? false,
       })
       .returning();
+    if (material && material.type === "markdown" && material.isRagSource) {
+      notifyRagReindex(material.id);
+    }
     return material;
   },
 
@@ -633,6 +667,13 @@ export const CourseService = {
       })
       .where(eq(materials.id, materialId))
       .returning();
+    if (
+      updated &&
+      (material.type === "markdown" || updated.type === "markdown") &&
+      (material.isRagSource || updated.isRagSource)
+    ) {
+      notifyRagReindex(updated.id);
+    }
     return updated;
   },
 
@@ -648,5 +689,8 @@ export const CourseService = {
     await this.verifyCourseOwnership(material.lesson.chapter.courseId, user);
 
     await db.delete(materials).where(eq(materials.id, materialId));
+    if (material && material.type === "markdown" && material.isRagSource) {
+      notifyRagReindex(material.id);
+    }
   },
 };

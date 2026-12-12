@@ -164,9 +164,13 @@ export function LearningView({
   const cleanCourseId = course.id;
   const lessonOrderIndex = lesson.displayIndex || String(lesson.order_index);
 
-  // Find document/theory material if available
-  const docMaterial = activeMaterials.find((m) => m.type === "markdown");
-  const materialContent = docMaterial?.content || undefined;
+  // Combine all markdown materials for this lesson so newly added sections are displayed
+  const markdownSections = activeMaterials
+    .filter((m) => m.type === "markdown")
+    .map((m) => (m.content ?? "").trim())
+    .filter((text) => text.length > 0);
+  const materialContent =
+    markdownSections.length > 0 ? markdownSections.join("\n\n---\n\n") : undefined;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">

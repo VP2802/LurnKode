@@ -152,10 +152,33 @@ export function createGatewayRoutes(options: GatewayProxyOptions = {}) {
   const ragUrl = options.ragServiceUrl ?? env.M4_RAG_SERVICE_URL;
   const fetchImpl = options.fetchImpl ?? fetch;
 
+  const forwardAssessmentSubpath = (rawContext: unknown) => {
+    const ctx = rawContext as GatewayContext;
+    const pathname = new URL(ctx.request.url).pathname;
+    const fullSubpath = pathname.replace(/^\/api\/v1\/?/, "");
+    return forwardRequest(
+      { ...ctx, params: { "*": fullSubpath } },
+      assessmentUrl,
+      "assessment-service (M3)",
+      fetchImpl,
+    );
+  };
+
   return new Elysia({ name: "gateway-routes", prefix: "/api/v1" })
     .all("/assessments/*", async (rawContext) => {
       return forwardRequest(rawContext as unknown as GatewayContext, assessmentUrl, "assessment-service (M3)", fetchImpl);
     })
+    .all("/lessons/:lessonId/quiz", forwardAssessmentSubpath)
+    .all("/lessons/:lessonId/quiz/*", forwardAssessmentSubpath)
+    .all("/quiz/questions/*", forwardAssessmentSubpath)
+    .all("/lessons/:lessonId/coding-assignment", forwardAssessmentSubpath)
+    .all("/lessons/:lessonId/coding-assignments", forwardAssessmentSubpath)
+    .all("/coding-assignments/*", forwardAssessmentSubpath)
+    .all("/coding-test-cases/*", forwardAssessmentSubpath)
+    .all("/judge/*", forwardAssessmentSubpath)
+    .all("/code-submissions/*", forwardAssessmentSubpath)
+    .all("/courses/:courseId/submissions", forwardAssessmentSubpath)
+    .all("/lessons/:lessonId/submissions", forwardAssessmentSubpath)
     .all("/rag/*", async (rawContext) => {
       return forwardRequest(rawContext as unknown as GatewayContext, ragUrl, "rag-service (M4)", fetchImpl);
     });
