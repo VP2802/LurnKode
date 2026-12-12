@@ -28,7 +28,7 @@ export function createApp(options: CreateAppOptions = {}) {
   return new Elysia()
     .use(cors())
     .use(createHealthRoutes(options.health))
-    .use(createInstructorRoutes(options.assessmentService))
+    .use(createInstructorRoutes(options.assessmentService, options.attemptService))
     .use(createLearnerRoutes(options.assessmentService, options.attemptService))
     .use(createInternalJudgeRoutes(options.callbackService))
     .get("/", () => ({

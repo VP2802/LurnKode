@@ -38,6 +38,152 @@ function mapDiscussion(entry: BackendDiscussion, currentUserId?: string): Commen
   };
 }
 
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return tokens.map((tok, i) => {
+    if (tok.startsWith("`") && tok.endsWith("`") && tok.length > 2) {
+      return (
+        <code
+          key={i}
+          className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
+        >
+          {tok.slice(1, -1)}
+        </code>
+      );
+    }
+    if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
+      return (
+        <strong key={i} className="font-semibold text-foreground">
+          {tok.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (tok.startsWith("*") && tok.endsWith("*") && tok.length > 2) {
+      return <em key={i}>{tok.slice(1, -1)}</em>;
+    }
+    return tok;
+  });
+}
+
+function SafeMarkdownContent({ content }: { content: string }) {
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Fenced code block
+    if (line.trim().startsWith("```")) {
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      i++; // skip closing ```
+      blocks.push(
+        <pre
+          key={`code-${i}`}
+          className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-emerald-400 overflow-x-auto"
+        >
+          <code>{codeLines.join("\n")}</code>
+        </pre>
+      );
+      continue;
+    }
+
+    // Blank line
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    // Headings
+    const headingMatch = /^(#{1,3})\s+(.+)$/.exec(line.trim());
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const text = headingMatch[2];
+      if (level === 1) {
+        blocks.push(
+          <h2 key={`h1-${i}`} className="text-lg font-bold text-foreground pt-1">
+            {renderInlineMarkdown(text)}
+          </h2>
+        );
+      } else if (level === 2) {
+        blocks.push(
+          <h3 key={`h2-${i}`} className="text-base font-semibold text-foreground pt-2">
+            {renderInlineMarkdown(text)}
+          </h3>
+        );
+      } else {
+        blocks.push(
+          <h4 key={`h3-${i}`} className="text-sm font-semibold text-foreground pt-1">
+            {renderInlineMarkdown(text)}
+          </h4>
+        );
+      }
+      i++;
+      continue;
+    }
+
+    // Unordered list
+    if (/^[-*]\s+/.test(line.trim())) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*]\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="list-disc pl-5 space-y-1 text-foreground/90">
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    // Ordered list
+    if (/^\d+\.\s+/.test(line.trim())) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ol key={`ol-${i}`} className="list-decimal pl-5 space-y-1 text-foreground/90">
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    // Paragraph
+    const paraLines: string[] = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !lines[i].trim().startsWith("```") &&
+      !/^#{1,3}\s+/.test(lines[i].trim()) &&
+      !/^[-*]\s+/.test(lines[i].trim()) &&
+      !/^\d+\.\s+/.test(lines[i].trim())
+    ) {
+      paraLines.push(lines[i]);
+      i++;
+    }
+    blocks.push(
+      <p key={`p-${i}`} className="text-foreground/90 leading-relaxed">
+        {renderInlineMarkdown(paraLines.join(" "))}
+      </p>
+    );
+  }
+
+  return <div className="space-y-2.5 text-sm">{blocks}</div>;
+}
+
 export function LessonContentCard({
   lessonId,
   lessonIndex,
@@ -161,9 +307,7 @@ export function LessonContentCard({
       {/* Reading Document Container */}
       <div className="rounded-lg border bg-background/50 p-4 max-h-[360px] overflow-y-auto space-y-3 text-sm leading-relaxed scrollbar-thin">
         {markdownContent ? (
-          <div className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-line text-foreground/90">
-            {markdownContent}
-          </div>
+          <SafeMarkdownContent content={markdownContent} />
         ) : (
           <div className="py-8 text-center space-y-2">
             <BookOpen className="h-8 w-8 mx-auto text-muted-foreground/60" />
@@ -215,7 +359,7 @@ export function LessonContentCard({
               Discussions ({totalCommentCount})
             </h3>
             <p className="text-xs text-muted-foreground">
-              Text-based discussion forum posts with Nested comment threads (parent/child)
+              Ask questions, share ideas, and collaborate with instructors and peers.
             </p>
           </div>
 
@@ -304,7 +448,7 @@ export function LessonContentCard({
           <div className="rounded-lg border bg-background p-3 space-y-2">
             <textarea
               rows={2}
-              placeholder="Message input card... Type your question or discussion topic here"
+              placeholder="Ask a question or start a discussion about this lesson..."
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               className="w-full resize-none border-none bg-transparent p-0 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"

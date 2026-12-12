@@ -109,7 +109,11 @@ export async function apiClient<T>(
       );
     }
 
-    return json.data;
+    if (json && typeof json === "object" && "success" in json && "data" in json) {
+      return json.data;
+    }
+
+    return json as unknown as T;
   } catch (err: unknown) {
     if (err instanceof ApiClientError) {
       throw err;

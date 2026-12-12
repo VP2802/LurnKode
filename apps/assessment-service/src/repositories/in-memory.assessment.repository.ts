@@ -18,7 +18,10 @@ import type {
   RecordJudgeResultOutcome,
 } from "./assessment.repository.interface";
 
-const DEMO_COURSE_UUID = "c4b184f4-5df6-48b2-b5e2-2a7e7be28f11";
+const DEMO_COURSE_UUIDS = [
+  "5ab8a10c-1b24-4bf3-9b73-af62b10c7b83",
+  "c4b184f4-5df6-48b2-b5e2-2a7e7be28f11",
+] as const;
 
 export class InMemoryAssessmentRepository implements IAssessmentRepository {
   private assessments = new Map<string, Assessment>();
@@ -52,7 +55,7 @@ export class InMemoryAssessmentRepository implements IAssessmentRepository {
       (a) =>
         a.courseId === courseId ||
         a.courseId.replace(/^c-/, "") === cleanId ||
-        (cleanId === "dsa" && a.courseId === DEMO_COURSE_UUID)
+        (cleanId === "dsa" && (DEMO_COURSE_UUIDS as readonly string[]).includes(a.courseId))
     );
   }
 
@@ -103,6 +106,15 @@ export class InMemoryAssessmentRepository implements IAssessmentRepository {
     return Array.from(this.attempts.values()).filter(
       (att) => att.assessmentId === assessmentId && att.userId === userId
     ).length;
+  }
+
+  async listAttemptsByAssessment(assessmentId: string, userId?: string): Promise<Attempt[]> {
+    return Array.from(this.attempts.values())
+      .filter(
+        (att) =>
+          att.assessmentId === assessmentId && (userId === undefined || att.userId === userId)
+      )
+      .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
   }
 
   async createAttempt(data: Omit<Attempt, "id" | "startedAt">): Promise<Attempt> {

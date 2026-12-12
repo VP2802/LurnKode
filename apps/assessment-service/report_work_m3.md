@@ -85,8 +85,11 @@ $ cd m6-judge && M3_E2E_URL=http://localhost:4003 JUDGE_API_URL=http://localhost
 | | `POST` | `/instructor/assessments/:id/items` | Add MCQ or Python/C++ programming item (M6 limit ceilings validated) |
 | | `POST` | `/instructor/assessments/:id/publish` | Validate and publish assessment |
 | | `GET` | `/instructor/assessments/:id` | View full assessment including answer keys and hidden test cases |
+| | `GET` | `/instructor/assessments/:id/attempts` | Review learner attempts and grading results for a managed assessment |
 | **Learner** | `GET` | `/learner/assessments/course/:courseId` | List assessments for a course |
 | | `GET` | `/learner/assessments/:id` | View sanitized assessment items |
+| | `GET` | `/learner/assessments/:id/active-attempt` | Resume an active in-progress attempt after reload |
+| | `GET` | `/learner/assessments/:id/attempts` | List learner's own attempt history for an assessment |
 | | `POST` | `/learner/assessments/:id/attempts` | Start attempt (M2 enrollment verified, sanitized payload returned) |
 | | `GET` | `/learner/attempts/:attemptId` | Inspect attempt status, score, MCQ answers, and code submissions |
 | | `POST` | `/learner/attempts/:attemptId/answers` | Submit MCQ answer (atomic upsert + instant score) |

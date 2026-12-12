@@ -10,13 +10,17 @@
 
 import { Elysia } from "elysia";
 import { assessmentService as defaultAssessmentService, type AssessmentService } from "../services/assessment.service";
+import { attemptService as defaultAttemptService, type AttemptService } from "../services/attempt.service";
 import { createAssessmentSchema, createAssessmentItemSchema } from "../schemas/assessment.zod";
 import { requireRole } from "../middlewares/auth.middleware";
 import { handleRouteError } from "../middlewares/error.middleware";
 
 const INSTRUCTOR_ROLES = ["instructor", "admin"] as const;
 
-export function createInstructorRoutes(assessments: AssessmentService = defaultAssessmentService) {
+export function createInstructorRoutes(
+  assessments: AssessmentService = defaultAssessmentService,
+  attempts: AttemptService = defaultAttemptService
+) {
   return new Elysia({ prefix: "/instructor/assessments" })
     .post("/", async ({ body, headers, set }) => {
       try {
@@ -43,6 +47,16 @@ export function createInstructorRoutes(assessments: AssessmentService = defaultA
         const assessment = await assessments.getManagedAssessment(id, user);
         const items = await assessments.listItems(id);
         return { ...assessment, items };
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    })
+    .get("/:id/attempts", async ({ params: { id }, headers, set }) => {
+      try {
+        const user = await requireRole(headers, INSTRUCTOR_ROLES);
+        await assessments.getManagedAssessment(id, user);
+
+        return await attempts.listAssessmentAttempts(id);
       } catch (err: unknown) {
         return handleRouteError(err, set);
       }

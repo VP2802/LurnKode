@@ -34,6 +34,22 @@ export function createLearnerRoutes(
       const items = await assessments.listItems(id);
       return { ...assessment, items: items.map(mapItemForLearner) };
     })
+    .get("/assessments/:id/active-attempt", async ({ params: { id }, headers, set }) => {
+      try {
+        const user = await requireRole(headers, LEARNER_ROLES);
+        return await attempts.getActiveAttempt(id, user.userId);
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    })
+    .get("/assessments/:id/attempts", async ({ params: { id }, headers, set }) => {
+      try {
+        const user = await requireRole(headers, LEARNER_ROLES);
+        return await attempts.listLearnerAttempts(id, user.userId);
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    })
     .get("/attempts/:attemptId", async ({ params: { attemptId }, headers, set }) => {
       try {
         const user = await requireRole(headers, LEARNER_ROLES);

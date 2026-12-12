@@ -54,6 +54,7 @@ export interface IAssessmentRepository {
 
   findActiveAttempt(assessmentId: string, userId: string): Promise<Attempt | null>;
   countAttempts(assessmentId: string, userId: string): Promise<number>;
+  listAttemptsByAssessment(assessmentId: string, userId?: string): Promise<Attempt[]>;
   createAttempt(data: Omit<Attempt, "id" | "startedAt">): Promise<Attempt>;
   findAttemptById(id: string): Promise<Attempt | null>;
   updateAttempt(id: string, patch: Partial<Attempt>): Promise<Attempt | null>;

@@ -10,7 +10,7 @@
  *   so `assessment.attempt.completed` is emitted at most once per attempt.
  */
 
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import {
   answers,
   assessmentItems,
@@ -46,7 +46,10 @@ import type {
 } from "./assessment.repository.interface";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DEMO_COURSE_UUID = "c4b184f4-5df6-48b2-b5e2-2a7e7be28f11";
+const DEMO_COURSE_UUIDS = [
+  "5ab8a10c-1b24-4bf3-9b73-af62b10c7b83",
+  "c4b184f4-5df6-48b2-b5e2-2a7e7be28f11",
+] as const;
 
 function isUuid(value: string): boolean {
   return UUID_REGEX.test(value);
@@ -186,7 +189,7 @@ export class DrizzleAssessmentRepository implements IAssessmentRepository {
     const cleanId = courseId.replace(/^c-/, "");
     const candidates = new Set<string>([courseId, cleanId, `c-${cleanId}`]);
     if (cleanId === "dsa") {
-      candidates.add(DEMO_COURSE_UUID);
+      for (const id of DEMO_COURSE_UUIDS) candidates.add(id);
     }
 
     const rows = await this.db
@@ -287,6 +290,21 @@ export class DrizzleAssessmentRepository implements IAssessmentRepository {
       .from(attempts)
       .where(and(eq(attempts.assessmentId, assessmentId), eq(attempts.userId, userId)));
     return Number(row?.total ?? 0);
+  }
+
+  async listAttemptsByAssessment(assessmentId: string, userId?: string): Promise<Attempt[]> {
+    if (!isUuid(assessmentId)) return [];
+    const condition =
+      userId === undefined
+        ? eq(attempts.assessmentId, assessmentId)
+        : and(eq(attempts.assessmentId, assessmentId), eq(attempts.userId, userId));
+
+    const rows = await this.db
+      .select()
+      .from(attempts)
+      .where(condition)
+      .orderBy(desc(attempts.startedAt));
+    return rows.map(toAttempt);
   }
 
   async createAttempt(data: Omit<Attempt, "id" | "startedAt">): Promise<Attempt> {

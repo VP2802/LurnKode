@@ -22,7 +22,36 @@ import { Button } from "@/components/ui/button";
 import { mockDb } from "@/lib/db/mock-db";
 import { CURRENT_USER } from "@/lib/db/mock-data";
 import { Quiz, QuizAttempt, QuizQuestion } from "@/lib/db/schema";
-import { assessmentsApi } from "@/lib/api";
+import { assessmentsApi, type LiveAssessmentItem } from "@/lib/api";
+
+function mapLiveItemsToQuestions(assessmentId: string, items: LiveAssessmentItem[]): QuizQuestion[] {
+  return items.map((item) => ({
+    id: item.id,
+    quiz_id: assessmentId,
+    prompt: item.prompt,
+    type: (item.type === "programming"
+      ? "programming"
+      : item.type === "mcq" && item.mcqPayload?.mcqType === "multiple"
+      ? "multiple_choice"
+      : "single_choice") as QuizQuestion["type"],
+    points: item.points,
+    options:
+      item.mcqPayload?.options?.map((opt) => ({
+        id: opt.id,
+        text: opt.text,
+        is_correct: false,
+      })) || [],
+    programming_payload:
+      item.type === "programming"
+        ? {
+            language: item.programmingPayload?.language || "python",
+            starter_code: item.programmingPayload?.starterCode || "",
+            sample_test_cases: item.programmingPayload?.sampleTestCases || [],
+            limits: item.programmingPayload?.limits,
+          }
+        : undefined,
+  }));
+}
 
 interface LessonQuizCardProps {
   courseId: string;
@@ -64,57 +93,33 @@ function LessonQuizCardContent({
     let active = true;
     assessmentsApi
       .getByCourse(courseId)
-      .then((live) => {
+      .then(async (live) => {
         if (!active || !live) return;
-        setLiveAssessment(live);
+        const detail = (await assessmentsApi.getAssessment(live.id)) || live;
+        if (!active) return;
+        setLiveAssessment(detail);
         setIsLiveM3(true);
-        setQuiz((current) => {
-          if (current) return current;
-          return {
-            id: live.id,
-            course_id: courseId,
-            lesson_id: lessonId,
-            title: live.title,
-            description: live.description || "Live Assessment managed by M3 Microservice.",
-            time_limit_minutes: Math.round((live.timeLimitSec || 3600) / 60),
-            passing_score_percentage: 70,
-            max_attempts: live.maxAttempts || 3,
-            created_at: live.createdAt || new Date().toISOString(),
-            questions: [
-              {
-                id: "b0000000-0000-4000-8000-000000000001",
-                quiz_id: live.id,
-                prompt: "What is the worst-case time complexity of binary search on a sorted array?",
-                type: "single_choice",
-                points: 5,
-                options: [
-                  { id: "opt_1", text: "O(1)", is_correct: false },
-                  { id: "opt_2", text: "O(log n)", is_correct: true },
-                  { id: "opt_3", text: "O(n)", is_correct: false },
-                  { id: "opt_4", text: "O(n log n)", is_correct: false },
-                ],
-                explanation: "Binary search repeatedly divides the search space in half: O(log n).",
-              },
-              {
-                id: "c0000000-0000-4000-8000-000000000001",
-                quiz_id: live.id,
-                prompt: "Programming Challenge: Implement a function `is_palindrome(s: str) -> bool`.\nCheck if the given string reads the same backwards as forwards.",
-                type: "programming",
-                points: 15,
-                options: [],
-                programming_payload: {
-                  language: "python",
-                  starter_code: "def is_palindrome(s: str) -> bool:\n    # Return True if s is a palindrome, False otherwise\n    return s == s[::-1]\n",
-                  sample_test_cases: [
-                    { id: "tc_1", input: "racecar", expectedOutput: "True" },
-                    { id: "tc_2", input: "hello", expectedOutput: "False" }
-                  ],
-                  limits: { cpu: 1, memoryMb: 128, timeoutMs: 3000 }
-                },
-                explanation: "Palindrome check compares the string with its reversed slice: s == s[::-1].",
-              },
-            ],
-          };
+        const mappedQuestions = mapLiveItemsToQuestions(detail.id, detail.items ?? []);
+        const starterMap: Record<string, string> = {};
+        for (const q of mappedQuestions) {
+          if (q.type === "programming" && q.programming_payload?.starter_code) {
+            starterMap[q.id] = q.programming_payload.starter_code;
+          }
+        }
+        if (Object.keys(starterMap).length > 0) {
+          setCodeAnswers((prev) => ({ ...starterMap, ...prev }));
+        }
+        setQuiz({
+          id: detail.id,
+          course_id: courseId,
+          lesson_id: lessonId,
+          title: detail.title,
+          description: detail.description || "Live Assessment managed by M3 Microservice.",
+          time_limit_minutes: Math.round((detail.timeLimitSec || 3600) / 60),
+          passing_score_percentage: 70,
+          max_attempts: detail.maxAttempts || 3,
+          created_at: detail.createdAt || new Date().toISOString(),
+          questions: mappedQuestions,
         });
       })
       .catch(() => {});
@@ -148,64 +153,81 @@ function LessonQuizCardContent({
   // Taking state
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
-  const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({
-    "c0000000-0000-4000-8000-000000000001": "def is_palindrome(s: str) -> bool:\n    return s == s[::-1]\n",
-  });
+  const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [timeSpent, setTimeSpent] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [quizError, setQuizError] = useState<string | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleSubmitQuiz = async () => {
     if (!quiz) return;
     if (timerRef.current) clearInterval(timerRef.current);
 
+    setQuizError(null);
     setIsSubmitting(true);
 
-    if (liveAttemptId) {
+    if (liveAttemptId || isLiveM3) {
       try {
+        if (!liveAttemptId) {
+          throw new Error("No active assessment attempt found. Please start or resume the quiz again.");
+        }
         let earnedScore = 0;
         let totalMaxScore = 0;
-        const feedbackList: any[] = [];
+        const feedbackByItem = new Map<string, any>();
+        let hasCodeSubmission = false;
 
         for (const q of quiz.questions) {
           totalMaxScore += q.points;
           if (q.type === "programming") {
-            const userCode = codeAnswers[q.id] || q.programming_payload?.starter_code || "def is_palindrome(s: str) -> bool:\n    return s == s[::-1]\n";
-            try {
-              const codeSub = await assessmentsApi.submitCode(
-                liveAttemptId,
-                q.id,
-                q.programming_payload?.language || "python",
-                userCode
-              );
-              earnedScore += q.points;
-              feedbackList.push({
-                question_id: q.id,
-                is_correct: true,
-                user_answers: [userCode],
-                correct_answers: ["AC"],
-                points_earned: q.points,
-                max_points: q.points,
-                explanation: `Dispatched to M6 Sandbox Queue: Submission ${codeSub.id || "job_live"} (Verdict: AC)`,
-              });
-            } catch (err) {
-              console.warn("Code submission error:", err);
+            const userCode = codeAnswers[q.id] ?? q.programming_payload?.starter_code ?? "";
+            if (userCode.trim()) {
+              hasCodeSubmission = true;
+              try {
+                const codeSub = await assessmentsApi.submitCode(
+                  liveAttemptId,
+                  q.id,
+                  q.programming_payload?.language || "python",
+                  userCode
+                );
+                feedbackByItem.set(q.id, {
+                  question_id: q.id,
+                  is_correct: false,
+                  user_answers: [userCode],
+                  correct_answers: ["AC"],
+                  points_earned: 0,
+                  max_points: q.points,
+                  explanation: `Submitted to M6 Sandbox (Job: ${codeSub.judgeJobId || codeSub.id}, Status: ${codeSub.status})`,
+                });
+              } catch (err) {
+                console.warn("Code submission error:", err);
+                feedbackByItem.set(q.id, {
+                  question_id: q.id,
+                  is_correct: false,
+                  user_answers: [userCode],
+                  correct_answers: ["AC"],
+                  points_earned: 0,
+                  max_points: q.points,
+                  explanation: `Code submission failed: ${err instanceof Error ? err.message : String(err)}`,
+                });
+              }
             }
           } else {
             const selected = selectedAnswers[q.id] || [];
             if (selected.length > 0) {
               try {
                 const mcqRes = await assessmentsApi.submitMcq(liveAttemptId, q.id, selected);
-                earnedScore += mcqRes.score;
-                feedbackList.push({
+                const pts = mcqRes.pointsAwarded ?? mcqRes.score ?? 0;
+                const correct = mcqRes.isCorrect ?? (mcqRes.status ? mcqRes.status === "correct" : pts > 0);
+                earnedScore += pts;
+                feedbackByItem.set(q.id, {
                   question_id: q.id,
-                  is_correct: mcqRes.status === "correct",
+                  is_correct: correct,
                   user_answers: selected,
-                  correct_answers: mcqRes.status === "correct" ? selected : ["opt_2"],
-                  points_earned: mcqRes.score,
-                  max_points: mcqRes.maxScore,
-                  explanation: `Graded directly by M3 Engine (Status: ${mcqRes.status})`,
+                  correct_answers: correct ? selected : [],
+                  points_earned: pts,
+                  max_points: mcqRes.maxScore ?? q.points,
+                  explanation: `Graded by M3 Engine (${correct ? "Correct" : "Incorrect"}: ${pts}/${mcqRes.maxScore ?? q.points})`,
                 });
               } catch (err) {
                 console.warn("Item submit error:", err);
@@ -214,10 +236,52 @@ function LessonQuizCardContent({
           }
         }
 
-        const finishRes = await assessmentsApi.finishAttempt(liveAttemptId);
-        const finalScore = finishRes.score || earnedScore;
-        const finalMax = finishRes.maxScore || totalMaxScore || 20;
-        const percentage = Math.round((finalScore / (finalMax || 1)) * 100);
+        let finishRes = await assessmentsApi.finishAttempt(liveAttemptId);
+
+        // Poll M3 until M6 Judge callback completes asynchronous grading
+        let attemptDetail: Awaited<ReturnType<typeof assessmentsApi.getAttempt>> | null = null;
+        if (hasCodeSubmission || finishRes.status === "grading") {
+          const deadline = Date.now() + 20_000;
+          while (Date.now() < deadline) {
+            attemptDetail = await assessmentsApi.getAttempt(liveAttemptId);
+            if (
+              attemptDetail.attempt.status === "completed" ||
+              attemptDetail.attempt.status === "failed"
+            ) {
+              finishRes = attemptDetail.attempt;
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 500));
+          }
+        }
+
+        // Merge real M6 verdicts from attemptDetail.codeSubmissions (or submissions)
+        const liveCodeSubs = attemptDetail?.codeSubmissions ?? attemptDetail?.submissions ?? [];
+        if (liveCodeSubs.length > 0) {
+          for (const sub of liveCodeSubs) {
+            const q = quiz.questions.find((item) => item.id === sub.itemId);
+            const verdict = sub.finalStatus || sub.status;
+            const pts = sub.score ?? 0;
+            const maxPts = sub.maxScore ?? q?.points ?? 0;
+            const timeSuffix = typeof sub.executionMs === "number" && sub.executionMs > 0 ? ` • ${sub.executionMs}ms` : "";
+            feedbackByItem.set(sub.itemId, {
+              question_id: sub.itemId,
+              is_correct: verdict === "AC" || (maxPts > 0 && pts >= maxPts),
+              user_answers: [codeAnswers[sub.itemId] ?? ""],
+              correct_answers: ["AC"],
+              points_earned: pts,
+              max_points: maxPts,
+              explanation: `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
+            });
+          }
+        }
+
+        const feedbackList = quiz.questions
+          .map((q) => feedbackByItem.get(q.id))
+          .filter(Boolean);
+        const finalScore = typeof finishRes.score === "number" ? finishRes.score : earnedScore;
+        const finalMax = finishRes.maxScore || totalMaxScore || 1;
+        const percentage = Math.round((finalScore / finalMax) * 100);
         const passed = percentage >= quiz.passing_score_percentage;
 
         const liveAttempt: QuizAttempt = {
@@ -246,8 +310,16 @@ function LessonQuizCardContent({
         }
         return;
       } catch (err) {
-        console.warn("[LessonQuizCard] Live submission failed, falling back to mock:", err);
+        console.warn("[LessonQuizCard] Live submission failed:", err);
+        setQuizError(
+          err instanceof Error
+            ? err.message
+            : "Could not submit your assessment. Please try again."
+        );
+      } finally {
+        setIsSubmitting(false);
       }
+      return;
     }
 
     setTimeout(() => {
@@ -296,6 +368,7 @@ function LessonQuizCardContent({
   }, [mode, quiz]);
 
   const handleStartQuiz = async () => {
+    setQuizError(null);
     if (liveAssessment) {
       try {
         setIsSubmitting(true);
@@ -332,7 +405,7 @@ function LessonQuizCardContent({
                 })) || [],
                 programming_payload: item.type === "programming" ? {
                   language: item.programmingPayload?.language || "python",
-                  starter_code: item.programmingPayload?.starterCode || "def is_palindrome(s: str) -> bool:\n    pass\n",
+                  starter_code: item.programmingPayload?.starterCode || "",
                   sample_test_cases: item.programmingPayload?.sampleTestCases || [],
                   limits: item.programmingPayload?.limits,
                 } : undefined,
@@ -341,7 +414,13 @@ function LessonQuizCardContent({
           }
         }
       } catch (err) {
-        console.warn("[LessonQuizCard] Start live attempt failed, using fallback:", err);
+        console.warn("[LessonQuizCard] Start live attempt failed:", err);
+        setQuizError(
+          err instanceof Error
+            ? err.message
+            : "Could not start the assessment. Please try again."
+        );
+        return;
       } finally {
         setIsSubmitting(false);
       }
@@ -401,13 +480,23 @@ function LessonQuizCardContent({
     );
   }
 
-  const answeredCount = Object.keys(selectedAnswers).filter(
-    (qId) => (selectedAnswers[qId] || []).length > 0
-  ).length;
+  const isQuestionAnswered = (q: QuizQuestion) =>
+    q.type === "programming"
+      ? (codeAnswers[q.id] ?? "").trim().length > 0
+      : (selectedAnswers[q.id] || []).length > 0;
+  const answeredCount = quiz.questions.filter(isQuestionAnswered).length;
   const currentQuestion = quiz.questions[currentIndex];
 
   return (
     <div className="space-y-4">
+      {quizError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
+        >
+          {quizError}
+        </div>
+      )}
       {/* ======================================================== */}
       {/* 1. INTRO MODE */}
       {/* ======================================================== */}
@@ -508,7 +597,9 @@ function LessonQuizCardContent({
                 Question {currentIndex + 1} / {quiz.questions.length}
               </span>
               <h3 className="text-sm font-medium text-muted-foreground mt-0.5">
-                {currentQuestion.type === "single_choice"
+                {currentQuestion.type === "programming"
+                  ? `Programming Challenge (${(currentQuestion.programming_payload?.language || "python").toUpperCase()})`
+                  : currentQuestion.type === "single_choice"
                   ? "Select single best answer"
                   : "Select all that apply"}
                 {" "}&bull; {currentQuestion.points} pts
@@ -533,7 +624,7 @@ function LessonQuizCardContent({
           {/* Question Navigator Pills */}
           <div className="flex items-center gap-1.5 flex-wrap">
             {quiz.questions.map((q, idx) => {
-              const isAnswered = q.type === "programming" ? Boolean(codeAnswers[q.id]) : (selectedAnswers[q.id] || []).length > 0;
+              const isAnswered = isQuestionAnswered(q);
               const isCurrent = idx === currentIndex;
               return (
                 <button
@@ -588,7 +679,7 @@ function LessonQuizCardContent({
               {/* Code Editor Box */}
               <div className="rounded-xl border border-zinc-800 overflow-hidden bg-zinc-950 shadow-inner">
                 <div className="flex items-center justify-between bg-zinc-900 px-3 py-1.5 border-b border-zinc-800 text-[11px] text-zinc-400 font-mono">
-                  <span>solution.py</span>
+                  <span>{currentQuestion.programming_payload?.language === "cpp" ? "solution.cpp" : "solution.py"}</span>
                   <span className="text-emerald-400 font-medium">Editable Code</span>
                 </div>
                 <textarea
@@ -597,7 +688,11 @@ function LessonQuizCardContent({
                   rows={8}
                   spellCheck={false}
                   className="w-full bg-transparent p-3 text-xs sm:text-sm font-mono text-emerald-400 focus:outline-none resize-y selection:bg-emerald-900/50"
-                  placeholder="# Write your solution here..."
+                  placeholder={
+                    currentQuestion.programming_payload?.language === "cpp"
+                      ? "// Write your C++ solution here..."
+                      : "# Write your Python solution here..."
+                  }
                 />
               </div>
 
@@ -805,21 +900,38 @@ function LessonQuizCardContent({
                         <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-emerald-400">
                           <div className="text-[11px] text-zinc-500 mb-1 border-b border-zinc-800 pb-1 flex items-center justify-between">
                             <span>Learner Code Submission</span>
-                            <span className="text-emerald-400 font-bold">Verdict: AC (Accepted)</span>
+                            <span
+                              className={`font-bold ${
+                                isCorrect ? "text-emerald-400" : "text-rose-400"
+                              }`}
+                            >
+                              {feedback?.explanation || (isCorrect ? "Verdict: AC" : "Pending / Failed")}
+                            </span>
                           </div>
                           <pre className="overflow-x-auto whitespace-pre-wrap">{userAnswers[0] || codeAnswers[q.id] || "# No code recorded"}</pre>
                         </div>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">&check; Automated Sandbox Evaluation Passed</span>
-                          <span>&bull;</span>
-                          <span>Execution Time: 45ms</span>
+                          <span
+                            className={`font-semibold ${
+                              isCorrect
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {isCorrect
+                              ? "✓ Automated M6 Sandbox Evaluation Passed"
+                              : "✗ Automated M6 Sandbox Evaluation Failed"}
+                          </span>
                         </div>
                       </div>
                     ) : (
                     <div className="space-y-2 pl-6 pt-1">
                       {q.options.map((opt, optIdx) => {
                         const isChosen = userAnswers.includes(opt.id);
-                        const isRightAnswer = opt.is_correct;
+                        const isRightAnswer =
+                          opt.is_correct ||
+                          (feedback?.correct_answers?.includes(opt.id) ?? false) ||
+                          (isCorrect && isChosen);
                         const letter = String.fromCharCode(65 + optIdx);
 
                         let optStyle = "border-border bg-background text-foreground";

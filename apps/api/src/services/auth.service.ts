@@ -25,7 +25,10 @@ function verifyPassword(password: string, hash: string): Promise<boolean> {
 }
 
 function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
+  if (typeof error !== "object" || error === null) return false;
+  if ("code" in error && (error as { code?: unknown }).code === "23505") return true;
+  if ("cause" in error) return isUniqueViolation((error as { cause?: unknown }).cause);
+  return false;
 }
 
 export async function registerLearner(input: RegistrationInput, tokens: TokenService): Promise<{

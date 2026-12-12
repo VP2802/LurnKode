@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LessonContentCard } from "@/components/learn/lesson-content-card";
 // import { LessonSubmissionCard } from "@/components/learn/lesson-submission-card";
 import { LessonQuizCard } from "@/components/learn/lesson-quiz-card";
+import { LessonAiTutor } from "@/components/learn/lesson-ai-tutor";
 import { LessonSwitcher } from "@/components/learn/lesson-switcher";
 import { enrollmentsApi } from "@/lib/api";
 import { Course, Lesson, User, Material } from "@/lib/db/schema";
@@ -132,9 +133,27 @@ export function LearningView({
         }))}
       />
 
-      {materialsError && <div role="alert" className="rounded-lg border border-destructive/30 bg-card p-3 text-sm text-destructive">{materialsError}</div>}
-
-      {/* 2-Column MVP Learning Grid */}
+      {materialsError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300/60 bg-amber-50/70 dark:border-amber-800/60 dark:bg-amber-950/20 p-6 space-y-3"
+        >
+          <h2 className="text-base font-bold text-amber-900 dark:text-amber-200">
+            Lesson Locked
+          </h2>
+          <p className="text-sm text-amber-800 dark:text-amber-300">
+            {materialsError}
+          </p>
+          <div>
+            <a
+              href={`/course/${cleanCourseId}`}
+              className="inline-flex items-center rounded-md border border-amber-400/70 bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent transition-colors"
+            >
+              Back to Course Overview
+            </a>
+          </div>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Left Column: Material Reader & Discussion */}
         <LessonContentCard
@@ -159,6 +178,13 @@ export function LearningView({
                 setIsCompleted(true);
               }
             }}
+          />
+
+          {/* Course-grounded AI Tutor (M4 RAG via M1 Gateway) */}
+          <LessonAiTutor
+            courseId={course.id}
+            courseTitle={course.title}
+            lessonTitle={lesson.title}
           />
 
           {/* Temporarily commented out manual submission & mode switcher
@@ -196,6 +222,7 @@ export function LearningView({
           */}
         </div>
       </div>
+      )}
     </div>
   );
 }

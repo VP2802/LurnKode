@@ -1,20 +1,10 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { fetchCourseById } from "@/data/courses";
 import { mockDb } from "@/lib/db/mock-db";
 import { CURRENT_USER } from "@/lib/db/mock-data";
+import { Course, CourseWithHierarchy } from "@/lib/db/schema";
 import { QuizManagerView } from "./quiz-manager-view";
-
-export function generateStaticParams() {
-  const courses = mockDb.getCourses();
-  const params: { courseId: string }[] = [];
-
-  courses.forEach((c) => {
-    params.push({ courseId: c.id });
-    params.push({ courseId: c.id.replace("c-", "") });
-  });
-
-  return params;
-}
 
 interface PageProps {
   params: Promise<{
@@ -25,25 +15,72 @@ interface PageProps {
 async function CourseQuizzesContent({ params }: PageProps) {
   const { courseId } = await params;
 
-  const course = mockDb.getCourseById(courseId);
-  if (!course) {
+  const liveCourse = await fetchCourseById(courseId);
+  if (liveCourse) {
+    const createdAt = liveCourse.createdAt || new Date().toISOString();
+    const course: Course = {
+      id: liveCourse.id,
+      instructor_id: liveCourse.id,
+      title: liveCourse.title,
+      description: liveCourse.description || null,
+      status: "published",
+      category: liveCourse.category,
+      created_at: createdAt,
+    };
+
+    const hierarchy: CourseWithHierarchy = {
+      ...course,
+      instructor: {
+        id: "instructor",
+        name: liveCourse.instructor || "Instructor",
+        email: "instructor@lurnkode.edu",
+        role: "instructor",
+        created_at: createdAt,
+      },
+      chapters: liveCourse.chapters.map((ch) => ({
+        id: ch.id,
+        course_id: liveCourse.id,
+        title: ch.title,
+        order_index: ch.chapterNumber,
+        created_at: createdAt,
+        is_locked: Boolean(ch.isLocked),
+        lessons: ch.lessons.map((l) => ({
+          id: l.id,
+          chapter_id: ch.id,
+          title: l.title,
+          order_index: l.lessonNumber,
+          created_at: createdAt,
+          materials: [],
+          is_completed: l.status === "completed",
+          is_locked: l.status === "locked",
+          is_active: l.status === "in_progress",
+        })),
+      })),
+      overall_progress: 0,
+    };
+
+    return <QuizManagerView course={course} hierarchy={hierarchy} />;
+  }
+
+  const fallbackCourse = mockDb.getCourseById(courseId);
+  if (!fallbackCourse) {
     notFound();
   }
 
-  const hierarchy = mockDb.getCourseHierarchy(course.id, CURRENT_USER.id) || {
-    ...course,
+  const hierarchy = mockDb.getCourseHierarchy(fallbackCourse.id, CURRENT_USER.id) || {
+    ...fallbackCourse,
     instructor: {
-      id: course.instructor_id,
+      id: fallbackCourse.instructor_id,
       name: "Instructor",
       email: "instructor@lurnkode.edu",
-      role: "instructor" as const,
-      created_at: course.created_at,
+      role: "instructor",
+      created_at: fallbackCourse.created_at,
     },
     chapters: [],
     overall_progress: 0,
   };
 
-  return <QuizManagerView course={course} hierarchy={hierarchy} />;
+  return <QuizManagerView course={fallbackCourse} hierarchy={hierarchy} />;
 }
 
 export default function CourseQuizzesPage({ params }: PageProps) {
@@ -59,4 +96,3 @@ export default function CourseQuizzesPage({ params }: PageProps) {
     </Suspense>
   );
 }
-

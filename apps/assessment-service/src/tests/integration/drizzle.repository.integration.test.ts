@@ -221,6 +221,11 @@ describeDb("DrizzleAssessmentRepository (PostgreSQL integration)", () => {
     const finalAttempt = await repo3.findAttemptById(attempt.id);
     const finalSub = await repo3.findCodeSubmissionById(submission.id);
     const finalTests = await repo3.findTestResultsBySubmissionId(submission.id);
+    const attemptHistory = await repo3.listAttemptsByAssessment(created.id, userId);
+    const allAssessmentAttempts = await repo3.listAttemptsByAssessment(created.id);
+
+    expect(attemptHistory.map((a) => a.id)).toEqual([attempt.id]);
+    expect(allAssessmentAttempts.map((a) => a.id)).toEqual([attempt.id]);
 
     expect(finalAttempt).toMatchObject({
       id: attempt.id,

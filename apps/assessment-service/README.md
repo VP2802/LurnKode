@@ -220,10 +220,13 @@ M3_E2E_URL=http://localhost:4003 JUDGE_API_URL=http://localhost:4000 bun test te
 | **System** | `GET` | `/health/ready` | Readiness probe (verifies PostgreSQL connectivity via `SELECT 1`) |
 | **Instructor** | `POST` | `/instructor/assessments` | Create draft assessment (verifies M2 course ownership with JWT) |
 | **Instructor** | `GET` | `/instructor/assessments/:id` | View full assessment including answer keys and hidden test cases |
+| **Instructor** | `GET` | `/instructor/assessments/:id/attempts` | Review all learner attempts and scores for a managed assessment |
 | **Instructor** | `POST` | `/instructor/assessments/:id/items` | Add MCQ or Programming item (`python` / `cpp`, M6 limit ceilings enforced) |
 | **Instructor** | `POST` | `/instructor/assessments/:id/publish` | Validate (`>= 1` item) and publish assessment |
 | **Learner** | `GET` | `/learner/assessments/course/:courseId` | List assessments for a course |
 | **Learner** | `GET` | `/learner/assessments/:id` | View sanitized assessment details (no answer keys/hidden tests) |
+| **Learner** | `GET` | `/learner/assessments/:id/active-attempt` | Resume an existing active attempt with sanitized items |
+| **Learner** | `GET` | `/learner/assessments/:id/attempts` | View the learner's attempt history for an assessment |
 | **Learner** | `POST` | `/learner/assessments/:id/attempts` | Start attempt (checks M2 enrollment, enforces `maxAttempts`, returns sanitized items) |
 | **Learner** | `GET` | `/learner/attempts/:attemptId` | Fetch attempt status, score, MCQ answers, and code submissions |
 | **Learner** | `POST` | `/learner/attempts/:attemptId/answers` | Submit MCQ answer (atomic upsert + instant synchronous score) |

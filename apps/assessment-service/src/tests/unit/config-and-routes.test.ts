@@ -407,7 +407,14 @@ describe("HTTP health, inspection, and error routes", () => {
       (await testApp.handle(new Request("http://localhost/learner/assessments/missing"))).status
     ).toBe(404);
 
-    // Start attempt, test bad answer/code validation (400), getAttempt (200 owner, 403 stranger, 404 missing)
+    // Active attempt is null before starting
+    const noActive = await testApp.handle(
+      new Request(`http://localhost/learner/assessments/${created.id}/active-attempt`, { headers: learner })
+    );
+    expect(noActive.status).toBe(200);
+    expect(await noActive.text()).toBe("");
+
+    // Start attempt, test bad answer/code validation (400), active-attempt resume, history, and getAttempt
     const started = (await (
       await testApp.handle(
         new Request(`http://localhost/learner/assessments/${created.id}/attempts`, {
@@ -416,6 +423,40 @@ describe("HTTP health, inspection, and error routes", () => {
         })
       )
     ).json()) as { attempt: { id: string } };
+
+    const active = await testApp.handle(
+      new Request(`http://localhost/learner/assessments/${created.id}/active-attempt`, { headers: learner })
+    );
+    expect(active.status).toBe(200);
+    const activeBody = (await active.json()) as {
+      attempt: { id: string };
+      items: Array<{ mcqPayload?: Record<string, unknown> }>;
+    };
+    expect(activeBody.attempt.id).toBe(started.attempt.id);
+    expect(activeBody.items[0]?.mcqPayload?.correctOptionIds).toBeUndefined();
+
+    // Learner attempt history & Instructor learner-results review
+    const learnerHistory = (await (
+      await testApp.handle(
+        new Request(`http://localhost/learner/assessments/${created.id}/attempts`, { headers: learner })
+      )
+    ).json()) as Array<{ id: string }>;
+    expect(learnerHistory.map((a) => a.id)).toEqual([started.attempt.id]);
+
+    const instructorResults = (await (
+      await testApp.handle(
+        new Request(`http://localhost/instructor/assessments/${created.id}/attempts`, { headers: inst })
+      )
+    ).json()) as Array<{ id: string }>;
+    expect(instructorResults.map((a) => a.id)).toEqual([started.attempt.id]);
+
+    expect(
+      (
+        await testApp.handle(
+          new Request(`http://localhost/instructor/assessments/${created.id}/attempts`, { headers: learner })
+        )
+      ).status
+    ).toBe(403);
 
     expect(
       (

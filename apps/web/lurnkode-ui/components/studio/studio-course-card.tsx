@@ -78,26 +78,30 @@ export function StudioCourseCard({
           {course.title}
         </h3>
 
-        {/* Wireframe Description Skeleton / Text */}
+        {/* Course Description */}
         <div className="mt-2.5 flex flex-1 flex-col gap-1.5">
           <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
-            {course.description}
+            {course.description || "No description provided."}
           </p>
-          <div className="flex flex-col gap-1.5 pt-1">
-            <div className="h-1.5 w-full rounded bg-slate-200/80 dark:bg-slate-800" />
-            <div className="h-1.5 w-3/4 rounded bg-slate-200/80 dark:bg-slate-800" />
-          </div>
         </div>
 
         {/* Metadata Row: Enrolled Count & Updated date */}
         <div className="mt-4 flex items-center justify-between border-t border-border/80 pt-3">
           <span className="text-xs text-muted-foreground">
-            {course.updatedAt ? `Updated ${course.updatedAt}` : "Recently updated"}
+            {course.updatedAt
+              ? `Updated ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(course.updatedAt))}`
+              : "Recently updated"}
           </span>
 
           <span className="text-xs font-medium text-muted-foreground">
-            Enrolled:{" "}
-            <span className="font-semibold text-foreground">{course.enrolledCount}</span>
+            {typeof course.enrolledCount === "number" && course.enrolledCount > 0 ? (
+              <>
+                Enrolled:{" "}
+                <span className="font-semibold text-foreground">{course.enrolledCount}</span>
+              </>
+            ) : (
+              <span className="capitalize">{course.status}</span>
+            )}
           </span>
         </div>
 
