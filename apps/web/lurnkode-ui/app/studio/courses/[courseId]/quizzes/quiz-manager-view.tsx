@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { QuizBuilderDialog } from "@/components/studio/quiz-builder-dialog";
 import { QuizSubmissionsDialog } from "@/components/studio/quiz-submissions-dialog";
+import { ManualSubmissionsPanel } from "@/components/studio/manual-submissions-panel";
 import { LessonQuizCard } from "@/components/learn/lesson-quiz-card";
 import { Course, CourseWithHierarchy, Quiz } from "@/lib/db/schema";
 import { mockDb } from "@/lib/db/mock-db";
@@ -394,6 +395,13 @@ export function QuizManagerView({ course, hierarchy }: QuizManagerViewProps) {
           </div>
         )}
       </div>
+
+      <ManualSubmissionsPanel
+        courseId={course.id}
+        lessonTitleById={Object.fromEntries(
+          hierarchy.chapters.flatMap((ch) => ch.lessons.map((l) => [l.id, l.title]))
+        )}
+      />
 
       {/* Modals & Dialogs */}
       <QuizBuilderDialog

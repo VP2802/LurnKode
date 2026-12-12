@@ -261,7 +261,32 @@ describe("LessonQuizCard", () => {
             attempt: { id: "att-code", assessmentId: "asm-code", userId: "u1", status: "completed", score: 10, maxScore: 10, startedAt },
             answers: [],
             codeSubmissions: [
-              { id: "sub-1", itemId: "q-code", status: "judged", finalStatus: "AC", score: 10, maxScore: 10, executionMs: 18 },
+              {
+                id: "sub-1",
+                itemId: "q-code",
+                status: "judged",
+                finalStatus: "AC",
+                score: 10,
+                maxScore: 10,
+                executionMs: 18,
+                testResults: [
+                  {
+                    testCaseId: "pub-1",
+                    visibility: "public",
+                    status: "AC",
+                    executionMs: 8,
+                    input: "2 3",
+                    expectedOutput: "5",
+                    actualOutput: "5",
+                  },
+                  {
+                    testCaseId: "hid-1",
+                    visibility: "hidden",
+                    status: "AC",
+                    executionMs: 10,
+                  },
+                ],
+              },
             ],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -285,6 +310,9 @@ describe("LessonQuizCard", () => {
       () => {
         expect(screen.getByText(/Result: PASSED/i)).toBeTruthy();
         expect(screen.getByText(/M6 Judge Verdict: AC/i)).toBeTruthy();
+        expect(screen.getByText(/Test Case Breakdown/i)).toBeTruthy();
+        expect(screen.getByText(/2 \/ 2 passed/i)).toBeTruthy();
+        expect(screen.getByText(/Hidden test case — input & expected output are protected/i)).toBeTruthy();
       },
       { timeout: 10_000 },
     );

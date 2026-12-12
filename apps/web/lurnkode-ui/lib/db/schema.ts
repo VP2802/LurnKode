@@ -133,6 +133,16 @@ export interface Quiz {
   updated_at?: string;
 }
 
+export interface TestCaseFeedback {
+  testCaseId: string;
+  visibility: "public" | "hidden";
+  status: string;
+  executionMs: number;
+  input?: string | null;
+  expectedOutput?: string | null;
+  actualOutput?: string | null;
+}
+
 export interface QuizQuestionFeedback {
   question_id: string;
   is_correct: boolean;
@@ -141,6 +151,8 @@ export interface QuizQuestionFeedback {
   points_earned: number;
   max_points: number;
   explanation?: string;
+  compile_message?: string | null;
+  test_results?: TestCaseFeedback[];
 }
 
 export interface QuizAttempt {

@@ -14,12 +14,14 @@ import { instructorRoutes } from "./routes/instructor.assessment.routes";
 import { learnerRoutes } from "./routes/learner.assessment.routes";
 import { internalJudgeRoutes } from "./routes/internal.judge.routes";
 import { lessonAssessmentRoutes } from "./routes/lesson.assessment.routes";
+import { manualSubmissionRoutes } from "./routes/manual-submission.routes";
 
 export const app = new Elysia()
   .use(cors())
   .use(healthRoutes)
   .use(instructorRoutes)
   .use(learnerRoutes)
+  .use(manualSubmissionRoutes)
   .use(lessonAssessmentRoutes)
   .use(internalJudgeRoutes)
   .get("/", () => ({

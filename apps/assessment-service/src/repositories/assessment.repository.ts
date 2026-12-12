@@ -9,6 +9,7 @@ import type {
   Attempt,
   Answer,
   CodeSubmission,
+  ManualAssignmentSubmission,
   TestResult,
 } from "../schemas/assessment.types";
 
@@ -20,6 +21,7 @@ export class AssessmentRepository {
   private answers = new Map<string, Answer>();
   private codeSubmissions = new Map<string, CodeSubmission>();
   private testResults = new Map<string, TestResult[]>();
+  private manualSubmissions = new Map<string, ManualAssignmentSubmission>();
 
   async createAssessment(
     data: Omit<Assessment, "id" | "createdAt" | "updatedAt"> & { id?: string }
@@ -187,6 +189,53 @@ export class AssessmentRepository {
 
   async findTestResultsBySubmissionId(submissionId: string): Promise<TestResult[]> {
     return this.testResults.get(submissionId) ?? [];
+  }
+
+  /** Appends a new attempt; earlier attempts are kept as submission history. */
+  async createManualSubmission(
+    data: Omit<ManualAssignmentSubmission, "id" | "attemptNumber" | "submittedAt">
+  ): Promise<ManualAssignmentSubmission> {
+    const previous = await this.listManualSubmissionsForLearner(data.lessonId, data.learnerId);
+    const submission: ManualAssignmentSubmission = {
+      ...data,
+      id: crypto.randomUUID(),
+      attemptNumber: previous.reduce((max, s) => Math.max(max, s.attemptNumber), 0) + 1,
+      submittedAt: new Date(),
+    };
+    this.manualSubmissions.set(submission.id, submission);
+    return submission;
+  }
+
+  async findManualSubmissionById(id: string): Promise<ManualAssignmentSubmission | null> {
+    return this.manualSubmissions.get(id) ?? null;
+  }
+
+  /** Newest attempt first. */
+  async listManualSubmissionsForLearner(
+    lessonId: string,
+    learnerId: string
+  ): Promise<ManualAssignmentSubmission[]> {
+    return Array.from(this.manualSubmissions.values())
+      .filter((s) => s.lessonId === lessonId && s.learnerId === learnerId)
+      .sort((a, b) => b.attemptNumber - a.attemptNumber);
+  }
+
+  /** Newest submission first. */
+  async listManualSubmissionsByCourse(courseId: string): Promise<ManualAssignmentSubmission[]> {
+    return Array.from(this.manualSubmissions.values())
+      .filter((s) => s.courseId === courseId)
+      .sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
+  }
+
+  async updateManualSubmission(
+    id: string,
+    patch: Partial<Omit<ManualAssignmentSubmission, "id" | "courseId" | "lessonId" | "learnerId">>
+  ): Promise<ManualAssignmentSubmission | null> {
+    const existing = this.manualSubmissions.get(id);
+    if (!existing) return null;
+    const updated = { ...existing, ...patch };
+    this.manualSubmissions.set(id, updated);
+    return updated;
   }
 }
 

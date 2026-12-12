@@ -18,14 +18,14 @@ describe("Programming Grading Engine", () => {
     expect(result.passedTests).toBe(2);
   });
 
-  it("calculates partial credit proportionally according to weights", () => {
-    // Only test_1 passes (2 / 5 * 50 = 20 points)
+  it("calculates partial credit proportionally by passed / total test cases", () => {
+    // 1 of 2 test cases passes (1 / 2 * 50 = 25 points)
     const reports: TestResultReport[] = [
       { testCaseId: "test_1", status: "AC" },
       { testCaseId: "test_2", status: "WA" },
     ];
     const result = computeProgrammingScore(specs, reports, 50);
-    expect(result.score).toBe(20);
+    expect(result.score).toBe(25);
     expect(result.finalStatus).toBe("WA");
   });
 
@@ -45,8 +45,8 @@ describe("Programming Grading Engine", () => {
       { testCaseId: "test_2", status: "AC" },
     ];
     const result = computeProgrammingScore(specs, reports, 50);
-    // test_2 passes (3 / 5 * 50 = 30 points), first failure is RTE
-    expect(result.score).toBe(30);
+    // 1 of 2 passes (1 / 2 * 50 = 25 points), first failure is RTE
+    expect(result.score).toBe(25);
     expect(result.finalStatus).toBe("RTE");
   });
 

@@ -5,6 +5,7 @@ export * from "./categories";
 export * from "./courses";
 export * from "./enrollments";
 export * from "./assessments";
+export * from "./assignments";
 export * from "./interactions";
 export * from "./notifications";
 export * from "./rag";

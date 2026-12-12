@@ -253,7 +253,7 @@ export function LearningView({
             markdownContent={materialContent}
           />
 
-          {/* Right Column: Assessment Workspace (MCQ Quiz & Docker Code Judge) */}
+          {/* Right Column: Assessment Workspace (MCQ + Code Lab, Manual Assignment, AI Tutor) */}
           <div className="space-y-4">
             <div className="flex items-center gap-1 p-1 rounded-xl border border-border bg-muted/40 text-xs font-semibold">
               <button
@@ -266,7 +266,7 @@ export function LearningView({
                 }`}
               >
                 <Award className="size-4 text-primary" />
-                <span>MCQ Quiz</span>
+                <span>MCQ + Code Lab</span>
               </button>
 
               <button
@@ -279,7 +279,7 @@ export function LearningView({
                 }`}
               >
                 <Code2 className="size-4 text-primary" />
-                <span>Code Judge</span>
+                <span>Assignment</span>
               </button>
 
               <button
@@ -304,7 +304,11 @@ export function LearningView({
                 onQuizCompleted={handleAssessmentPassed}
               />
             ) : assessmentTab === "code" ? (
-              <LessonSubmissionCard lessonTitle={lesson.title} />
+              <LessonSubmissionCard
+                courseId={course.id}
+                lessonId={lesson.id}
+                lessonTitle={lesson.title}
+              />
             ) : (
               <LessonAiTutorCard
                 key={`${course.id}-${lesson.id}`}

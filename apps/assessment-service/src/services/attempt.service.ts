@@ -14,9 +14,49 @@ import type { ItemGradingSummary } from "../events/event.types";
 import { mapItemForLearner, type LearnerSafeItem } from "../mappers/assessment.mapper";
 import { ServiceError } from "../middlewares/error.middleware";
 import { assessmentRepository, AssessmentRepository } from "../repositories/assessment.repository";
-import type { Answer, Attempt, CodeSubmission, ProgrammingLanguage } from "../schemas/assessment.types";
+import type {
+  Answer,
+  Attempt,
+  CodeSubmission,
+  ProgrammingLanguage,
+  TestResult,
+} from "../schemas/assessment.types";
 import { gradeMcq } from "./grading.service";
 import { queueService, QueueService } from "./queue.service";
+
+/** Per-test verdict shown to the learner. Hidden tests never carry input/output. */
+export interface LearnerTestResult {
+  testCaseId: string;
+  visibility: "public" | "hidden";
+  status: TestResult["status"];
+  executionMs: number;
+  input?: string | null;
+  expectedOutput?: string | null;
+  actualOutput?: string | null;
+}
+
+export type LearnerCodeSubmission = CodeSubmission & { testResults: LearnerTestResult[] };
+
+export function toLearnerTestResults(results: readonly TestResult[]): LearnerTestResult[] {
+  return results.map((result) =>
+    result.hidden
+      ? {
+          testCaseId: result.testCaseId,
+          visibility: "hidden" as const,
+          status: result.status,
+          executionMs: result.executionMs,
+        }
+      : {
+          testCaseId: result.testCaseId,
+          visibility: "public" as const,
+          status: result.status,
+          executionMs: result.executionMs,
+          input: result.input ?? null,
+          expectedOutput: result.expectedOutput ?? null,
+          actualOutput: result.actualOutput ?? null,
+        }
+  );
+}
 
 export class AttemptService {
   constructor(
@@ -103,7 +143,7 @@ export class AttemptService {
   async getActiveAttempt(
     assessmentId: string,
     userId: string
-  ): Promise<{ attempt: Attempt; items: LearnerItemView[] } | null> {
+  ): Promise<{ attempt: Attempt; items: LearnerSafeItem[] } | null> {
     const existingActive = await this.repo.findActiveAttempt(assessmentId, userId);
     if (!existingActive) return null;
     const items = await this.repo.listItemsByAssessmentId(assessmentId);
@@ -276,7 +316,7 @@ export class AttemptService {
   async getAttempt(
     attemptId: string,
     userId: string
-  ): Promise<Attempt & { answers: Answer[]; codeSubmissions: CodeSubmission[] }> {
+  ): Promise<Attempt & { answers: Answer[]; codeSubmissions: LearnerCodeSubmission[] }> {
     const attempt = await this.repo.findAttemptById(attemptId);
     if (!attempt) {
       throw new ServiceError(404, "ATTEMPT_NOT_FOUND", "Attempt not found");
@@ -284,10 +324,19 @@ export class AttemptService {
     if (attempt.userId !== userId) {
       throw new ServiceError(403, "ATTEMPT_FORBIDDEN", "Unauthorized access to attempt");
     }
-    const [answers, codeSubmissions] = await Promise.all([
+    const [answers, submissions] = await Promise.all([
       this.repo.listAnswersByAttemptId(attemptId),
       this.repo.listCodeSubmissionsByAttemptId(attemptId),
     ]);
+    // Reads M3's own store only (never M6), so polling this endpoint cannot load the judge.
+    const codeSubmissions = await Promise.all(
+      submissions.map(async (submission) => ({
+        ...submission,
+        testResults: toLearnerTestResults(
+          await this.repo.findTestResultsBySubmissionId(submission.id)
+        ),
+      }))
+    );
     return { ...attempt, answers, codeSubmissions };
   }
 

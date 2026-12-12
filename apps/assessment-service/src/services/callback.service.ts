@@ -107,6 +107,10 @@ export class CallbackService {
         executionMs: tr.executionMs,
         message: tr.message,
         hidden: tr.hidden,
+        // Learner-facing I/O is kept for public tests only.
+        input: tr.hidden ? null : (tr.input ?? null),
+        expectedOutput: tr.hidden ? null : (tr.expectedOutput ?? null),
+        actualOutput: tr.hidden ? null : (tr.actualOutput ?? null),
       }))
     );
 
@@ -142,6 +146,7 @@ export class CallbackService {
       maxScore: item.points,
       executionMs: payload.executionMs,
       memoryKb: payload.memoryKb,
+      compileMessage: payload.compileMessage ?? null,
     });
 
     // 4. Roll the graded item into the attempt total and complete if fully graded

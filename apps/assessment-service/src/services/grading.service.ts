@@ -93,7 +93,7 @@ export interface TestResultReport {
  * Result of computing programming score.
  */
 export interface ProgrammingGradingResult {
-  /** Total score earned proportional to passed test case weights */
+  /** Total score earned proportional to the number of passed test cases */
   score: number;
   /** Maximum attainable score */
   maxScore: number;
@@ -106,11 +106,12 @@ export interface ProgrammingGradingResult {
 }
 
 /**
- * Computes programming submission score based on weighted test case outcomes.
+ * Computes programming submission score from the share of test cases passed.
  *
- * Formula:
- * - Each test case has an assigned weight (defaults to 1 if not specified or <= 0).
- * - Total earned score = (sum of weights of passed 'AC' test cases / total weight) * maxPoints.
+ * Formula (agreed LurnKode grading policy):
+ * - Every test case (public or hidden) counts equally; `weight` is kept on the
+ *   spec for backward compatibility but does not change the score.
+ * - Earned score = (passed 'AC' test cases / total test cases) * maxPoints.
  * - Score is rounded to 2 decimal places.
  * - Returns 'AC' if and only if all test cases passed; otherwise returns first failed status.
  *
@@ -139,18 +140,12 @@ export function computeProgrammingScore(
     resultMap.set(res.testCaseId, res.status);
   }
 
-  let totalWeight = 0;
-  let earnedWeight = 0;
   let passedCount = 0;
   let firstFailureStatus: TestExecutionStatus | null = null;
 
   for (const spec of testSpecs) {
-    const weight = spec.weight > 0 ? spec.weight : 1;
-    totalWeight += weight;
-
     const status = resultMap.get(spec.id);
     if (status === "AC") {
-      earnedWeight += weight;
       passedCount += 1;
     } else {
       if (!firstFailureStatus) {
@@ -159,7 +154,7 @@ export function computeProgrammingScore(
     }
   }
 
-  const rawScore = totalWeight > 0 ? (earnedWeight / totalWeight) * maxPoints : 0;
+  const rawScore = (passedCount / testSpecs.length) * maxPoints;
   const score = Math.round(rawScore * 100) / 100;
   const finalStatus: TestExecutionStatus =
     passedCount === testSpecs.length ? "AC" : (firstFailureStatus ?? "WA");

@@ -363,6 +363,8 @@ function LessonQuizCardContent({
               explanation: isPending
                 ? `Still grading... (Status: ${verdict})`
                 : `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
+              compile_message: sub.compileMessage ?? null,
+              test_results: sub.testResults ?? [],
             });
           }
         }
@@ -485,6 +487,8 @@ function LessonQuizCardContent({
           explanation: isPending
             ? `Still grading... (Status: ${verdict})`
             : `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
+          compile_message: sub.compileMessage ?? null,
+          test_results: sub.testResults ?? [],
         };
       });
 
@@ -1092,10 +1096,13 @@ function LessonQuizCardContent({
                         const isPendingJudge =
                           !isCorrect &&
                           Boolean(feedback?.explanation?.startsWith("Still grading..."));
+                        const testResults = feedback?.test_results ?? [];
+                        const passedTests = testResults.filter((t) => t.status === "AC").length;
+                        const compileMessage = feedback?.compile_message;
                         return (
-                          <div className="pl-6 space-y-2">
+                          <div className="pl-6 space-y-3">
                             <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-emerald-400">
-                              <div className="text-[11px] text-zinc-500 mb-1 border-b border-zinc-800 pb-1 flex items-center justify-between">
+                              <div className="text-[11px] text-zinc-500 mb-1 border-b border-zinc-800 pb-1 flex items-center justify-between gap-2">
                                 <span>Learner Code Submission</span>
                                 <span
                                   className={`font-bold ${
@@ -1111,6 +1118,105 @@ function LessonQuizCardContent({
                               </div>
                               <pre className="overflow-x-auto whitespace-pre-wrap">{userAnswers[0] || codeAnswers[q.id] || "# No code recorded"}</pre>
                             </div>
+
+                            {compileMessage && (
+                              <div className="rounded-lg border border-rose-300 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-3 space-y-1">
+                                <div className="text-[11px] font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300">
+                                  Compiler Output (CE)
+                                </div>
+                                <pre className="font-mono text-[11px] text-rose-800 dark:text-rose-200 overflow-x-auto whitespace-pre-wrap">
+                                  {compileMessage}
+                                </pre>
+                              </div>
+                            )}
+
+                            {testResults.length > 0 && (
+                              <div className="rounded-lg border border-border bg-background overflow-hidden">
+                                <div className="px-3 py-2 bg-muted/50 border-b border-border flex items-center justify-between text-[11px]">
+                                  <span className="font-semibold text-foreground">
+                                    Test Case Breakdown
+                                  </span>
+                                  <span className="font-mono font-semibold text-muted-foreground">
+                                    {passedTests} / {testResults.length} passed
+                                  </span>
+                                </div>
+                                <div className="overflow-x-auto">
+                                  <table className="w-full text-left border-collapse text-[11px]">
+                                    <thead>
+                                      <tr className="border-b border-border bg-muted/20 text-muted-foreground">
+                                        <th className="py-1.5 px-2.5 font-semibold">Test</th>
+                                        <th className="py-1.5 px-2.5 font-semibold">Input</th>
+                                        <th className="py-1.5 px-2.5 font-semibold">Expected</th>
+                                        <th className="py-1.5 px-2.5 font-semibold">Result</th>
+                                        <th className="py-1.5 px-2.5 font-semibold text-right">Verdict</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-border/60">
+                                      {testResults.map((tc, tcIdx) => {
+                                        const isHidden = tc.visibility === "hidden";
+                                        const passed = tc.status === "AC";
+                                        return (
+                                          <tr key={tc.testCaseId || tcIdx} className="align-top">
+                                            <td className="py-2 px-2.5 whitespace-nowrap font-medium text-foreground">
+                                              <div>{isHidden ? `Hidden #${tcIdx + 1}` : `Public #${tcIdx + 1}`}</div>
+                                              <div className="text-[10px] text-muted-foreground font-mono">
+                                                {tc.executionMs}ms
+                                              </div>
+                                            </td>
+                                            {isHidden ? (
+                                              <td
+                                                colSpan={3}
+                                                className="py-2 px-2.5 text-muted-foreground italic"
+                                              >
+                                                Hidden test case — input &amp; expected output are protected
+                                              </td>
+                                            ) : (
+                                              <>
+                                                <td className="py-2 px-2.5 font-mono max-w-[140px]">
+                                                  <pre className="whitespace-pre-wrap break-all text-[11px] text-foreground">
+                                                    {tc.input ? tc.input.trimEnd() : "(empty)"}
+                                                  </pre>
+                                                </td>
+                                                <td className="py-2 px-2.5 font-mono max-w-[140px]">
+                                                  <pre className="whitespace-pre-wrap break-all text-[11px] text-emerald-700 dark:text-emerald-300">
+                                                    {tc.expectedOutput ? tc.expectedOutput.trimEnd() : "(empty)"}
+                                                  </pre>
+                                                </td>
+                                                <td className="py-2 px-2.5 font-mono max-w-[140px]">
+                                                  <pre
+                                                    className={`whitespace-pre-wrap break-all text-[11px] ${
+                                                      passed
+                                                        ? "text-emerald-700 dark:text-emerald-300"
+                                                        : "text-rose-700 dark:text-rose-300"
+                                                    }`}
+                                                  >
+                                                    {tc.actualOutput !== null && tc.actualOutput !== undefined
+                                                      ? tc.actualOutput.trimEnd() || "(empty)"
+                                                      : "(no output)"}
+                                                  </pre>
+                                                </td>
+                                              </>
+                                            )}
+                                            <td className="py-2 px-2.5 text-right whitespace-nowrap">
+                                              <span
+                                                className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${
+                                                  passed
+                                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
+                                                    : "bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300"
+                                                }`}
+                                              >
+                                                {tc.status}
+                                              </span>
+                                            </td>
+                                          </tr>
+                                        );
+                                      })}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </div>
+                            )}
+
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
                               <span
                                 className={`font-semibold ${
@@ -1125,6 +1231,8 @@ function LessonQuizCardContent({
                                   ? "✓ Automated M6 Sandbox Evaluation Passed"
                                   : isPendingJudge
                                   ? "⏳ Still grading in M6 Sandbox — click Refresh Result above"
+                                  : testResults.length > 0
+                                  ? `✗ Automated M6 Sandbox Evaluation Failed (${passedTests}/${testResults.length} test cases passed)`
                                   : "✗ Automated M6 Sandbox Evaluation Failed"}
                               </span>
                             </div>
