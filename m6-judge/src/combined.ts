@@ -34,10 +34,11 @@ const queue = new Queue(QUEUE_NAME, {
   },
 });
 
-const concurrency =
-  process.env.M6_SANDBOX_MODE === "subprocess"
-    ? 1
-    : Number(process.env.WORKER_CONCURRENCY ?? 1);
+const isSubprocess = process.env.M6_SANDBOX_MODE === "subprocess";
+const concurrency = isSubprocess ? 1 : Number(process.env.WORKER_CONCURRENCY ?? 1);
+const lockDuration = Number(
+  process.env.M6_WORKER_LOCK_DURATION_MS ?? (isSubprocess || process.env.M6_COMBINED_MODE === "true" ? 180_000 : 60_000),
+);
 
 const worker = new Worker(
   QUEUE_NAME,
@@ -46,9 +47,14 @@ const worker = new Worker(
     connection: workerRedis,
     prefix: QUEUE_PREFIX,
     concurrency,
+    lockDuration,
+    stalledInterval: 60_000,
   },
 );
 
+worker.on("stalled", (jobId) =>
+  console.warn(JSON.stringify({ level: "warn", msg: "job stalled", jobId })),
+);
 worker.on("failed", (job, err) =>
   console.warn(JSON.stringify({ level: "warn", msg: "job attempt failed", jobId: job?.id, err: err.message })),
 );
