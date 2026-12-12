@@ -1,0 +1,34 @@
+% SECTION 4: TESTING, SECURITY & SYSTEM QUALITY (5 pts)
+% ==============================================================================
+\section{Testing, Security and System Quality}
+
+\subsection{Testing Strategy and CI/CD Pipeline}
+\textit{[TODO: Describe the testing pyramid (unit, integration, cross-module E2E, Playwright UI smoke tests) and the GitHub Actions CI workflow covering all modules on pull requests to \texttt{develop}/\texttt{main}.]}
+
+\subsection{Automated Test Results and Coverage}
+\begin{table}[h!]
+  \centering
+  \caption{Automated Test Execution Summary Across Modules}
+  \label{tab:tests}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{@{}l l c X@{}}
+    \toprule
+    \textbf{Module} & \textbf{Test Suite} & \textbf{Pass / Total} & \textbf{Key Verified Scenarios} \\
+    \midrule
+    M1 & Auth, Session, RBAC \& JWKS & \textit{[TBD]} & Login, token rotation, role guards \\
+    M2 & \texttt{tests/m2-learning/m2.test.ts} & 14 / 14 & Catalog, categories, prerequisites, sequential progress, notifications, reports, admin stats \\
+    M3 & Assessment \& Drizzle DB Tests & \textit{[TBD]} & Persistence, MCQ grading, callback idempotency \\
+    M4 & RAG Security \& Regression & \textit{[TBD]} & Course isolation, prompt injection, citations \\
+    M5 & UI Unit \& Playwright E2E & \textit{[TBD]} & Learner, Instructor, Admin end-to-end flows \\
+    M6 & Judge Unit, Integration \& E2E & \textit{[TBD]} & Sandbox isolation, queue retries, verdicts \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Security Verification and Threat Model}
+\textit{[TODO: Detail Argon2id password hashing, RS256 JWT + HttpOnly refresh cookies, server-side RBAC and ownership enforcement, removal of public \texttt{instructorEmail} exposure, input validation, secret management, and Docker-socket privilege boundary mitigation.]}
+
+\subsection{Performance, Reliability, Usability and Defect Analysis}
+\textit{[TODO: Report API latency, judge queue turnaround time, responsive viewport testing (desktop/tablet/mobile), and notable defects resolved during integration.]}
+
+% ==============================================================================

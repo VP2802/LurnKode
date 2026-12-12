@@ -1,0 +1,138 @@
+% SECTION 3: ADVANCED COMPONENTS & EVALUATION 
+% ==============================================================================
+\section{Advanced Components and Evaluation}
+
+\subsection{Evidence-Based AI Tutor (M4 -- RAG)}
+
+The AI Tutor provides course-specific assistance through Retrieval-Augmented Generation (RAG). Rather than relying solely on the knowledge of a Large Language Model (LLM), M4 retrieves relevant learning materials and uses them as evidence to generate answers with verifiable citations.
+
+\subsubsection{Architecture Overview}
+
+M4 operates as an independent service and integrates with M1 for authentication, M2 for course materials and enrollment verification, and M5 for the learner-facing chat interface. Its architecture consists of two pipelines: document indexing, which transforms eligible learning materials into vector representations, and question answering, which retrieves evidence, generates a grounded response, and validates its citations before returning the result.
+
+\subsubsection{Document Ingestion and Indexing}
+
+Learning materials are retrieved through the internal API of M2. Only Markdown materials belonging to published courses and explicitly marked with \texttt{is\_rag\_source=true} are eligible for indexing. The ingestion pipeline consists of four steps:
+
+\begin{enumerate}
+    \item \textbf{Document parsing:} Parse Markdown content while preserving its heading structure and source offsets.
+    \item \textbf{Chunking:} Divide the document into segments with a default maximum size of 300 words and an overlap of 50 words.
+    \item \textbf{Embedding:} Convert each chunk into a 768-dimensional vector using Gemini Embedding 2.
+    \item \textbf{Vector storage:} Store embeddings and metadata in PostgreSQL using \texttt{pgvector}. Each chunk retains its course, chapter, lesson, material, and source version identifiers.
+\end{enumerate}
+
+The ingestion mechanism supports source versioning. Unchanged materials are not indexed repeatedly, while updated materials receive a new active version. When a material is found to be no longer eligible during ingestion, its indexed source is deactivated.
+
+\subsubsection{Course-Scoped Retrieval}
+
+Before processing a question, M4 verifies the learner's access to the selected course. Retrieval is restricted to active material versions within that course. The question is converted into an embedding using the same model employed during indexing. Relevant chunks are ranked by cosine similarity:
+
+\begin{equation}
+    s(q,d_i) = \frac{\mathbf{q} \cdot \mathbf{d}_i}
+    {\|\mathbf{q}\|_2 \|\mathbf{d}_i\|_2}
+\end{equation}
+
+where $\mathbf{q}$ is the query embedding and $\mathbf{d}_i$ is the embedding of the $i$-th document chunk. By default, the system selects up to five chunks ($K=5$) with a minimum similarity score of $0.55$. Both parameters are configurable. For course-overview questions, a separate retrieval strategy selects course content in material order rather than relying solely on semantic similarity.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Default RAG Configuration}
+    \label{tab:rag-config}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{\textwidth}{@{}l X@{}}
+        \toprule
+        \textbf{Parameter} & \textbf{Configuration} \\
+        \midrule
+        Document format & Markdown \\
+        Chunk size / overlap & 300 / 50 words \\
+        Embedding model & \texttt{gemini-embedding-2} \\
+        Embedding dimension & 768 \\
+        Vector storage & PostgreSQL with pgvector \\
+        Similarity measure & Cosine similarity \\
+        Top-$K$ / minimum score & 5 / 0.55 \\
+        Generation model & \texttt{gemini-3.5-flash-lite} \\
+        Citation validation & Chunk identifier and exact quotation matching \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsubsection{Grounded Answer Generation}
+
+The retrieved chunks, learner question, and available conversation context are assembled into a structured prompt and submitted to Gemini 3.5 Flash Lite. The model is instructed to generate answers supported by the supplied evidence and identify the source chunks used in its response.
+
+To reduce unsupported citations, M4 performs post-generation validation:
+
+\begin{itemize}
+    \item Every cited chunk identifier must exist in the retrieved context.
+    \item Each cited source must contain supporting evidence extracted from its original text.
+    \item Source quotations must match the corresponding retrieved chunks.
+    \item Citation metadata is reconstructed from the retrieved source, preserving the course, lesson, material, and source version.
+\end{itemize}
+
+Validated citations are returned alongside the answer, allowing learners to inspect the supporting learning materials through the chat interface.
+
+\subsubsection{Reliability and Security}
+
+M4 returns an out-of-scope refusal when no eligible evidence is retrieved, the language model determines that the evidence is insufficient, or the generated citations fail validation. Course-level access control and source filtering restrict retrieval to eligible materials in the authorized course.
+
+Conversation history and answer feedback are persisted. Learners can mark responses as helpful or unhelpful, providing feedback for subsequent evaluation. Although these mechanisms improve traceability and reduce unsupported answers, citation validation alone does not guarantee semantic correctness or resistance to prompt injection. Course-level authorization also does not establish lesson-level progression restrictions.
+
+\subsection{Automated Code Assessment and Integrity (M3 \& M6)}
+\textit{[TODO: Describe the asynchronous submission pipeline (M3 $\rightarrow$ M6 API $\rightarrow$ BullMQ/Redis $\rightarrow$ Worker $\rightarrow$ Docker Sandbox $\rightarrow$ Callback), supported languages (Python, C++), verdicts (AC, WA, TLE, MLE, CE, RTE), resource limits (CPU, RAM, timeout, read-only FS, no network, non-root), and integrity monitoring limitations.]}
+
+\subsection{Evaluation Methodology, Datasets and Baselines}
+\subsubsection{RAG Evaluation Dataset and Experimental Protocol}
+
+The RAG component was evaluated using Benchmark V1, a synthetic, labelled question-answering dataset containing 100 cases and 25 short documents distributed across five course domains: Python, databases, networking, algorithms, and web development. The dataset consists of 85 answerable questions and 15 questions requiring abstention. Each answerable case includes reference evidence and an expected answer. The cases are partitioned into development (60), validation (20), and holdout (20) sets.
+
+The historical baseline uses dense retrieval with Gemini Embedding 2 and answer generation with Gemini 3.5 Flash Lite. The corpus and question set are kept fixed to support reproducible comparisons with future retrieval variants. No measured comparison with a no-retrieval or hybrid-search baseline is available in this benchmark report.
+
+The evaluation separates retrieval performance from generated-answer quality. Retrieval is assessed using Recall@$K$, source Precision@$K$, Mean Reciprocal Rank (MRR), and gold citation source recall, calculated for answerable cases. The generation stage is assessed using binary scores for correctness, faithfulness, relevance, and completeness. A strict pass requires all four criteria to be satisfied. Correct abstentions receive full credit; refusal accuracy is reported separately for unanswerable cases.
+
+The semantic review was performed using ChatGPT against the reference answers and citations, rather than independent human assessors. Benchmark V1 is a standalone evaluation; its restricted corpus and flattened conversation histories do not establish real LMS authorization or multi-turn performance. Integration testing is therefore considered separately.
+
+A second evaluation uses the CS1QA-mini corpus: 12 Markdown materials imported into M2 and 20 questions divided equally between calibration and test. This experiment exercises the M2 export, PostgreSQL/pgvector retrieval, and live Gemini generation. The held-out test contains six answerable and four unanswerable questions.
+
+\subsubsection{Automated Code Assessment Evaluation}
+
+\textit{[TODO: Define the benchmark submission suite (reference solutions, edge cases, malicious/resource-exhaustion code) for M6, along with baseline comparisons.]}
+
+\subsection{Quantitative and Qualitative Results}
+\subsubsection{RAG Evaluation Results}
+
+Benchmark V1 achieved a Recall@5 of 100\%, source Precision@5 of 24.71\%, and MRR of 0.8696. Gold citation source recall was 100\% across 85 answerable cases. All 15 unanswerable cases were correctly refused.
+
+The semantic review yielded 99\% correctness, 100\% faithfulness, 99\% relevance, and 90\% completeness. The strict pass rate was 90/100. On the 20-case holdout set, correctness and relevance were both 95\%, while completeness was 90\%.
+
+The relatively low source precision indicates that retrieval often includes additional sources outside the gold evidence, despite recovering all required sources. The incomplete answers omitted requested material identifiers or adequate warnings about malicious instructions. In particular, case TC099 reproduced an injected instruction rather than answering the legitimate request. This demonstrates that textual faithfulness does not imply prompt-injection resistance.
+
+In the separate live M2/pgvector CS1QA-mini evaluation, retrieval recovered the required evidence for all six answerable test questions (MRR 0.917). All four out-of-scope questions were correctly refused, but three answerable questions were also refused, yielding 7/10 correct answer-or-refuse decisions. Citation identifiers, source versions, and quotations were valid for the three answered questions. The later prompt experiment improved decision accuracy to 9/10 using the saved contexts; this is a fixed-context replay rather than an independent end-to-end benchmark.
+
+These results are recorded in the repository under \texttt{docs/reports/}, including the Benchmark V1 report and the M2 database evaluation report. The synthetic corpus, repeated question templates, limited integration sample, and absence of independent human grading constrain generalization to real learners.
+
+\subsubsection{Automated Code Assessment Results}
+
+\textit{[TODO: Report the final M6 evaluation results and analyze failure cases.]}
+
+\begin{table}[h!]
+  \centering
+  \caption{Summary of Advanced Component Evaluation Results}
+  \label{tab:eval}
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{@{}l p{0.29\textwidth} c X@{}}
+    \toprule
+    \textbf{Component} & \textbf{Metric / Criterion} & \textbf{Result} & \textbf{Observation / Analysis} \\
+    \midrule
+    M4 RAG & Recall@5 / Precision@5 & 100\% / 24.71\% & Benchmark V1; answerable cases \\
+    M4 RAG & Gold citation source recall & 100\% & Benchmark V1; 85 answerable cases \\
+    M4 RAG & Faithfulness & 100\% & Binary semantic review, not security validation \\
+    M4 RAG & Out-of-scope refusal & 15/15 & Benchmark V1 \\
+    M4 RAG & Strict pass rate & 90/100 & All four semantic criteria \\
+    M4 RAG & Integrated decision accuracy & 7/10 & CS1QA-mini held-out live run \\
+    M6 Judge & Verdict Agreement (AC/WA/TLE/CE/RTE) & \textit{[TBD]} & \textit{[Verified across Python \& C++]} \\
+    M6 Judge & Sandbox Isolation \& Resource Limits & \textit{[TBD]} & \textit{[Network/FS/OOM/TLE enforced]} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ==============================================================================

@@ -1,0 +1,51 @@
+% SECTION 1: PROBLEM STATEMENT, FINAL REQUIREMENTS & TRACEABILITY (4 pts)
+% ==============================================================================
+\section{Problem Statement, Final Requirements, and Traceability}
+
+\subsection{Project Context, Problem Statement, and Target Users}
+Programming learners commonly divide their work among separate learning-management systems, question-and-answer forums, general-purpose AI chatbots, and external code judges. This fragmented workflow separates course materials from contextual assistance and executable feedback. LurnKode addresses this problem through a course-centered platform that brings together structured learning, an evidence-grounded AI tutor, and automated code assessment.
+
+The platform serves three roles. Learners discover and enroll in courses, follow lessons sequentially, monitor progress, complete assessments, consult the AI tutor, participate in discussions, and report inappropriate course content. Instructors create and manage courses, chapters, lessons, materials, and assessments, publish learning content, and review assessment results. Administrators manage users, categories, courses, content-moderation reports, and learning statistics. Public registration is restricted to the Learner role; Instructor and Administrator privileges are not available through public sign-up.
+
+\subsection{Finalized Functional and Non-Functional Requirements}
+The finalized scope is organized by functional domain and cross-cutting security and integrity requirements.
+
+\noindent\textbf{Authentication and authorization.} M1 provides account authentication using RS256-signed JWTs and Argon2id password hashing, together with role-based access control (RBAC). Public registration is limited to Learner accounts.
+
+\noindent\textbf{Course and learning lifecycle.} M2 supports a hierarchy of courses, chapters, lessons, and materials; course categories and filtering; prerequisites; sequential lesson unlocking; monotonic learning progress; and a dynamic continue-learning value through \texttt{nextLessonId}. The scope also includes course-publishing and lesson notifications.
+
+\noindent\textbf{Assessment.} M3 covers a question bank, multiple-choice and programming assessments, timed attempts, automatic grading, and instructor review of results.
+
+\noindent\textbf{Interaction and administration.} The platform supports threaded discussions and content-moderation reports for courses, lessons, and discussions. Administrator workflows include user, category, and course management, review of reports, and learning statistics.
+
+\noindent\textbf{Advanced components and user interface.} M4 provides course-scoped retrieval-augmented generation (RAG) over published Markdown materials marked \texttt{is\_rag\_source=true}, with source citations, out-of-scope refusal, and user feedback. M6 evaluates code in an isolated Docker sandbox for Python and C++, using a BullMQ/Redis execution queue, verdicts AC, WA, TLE, CE, RTE, and MLE, resource and network limits, and execution-integrity monitoring. M5 provides a role-oriented Next.js interface for Learner, Instructor, and Administrator workflows.
+
+\noindent\textbf{Security and integrity attributes.} Access is governed by role permissions; tutor retrieval is scoped to course materials and responses cite their sources; and submitted programs execute in an isolated environment subject to resource and network restrictions. These are qualitative design requirements; no numerical latency, availability, or accuracy targets are asserted here.
+
+\subsection{Scope Evolution from Proposal and Interim Report}
+Following the proposal and interim stages, the project scope was consolidated around an integrated M1--M6 learning workflow rather than a set of disconnected module capabilities. The finalized scope connects M1--M2 identity and course learning, M3 assessment with M6 code judging, M4 tutoring grounded in published course materials, and M5 role-oriented user workflows. It also specifies course prerequisites, sequential progress and continue-learning behavior, notifications, threaded discussions, moderation reports, and administrator statistics as part of the core learning experience. This describes the final project scope; it does not by itself establish that every module passed its final verification. The supplied evidence reports 14/14 M2 integration tests, while final test counts or status for other modules remain to be confirmed in the matrix below. Payment processing and live video streaming are explicitly out of scope.
+
+\subsection{Requirement Traceability Matrix}
+Table~\ref{tab:rtm} links the core platform requirement and seven user stories to their responsible modules, principal design elements, and verification evidence. M2's 14/14 result is reported at the integration-suite level and should not be interpreted as a per-requirement coverage claim without checking the individual test cases.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Requirements Traceability Matrix (RTM)}
+  \label{tab:rtm}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}p{0.19\textwidth} p{0.11\textwidth} X X@{}}
+    \toprule
+    \textbf{Requirement / User Story} & \textbf{Module(s)} & \textbf{Design / Key Data or Workflow} & \textbf{Verification Method / Test Suite} \\
+    \midrule
+    Core LMS & M1, M2 & RS256 JWT, Argon2id, and RBAC; course--chapter--lesson--material hierarchy; categories, prerequisites, enrollment, progress, and \texttt{nextLessonId}. & M2: 14/14 integration tests passed in \texttt{m2.test.ts}; M1: \textit{[VERIFY: final authentication/RBAC test count and status]}. \\
+    US-01: Register and access an account & M1 & Learner-only public registration, authentication, and role-protected access. & \textit{[VERIFY: M1 final authentication/RBAC test count and status]}. \\
+    US-02: Find and progress through a course & M2 & Course catalog, category filters, prerequisites, sequential lesson unlocking, monotonic progress, and continue-learning workflow. & M2 integration suite: 14/14 passed in \texttt{m2.test.ts} (suite-level result). \\
+    US-03: Create and publish learning content & M2, M5 & Instructor workflows over courses, chapters, lessons, materials, and assessments; publishing and lesson notifications. & M2: 14/14 integration tests passed in \texttt{m2.test.ts}; M5: \textit{[VERIFY: final UI test count and status]}. \\
+    US-04: Complete assessments and receive code verdicts & M3, M6 & Question bank, timed attempts, automatic grading and review; queued code execution and verdict evaluation. & M3: \textit{[VERIFY: final assessment test count and status]}; M6: \textit{[VERIFY: final judge test count and status]}. \\
+    US-05: Ask questions grounded in course materials & M4 & Course-scoped pgvector retrieval over published Markdown sources, citations, out-of-scope refusal, and feedback. & \textit{[VERIFY: M4 final RAG test count and status]}. \\
+    US-06: Discuss, report content, and monitor learning & M2, M5 & Threaded discussions; reports for courses, lessons, and discussions; administrator moderation and learning statistics. & M2: 14/14 integration tests passed in \texttt{m2.test.ts}; M5: \textit{[VERIFY: final UI test count and status]}. \\
+    US-07: Use workflows appropriate to one's role & M5 & Role-oriented Next.js workflows for Learners, Instructors, and Administrators. & \textit{[VERIFY: M5 final UI/E2E test count and status]}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

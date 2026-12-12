@@ -1,0 +1,20 @@
+% SECTION 2: SYSTEM ARCHITECTURE, DATA MODEL & IMPLEMENTATION (5 pts)
+% ==============================================================================
+\section{System Architecture, Data Model and Implementation}
+
+\subsection{High-Level System Architecture}
+\textit{[TODO: Insert the final integrated System Architecture diagram showing Next.js UI (M5), Core Elysia/Bun API (M1+M2), Assessment Service (M3), RAG Service (M4), Judge Service with Redis/BullMQ and Docker Sandbox (M6), and PostgreSQL/pgvector databases communicating over \texttt{lurnkode-network}.]}
+
+\subsection{Technology Stack and Key Technical Trade-offs}
+\textit{[TODO: Justify the technology choices (Bun/ElysiaJS, Drizzle ORM, PostgreSQL + pgvector, Next.js 16 + Tailwind CSS v4, Redis/BullMQ, Docker sandbox) and discuss concrete engineering trade-offs (e.g., monorepo vs. polyrepo, derived \texttt{nextLessonId} vs. stored column, polymorphic \texttt{content\_reports} table, asynchronous callback-based judging).]}
+
+\subsection{Data Model and Service Boundaries}
+\textit{[TODO: Insert the updated EERD (including \texttt{Category}, \texttt{prerequisites}, \texttt{ContentReport}, and \texttt{User} specialization) and explain strict data ownership across M1, M2, M3, M4, and M6.]}
+
+\subsection{Core API Contracts and Cross-Module Integration}
+\textit{[TODO: Summarize the REST API boundaries, JWT/JWKS authentication flow, \texttt{INTERNAL\_SERVICE\_KEY} protection, M2--M3 enrollment/ownership verification, M2--M4 RAG material export, and M3--M6 idempotent judge submission/callback contracts.]}
+
+\subsection{Role-Based UI/UX Implementation}
+\textit{[TODO: Present final UI screenshots and key UX decisions for Learner (Catalog, Learning Workspace, AI Tutor, Code Quiz), Instructor (Studio, Assessment Builder), and Administrator (User Management, Categories, Content Reports, Learning Stats).]}
+
+% ==============================================================================
