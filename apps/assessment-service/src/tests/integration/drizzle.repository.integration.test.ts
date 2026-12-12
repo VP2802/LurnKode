@@ -189,7 +189,7 @@ describeDb("DrizzleAssessmentRepository (PostgreSQL integration)", () => {
     expect(persistedAnswers).toHaveLength(1);
     expect(persistedAnswers[0]?.score).toBe(10);
 
-    // Judge callback arrives AFTER restart (partial credit: tc_pub AC weight 1, tc_hid WA weight 3 -> 5/20)
+    // Judge callback arrives AFTER restart (partial credit: 1 of 2 tests AC -> 1/2 * 20 = 10/20)
     const cbResult = await callbacks2.processJudgeCallback({
       submissionId: submission.id,
       judgeJobId: submission.judgeJobId,
@@ -204,11 +204,11 @@ describeDb("DrizzleAssessmentRepository (PostgreSQL integration)", () => {
     });
     expect(cbResult.idempotent).toBe(false);
     expect(cbResult.submission.status).toBe("judged");
-    expect(cbResult.submission.score).toBe(5);
+    expect(cbResult.submission.score).toBe(10);
     expect(publisher2.events).toHaveLength(1);
     expect(publisher2.events[0]).toMatchObject({
       attemptId: attempt.id,
-      score: 15,
+      score: 20,
       maxScore: 30,
       passed: true,
     });
@@ -230,7 +230,7 @@ describeDb("DrizzleAssessmentRepository (PostgreSQL integration)", () => {
     expect(finalAttempt).toMatchObject({
       id: attempt.id,
       status: "completed",
-      score: 15,
+      score: 20,
       maxScore: 30,
     });
     expect(finalAttempt?.completedAt).toBeInstanceOf(Date);
@@ -238,7 +238,7 @@ describeDb("DrizzleAssessmentRepository (PostgreSQL integration)", () => {
       id: submission.id,
       status: "judged",
       finalStatus: "WA",
-      score: 5,
+      score: 10,
       executionMs: 42,
     });
     expect(finalTests).toHaveLength(2);
