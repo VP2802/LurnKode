@@ -166,4 +166,128 @@ describe("LessonQuizCard", () => {
       expect(screen.getByRole("alert").textContent).toContain("Maximum attempt limit");
     });
   });
+
+  test("survives transient 429 during polling without marking quiz Failed and renders final AC verdict", async () => {
+    const startedAt = new Date().toISOString();
+    let pollCalls = 0;
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+
+      if (url.includes("/learner/assessments/course/c1")) {
+        return new Response(
+          JSON.stringify([{ id: "asm-code", courseId: "c1", title: "Code Quiz", status: "published", timeLimitSec: 1800, maxAttempts: 3 }]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/learner/assessments/asm-code")) {
+        return new Response(
+          JSON.stringify({
+            id: "asm-code",
+            courseId: "c1",
+            title: "Code Quiz",
+            timeLimitSec: 1800,
+            maxAttempts: 3,
+            items: [
+              {
+                id: "q-code",
+                assessmentId: "asm-code",
+                type: "programming",
+                title: "Sum",
+                prompt: "Print sum of two numbers",
+                points: 10,
+                sortOrder: 1,
+                programmingPayload: {
+                  language: "python",
+                  starterCode: "print(sum(map(int, input().split())))",
+                  sampleTestCases: [],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/active-attempt")) {
+        return new Response(JSON.stringify(null), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (url.endsWith("/attempts") && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            attempt: { id: "att-code", assessmentId: "asm-code", userId: "u1", status: "in_progress", score: 0, maxScore: 10, startedAt },
+            items: [
+              {
+                id: "q-code",
+                assessmentId: "asm-code",
+                type: "programming",
+                title: "Sum",
+                prompt: "Print sum of two numbers",
+                points: 10,
+                sortOrder: 1,
+                programmingPayload: {
+                  language: "python",
+                  starterCode: "print(sum(map(int, input().split())))",
+                  sampleTestCases: [],
+                },
+              },
+            ],
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/code-submissions") && method === "POST") {
+        return new Response(
+          JSON.stringify({ id: "sub-1", judgeJobId: "job-1", status: "queued" }),
+          { status: 202, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/finish") && method === "POST") {
+        return new Response(
+          JSON.stringify({ id: "att-code", assessmentId: "asm-code", userId: "u1", status: "grading", score: 0, maxScore: 10, startedAt }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/learner/attempts/att-code") && method === "GET") {
+        pollCalls += 1;
+        if (pollCalls === 1) {
+          return new Response(
+            JSON.stringify({ error: { code: "RATE_LIMITED", message: "Too Many Requests" } }),
+            { status: 429, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            attempt: { id: "att-code", assessmentId: "asm-code", userId: "u1", status: "completed", score: 10, maxScore: 10, startedAt },
+            answers: [],
+            codeSubmissions: [
+              { id: "sub-1", itemId: "q-code", status: "judged", finalStatus: "AC", score: 10, maxScore: 10, executionMs: 18 },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as unknown as typeof fetch;
+
+    render(<LessonQuizCard courseId="c1" lessonId="l1" lessonTitle="Code Lab" />);
+
+    const startBtn = await screen.findByRole("button", { name: /Start Quiz/i });
+    fireEvent.click(startBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Print sum of two numbers/i)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Submit Quiz/i }));
+
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Result: PASSED/i)).toBeTruthy();
+        expect(screen.getByText(/M6 Judge Verdict: AC/i)).toBeTruthy();
+      },
+      { timeout: 10_000 },
+    );
+    expect(pollCalls).toBe(2);
+  }, 12_000);
 });

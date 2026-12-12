@@ -23,6 +23,7 @@ import { mockDb } from "@/lib/db/mock-db";
 import { CURRENT_USER } from "@/lib/db/mock-data";
 import { Quiz, QuizAttempt, QuizQuestion } from "@/lib/db/schema";
 import { assessmentsApi, type LiveAssessmentItem } from "@/lib/api";
+import { smartPoll } from "@/lib/api/smart-poll";
 
 function mapLiveItemsToQuestions(assessmentId: string, items: LiveAssessmentItem[]): QuizQuestion[] {
   return items.map((item) => ({
@@ -90,6 +91,13 @@ function LessonQuizCardContent({
   const [isLiveM3, setIsLiveM3] = useState<boolean>(false);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
   const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
+  const pollAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      pollAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -283,12 +291,40 @@ function LessonQuizCardContent({
         let finishRes = await assessmentsApi.finishAttempt(liveAttemptId);
         clearDraftAnswers(liveAttemptId);
 
-        // Poll M3 until M6 Judge callback completes asynchronous grading (60s window for Render Free 0.1 vCPU)
+        // Smart-poll M3 DB until M6 Judge callback completes asynchronous grading:
+        // - Reads only from M3 DB (never proxies to M6)
+        // - Adaptive interval: 2000ms for first 15s, then 4000ms up to 60s
+        // - Visibility-aware: pauses when tab is hidden, polls immediately on tab return
+        // - Resilient: backs off on 429/5xx/network errors without failing the attempt
         let attemptDetail: Awaited<ReturnType<typeof assessmentsApi.getAttempt>> | null = null;
         if (hasCodeSubmission || finishRes.status === "grading") {
-          const deadline = Date.now() + 60_000;
-          while (Date.now() < deadline) {
-            attemptDetail = await assessmentsApi.getAttempt(liveAttemptId);
+          pollAbortRef.current?.abort();
+          const controller = new AbortController();
+          pollAbortRef.current = controller;
+
+          attemptDetail = await smartPoll({
+            fetchFn: () => assessmentsApi.getAttempt(liveAttemptId),
+            isDone: (detail) => {
+              const subs = detail.codeSubmissions ?? detail.submissions ?? [];
+              const anyPending = subs.some((s) => {
+                const v = s.finalStatus || s.status;
+                return v === "queued" || v === "grading" || v === "running";
+              });
+              return (
+                (detail.attempt.status === "completed" ||
+                  detail.attempt.status === "failed") &&
+                !anyPending
+              );
+            },
+            maxWindowMs: 60_000,
+            initialIntervalMs: 2000,
+            fastWindowMs: 15_000,
+            slowIntervalMs: 4000,
+            maxErrorBackoffMs: 8000,
+            signal: controller.signal,
+          });
+
+          if (attemptDetail?.attempt) {
             const subs = attemptDetail.codeSubmissions ?? attemptDetail.submissions ?? [];
             const anyPending = subs.some((s) => {
               const v = s.finalStatus || s.status;
@@ -300,15 +336,14 @@ function LessonQuizCardContent({
               !anyPending
             ) {
               finishRes = attemptDetail.attempt;
-              break;
             }
-            await new Promise((r) => setTimeout(r, 1000));
           }
         }
 
         // Merge real M6 verdicts from attemptDetail.codeSubmissions (or submissions)
         const liveCodeSubs = attemptDetail?.codeSubmissions ?? attemptDetail?.submissions ?? [];
-        let pendingGrading = finishRes.status === "grading";
+        let pendingGrading =
+          finishRes.status === "grading" || (hasCodeSubmission && !attemptDetail);
         if (liveCodeSubs.length > 0) {
           for (const sub of liveCodeSubs) {
             const q = quiz.questions.find((item) => item.id === sub.itemId);
