@@ -15,7 +15,7 @@
 \end{itemize}
 
 \section{CI/CD Quality Gates and Verification Commands}
-GitHub Actions workflow \texttt{lurnkode-ci} (\nolinkurl{.github/workflows/ci.yml}) executes five parallel jobs on \texttt{ubuntu-24.04}: \texttt{api-m1-m2} (typecheck + unit suite with ephemeral RS256 preload), \texttt{assessment-m3} (63 tests + M6 contract), \texttt{rag-m4} (typecheck + unit suite), \texttt{web-m5} (\texttt{next build} across all 17 routes), and \texttt{judge-m6} (typecheck + 101 unit tests with coverage), complemented by \nolinkurl{m6-judge.yml} running live Postgres, Redis, and Docker runner container integration tests. Full interactive API documentation for all REST endpoints is served live via OpenAPI/Swagger at \texttt{/docs}. Local verification can be reproduced via:
+GitHub Actions workflow \texttt{lurnkode-ci} (\nolinkurl{.github/workflows/ci.yml}) executes five parallel jobs on \texttt{ubuntu-24.04}: \texttt{api-m1-m2} (typecheck + unit suite with ephemeral RS256 preload), \texttt{assessment-m3} (80 tests + M6 contract), \texttt{rag-m4} (typecheck + unit suite), \texttt{web-m5} (\texttt{next build} across all 17 routes), and \texttt{judge-m6} (typecheck + 101 unit tests with coverage), complemented by \nolinkurl{m6-judge.yml} running live Postgres, Redis, and Docker runner container integration tests. Full interactive API documentation for all REST endpoints is served live via OpenAPI/Swagger at \texttt{/docs}. Local verification can be reproduced via:
 {\small
 \begin{verbatim}
 cd apps/api && bun run typecheck

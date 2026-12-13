@@ -130,9 +130,9 @@ Data ownership follows strict service boundaries: even when sharing a single Pos
 
     % M2 Enrollments, Discussions, Reports, Notifications
     \node[ent] (enr) at (7.2, -1.6) {\textbf{enrollments}\\\texttt{PK id}, \texttt{UQ(learner,course)}\\\texttt{last\_accessed\_lesson\_id}};
-    \node[ent] (disc) at (7.2, -3.5) {\textbf{discussions}\\\texttt{PK id}, \texttt{FK course/lesson}\\\texttt{FK parent\_id (self)}};
-    \node[ent] (rep) at (3.6, -3.5) {\textbf{content\_reports}\\\texttt{PK id}, \texttt{FK reporter\_id}\\\texttt{target\_type}, \texttt{target\_id}};
-    \node[ent] (notif) at (0, -2.3) {\textbf{notifications}\\\texttt{PK id}, \texttt{FK user\_id}\\\texttt{FK course\_id}, \texttt{is\_read}};
+    \node[ent] (disc) at (7.2, -3.5) {\textbf{discussions}\\\texttt{PK id}, \texttt{FK lesson\_id}\\\texttt{FK user\_id}, \texttt{FK parent\_id}};
+    \node[ent] (rep) at (3.6, -3.5) {\textbf{content\_reports}\\\texttt{PK id}, \texttt{FK reporter/resolved\_by}\\\texttt{target\_type}, \texttt{target\_id}, \texttt{status}};
+    \node[ent] (notif) at (0, -2.3) {\textbf{notifications}\\\texttt{PK id}, \texttt{FK user\_id}\\\texttt{title}, \texttt{is\_read}};
 
     % Cross-service logical boundaries (M3, M4, M6)
     \node[ext] (m3) at (15.1, 0.5) {\textbf{M3 Assessment}\\\texttt{assessments}, \texttt{items}\\\texttt{attempts}, \texttt{answers}\\\texttt{code\_submissions}};
@@ -153,9 +153,9 @@ Data ownership follows strict service boundaries: even when sharing a single Pos
 
     \draw[rel] (learn.east) -- node[above, font=\tiny]{1:N} (enr.west);
     \draw[rel] (course.south) -- node[right, font=\tiny]{1:N} (enr.north);
-    \draw[rel] (enr.south) -- node[right, font=\tiny]{course} (disc.north);
+    \draw[rel] (less.south west) -- node[above, sloped, font=\tiny]{1:N} (disc.north east);
     \draw[rel] (users.south) -- node[right, font=\tiny]{1:N} (notif.north);
-    \draw[rel] (users.south east) -- node[left, font=\tiny]{reporter} (rep.north west);
+    \draw[rel] (users.south east) -- node[left, font=\tiny]{1:N} (rep.north west);
     \draw[lrel] (rep.east) -- node[below, font=\tiny]{polymorphic} (disc.west);
 
     % Logical UUID cross-service references
@@ -203,3 +203,4 @@ Implemented in Next.js 16 (App Router) and Tailwind CSS v4 across 17 compiled ro
   \caption{Representative LurnKode Web UI Screens Implemented in Next.js 16 (M5)}
   \label{fig:ui-screens}
 \end{figure}
+\FloatBarrier

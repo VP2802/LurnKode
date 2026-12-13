@@ -26,9 +26,9 @@ Table~\ref{tab:tests} reports the verified automated test outcomes across all si
     \midrule
     M1 & Unit \& HTTP Integration (19 files) & 243 / 243 & Argon2id auth, RS256/JWKS, refresh rotation \& reuse family revocation, last-admin lock, Gateway proxy, M1-06 integrity events \\
     M2 & Integration Suite (\path{m2.test.ts}) & 14 / 14 & Catalog filters, categories, prerequisites, sequential unlock, monotonic progress, discussions, notifications, reports, admin stats \\
-    M3 & Assessment Unit \& DB Suite & 63 / 63 & Drizzle persistence, MCQ auto-grading, server-anchored timers, attempt limits, idempotent M6 callback handling \\
+    M3 & Assessment Unit \& DB Suite & 80 / 80 & Drizzle persistence (4 DB integration + 76 unit), MCQ auto-grading, server-anchored timers, attempt limits, idempotent M6 callback handling \\
     M4 & RAG Unit \& Regression (25 files) & 106 / 106 & Markdown chunking, source versioning, course-scoped retrieval, citation quote validation, out-of-scope refusal \\
-    M5 & UI Unit + Playwright E2E & 30 / 30 + 5 E2E & Route guards, DTO adapters, visibility-aware smart polling, Learner/Instructor/Admin browser workflows (\texttt{next build} 17/17 routes) \\
+    M5 & UI Unit + Playwright E2E & 37 / 37 + 5 E2E & Route guards, DTO adapters, visibility-aware smart polling, \texttt{Resume Quiz} recovery, Learner/Instructor/Admin browser workflows (\texttt{next build} 17/17 routes) \\
     M6 & Judge Unit + Cross-Module E2E & 101 / 101 + E2E & Docker/\texttt{prlimit} sandboxes, outbox retries, Python/C++ verdicts, OOM/fork-bomb containment, \texttt{/tmp} cleanup \\
     \bottomrule
   \end{tabularx}
