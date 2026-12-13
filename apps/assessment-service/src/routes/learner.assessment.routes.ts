@@ -10,6 +10,7 @@
 import { Elysia } from "elysia";
 import { attemptService as defaultAttemptService, type AttemptService } from "../services/attempt.service";
 import { assessmentService as defaultAssessmentService, type AssessmentService } from "../services/assessment.service";
+import { precheckService as defaultPrecheckService, type PrecheckService } from "../services/precheck.service";
 import { submitMcqAnswerSchema, submitCodeSchema } from "../schemas/assessment.zod";
 import { mapItemForLearner } from "../mappers/assessment.mapper";
 import { requireRole } from "../middlewares/auth.middleware";
@@ -19,7 +20,8 @@ const LEARNER_ROLES = ["learner", "student"] as const;
 
 export function createLearnerRoutes(
   assessments: AssessmentService = defaultAssessmentService,
-  attempts: AttemptService = defaultAttemptService
+  attempts: AttemptService = defaultAttemptService,
+  prechecks: PrecheckService = defaultPrecheckService
 ) {
   return new Elysia({ prefix: "/learner" })
     .get("/assessments/course/:courseId", async ({ params: { courseId } }) => {
@@ -112,6 +114,38 @@ export function createLearnerRoutes(
         );
         set.status = 202; // Accepted for async grading
         return submission;
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    })
+    .post("/attempts/:attemptId/precheck", async ({ params: { attemptId }, headers, body, set }) => {
+      try {
+        const user = await requireRole(headers, LEARNER_ROLES);
+
+        const parsed = submitCodeSchema.safeParse(body);
+        if (!parsed.success) {
+          set.status = 400;
+          return { error: "Validation Error", details: parsed.error.format() };
+        }
+
+        const result = await prechecks.startPrecheck(
+          attemptId,
+          user.userId,
+          parsed.data.itemId,
+          parsed.data.language,
+          parsed.data.sourceCode,
+          user.correlationId
+        );
+        set.status = 202;
+        return result;
+      } catch (err: unknown) {
+        return handleRouteError(err, set);
+      }
+    })
+    .get("/attempts/:attemptId/precheck/:precheckId", async ({ params: { attemptId, precheckId }, headers, set }) => {
+      try {
+        const user = await requireRole(headers, LEARNER_ROLES);
+        return prechecks.getPrecheck(attemptId, user.userId, precheckId);
       } catch (err: unknown) {
         return handleRouteError(err, set);
       }

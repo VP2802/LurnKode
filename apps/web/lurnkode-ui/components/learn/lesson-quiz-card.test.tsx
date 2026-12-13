@@ -412,4 +412,231 @@ describe("LessonQuizCard", () => {
     expect(resumeBtn).toBeTruthy();
     expect(screen.getByText(/in-progress attempt/i)).toBeTruthy();
   });
+
+  test("runs 'Run Sample Tests' pre-check (CE compiler error -> AC pass) and renders 'Partially Correct' for MCQ & Code Lab", async () => {
+    const startedAt = new Date().toISOString();
+    let precheckCall = 0;
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method || "GET").toUpperCase();
+
+      if (url.includes("/learner/assessments/course/")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "asm-pre",
+              courseId: "c1",
+              title: "Precheck & Partial Lab",
+              status: "published",
+              timeLimitSec: 1800,
+              maxAttempts: 3,
+            },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/learner/assessments/asm-pre")) {
+        return new Response(
+          JSON.stringify({
+            id: "asm-pre",
+            courseId: "c1",
+            title: "Precheck & Partial Lab",
+            status: "published",
+            timeLimitSec: 1800,
+            maxAttempts: 3,
+            items: [
+              {
+                id: "q-mcq",
+                assessmentId: "asm-pre",
+                type: "mcq",
+                title: "DP",
+                prompt: "Select DP properties",
+                points: 5,
+                sortOrder: 1,
+                mcqPayload: {
+                  mcqType: "multiple",
+                  options: [
+                    { id: "m1", text: "Optimal Substructure" },
+                    { id: "m2", text: "Overlapping Subproblems" },
+                  ],
+                },
+              },
+              {
+                id: "q-cpp",
+                assessmentId: "asm-pre",
+                type: "programming",
+                title: "ModPow",
+                prompt: "Print (a^b) mod m",
+                points: 10,
+                sortOrder: 2,
+                programmingPayload: {
+                  language: "cpp",
+                  starterCode: "#include <iostream>\nint main(){return 0;}",
+                  sampleTestCases: [{ id: "pub-1", input: "2 10 1000", expectedOutput: "24" }],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/active-attempt")) {
+        return new Response(JSON.stringify(null), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (url.endsWith("/attempts") && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            attempt: { id: "att-pre", assessmentId: "asm-pre", userId: "u1", status: "in_progress", score: 0, maxScore: 15, startedAt },
+            items: [
+              {
+                id: "q-mcq",
+                assessmentId: "asm-pre",
+                type: "mcq",
+                title: "DP",
+                prompt: "Select DP properties",
+                points: 5,
+                sortOrder: 1,
+                mcqPayload: {
+                  mcqType: "multiple",
+                  options: [
+                    { id: "m1", text: "Optimal Substructure" },
+                    { id: "m2", text: "Overlapping Subproblems" },
+                  ],
+                },
+              },
+              {
+                id: "q-cpp",
+                assessmentId: "asm-pre",
+                type: "programming",
+                title: "ModPow",
+                prompt: "Print (a^b) mod m",
+                points: 10,
+                sortOrder: 2,
+                programmingPayload: {
+                  language: "cpp",
+                  starterCode: "#include <iostream>\nint main(){return 0;}",
+                  sampleTestCases: [{ id: "pub-1", input: "2 10 1000", expectedOutput: "24" }],
+                },
+              },
+            ],
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/precheck") && method === "POST") {
+        precheckCall += 1;
+        if (precheckCall === 1) {
+          return new Response(
+            JSON.stringify({
+              precheckId: "pre-ce",
+              attemptId: "att-pre",
+              itemId: "q-cpp",
+              language: "cpp",
+              status: "completed",
+              verdict: "CE",
+              compileMessage: "error: expected ';' before '}' token",
+              errorMessage: null,
+              executionMs: 0,
+              passedTests: 0,
+              totalTests: 1,
+              testResults: [],
+            }),
+            { status: 202, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            precheckId: "pre-ac",
+            attemptId: "att-pre",
+            itemId: "q-cpp",
+            language: "cpp",
+            status: "completed",
+            verdict: "AC",
+            compileMessage: null,
+            errorMessage: null,
+            executionMs: 12,
+            passedTests: 1,
+            totalTests: 1,
+            testResults: [
+              { testCaseId: "pub-1", status: "AC", executionMs: 12, input: "2 10 1000", expectedOutput: "24", actualOutput: "24" },
+            ],
+          }),
+          { status: 202, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/answers") && method === "POST") {
+        return new Response(
+          JSON.stringify({ itemId: "q-mcq", score: 2.5, maxScore: 5, status: "partially_correct" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/code-submissions") && method === "POST") {
+        return new Response(
+          JSON.stringify({ id: "sub-p", judgeJobId: "j-p", status: "queued" }),
+          { status: 202, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/finish") && method === "POST") {
+        return new Response(
+          JSON.stringify({ id: "att-pre", assessmentId: "asm-pre", userId: "u1", status: "completed", score: 7.5, maxScore: 15, startedAt }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/learner/attempts/att-pre") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            attempt: { id: "att-pre", assessmentId: "asm-pre", userId: "u1", status: "completed", score: 7.5, maxScore: 15, startedAt },
+            answers: [],
+            codeSubmissions: [
+              {
+                id: "sub-p",
+                itemId: "q-cpp",
+                status: "judged",
+                finalStatus: "WA",
+                score: 5,
+                maxScore: 10,
+                executionMs: 22,
+                testResults: [
+                  { testCaseId: "pub-1", visibility: "public", status: "AC", executionMs: 10, input: "2 10 1000", expectedOutput: "24", actualOutput: "24" },
+                  { testCaseId: "hid-1", visibility: "hidden", status: "WA", executionMs: 12 },
+                ],
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as unknown as typeof fetch;
+
+    render(<LessonQuizCard courseId="c1" lessonId="l1" lessonTitle="Precheck Lab" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Start Quiz/i }));
+
+    // Select 1 of 2 MCQ options (partially correct)
+    fireEvent.click(await screen.findByText(/Optimal Substructure/i));
+    fireEvent.click(screen.getByRole("button", { name: /^Next$/i }));
+
+    // Run Sample Tests #1 -> CE compiler error
+    const runBtn = await screen.findByRole("button", { name: /Run Sample Tests/i });
+    fireEvent.click(runBtn);
+    await waitFor(() => {
+      expect(screen.getByText(/Sample Pre-Check: Compilation Error/i)).toBeTruthy();
+      expect(screen.getByText(/expected ';' before '}' token/i)).toBeTruthy();
+    });
+
+    // Run Sample Tests #2 -> AC pass
+    fireEvent.click(screen.getByRole("button", { name: /Run Sample Tests/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Sample Pre-Check Passed \(1\/1 sample tests\)/i)).toBeTruthy();
+    });
+
+    // Submit Quiz -> verify BOTH MCQ and Code Lab show "Partially Correct"
+    fireEvent.click(screen.getByRole("button", { name: /Submit Quiz/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Question 1: Partially Correct/i)).toBeTruthy();
+      expect(screen.getByText(/Question 2: Partially Correct/i)).toBeTruthy();
+      expect(screen.getByText(/Automated Code Evaluation Partially Passed \(1\/2 test cases passed\)/i)).toBeTruthy();
+    });
+  });
 });

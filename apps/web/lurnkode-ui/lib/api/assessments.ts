@@ -117,8 +117,32 @@ export interface SubmitMcqResponse {
   score?: number;
   pointsAwarded?: number;
   maxScore?: number;
-  status?: "correct" | "incorrect";
+  status?: "correct" | "partially_correct" | "incorrect";
   isCorrect?: boolean;
+}
+
+export interface LivePrecheckTestCaseResult {
+  testCaseId: string;
+  status: string;
+  executionMs: number;
+  input: string;
+  expectedOutput: string;
+  actualOutput?: string | null;
+}
+
+export interface LivePrecheckResult {
+  precheckId: string;
+  attemptId: string;
+  itemId: string;
+  language: string;
+  status: "queued" | "completed" | "failed";
+  verdict: string | null;
+  compileMessage: string | null;
+  errorMessage: string | null;
+  executionMs: number | null;
+  passedTests: number;
+  totalTests: number;
+  testResults: LivePrecheckTestCaseResult[];
 }
 
 export interface SubmitCodeResponse {
@@ -316,6 +340,36 @@ export const assessmentsApi = {
         method: "POST",
         body: JSON.stringify({ itemId, language, sourceCode }),
       },
+    );
+  },
+
+  /**
+   * Runs ephemeral pre-check against ONLY public sample test cases (does not consume attempt).
+   */
+  async runPrecheck(
+    attemptId: string,
+    itemId: string,
+    language: string,
+    sourceCode: string,
+  ): Promise<LivePrecheckResult> {
+    return apiClient<LivePrecheckResult>(
+      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/precheck`,
+      {
+        method: "POST",
+        body: JSON.stringify({ itemId, language, sourceCode }),
+      },
+    );
+  },
+
+  /**
+   * Polls M3's in-memory pre-check status (never proxies directly to M6).
+   */
+  async getPrecheck(
+    attemptId: string,
+    precheckId: string,
+  ): Promise<LivePrecheckResult> {
+    return apiClient<LivePrecheckResult>(
+      `${GW_PREFIX}/learner/attempts/${encodeURIComponent(attemptId)}/precheck/${encodeURIComponent(precheckId)}`,
     );
   },
 

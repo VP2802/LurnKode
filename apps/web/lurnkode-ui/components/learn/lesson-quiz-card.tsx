@@ -17,12 +17,14 @@ import {
   Check,
   Flame,
   FileCheck2,
+  Play,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mockDb } from "@/lib/db/mock-db";
 import { CURRENT_USER } from "@/lib/db/mock-data";
 import { Quiz, QuizAttempt, QuizQuestion } from "@/lib/db/schema";
-import { assessmentsApi, type LiveAssessmentItem } from "@/lib/api";
+import { assessmentsApi, type LiveAssessmentItem, type LivePrecheckResult } from "@/lib/api";
 import { smartPoll } from "@/lib/api/smart-poll";
 import { useOptionalAuth } from "@/lib/auth-context";
 
@@ -98,6 +100,9 @@ function LessonQuizCardContent({
   const [isLiveM3, setIsLiveM3] = useState<boolean>(false);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
   const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
+  const [precheckResults, setPrecheckResults] = useState<Record<string, LivePrecheckResult>>({});
+  const [precheckRunningId, setPrecheckRunningId] = useState<string | null>(null);
+  const [precheckErrors, setPrecheckErrors] = useState<Record<string, string>>({});
   const pollAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -284,7 +289,11 @@ function LessonQuizCardContent({
               try {
                 const mcqRes = await assessmentsApi.submitMcq(liveAttemptId, q.id, selected);
                 const pts = mcqRes.pointsAwarded ?? mcqRes.score ?? 0;
-                const correct = mcqRes.isCorrect ?? (mcqRes.status ? mcqRes.status === "correct" : pts > 0);
+                const maxPts = mcqRes.maxScore ?? q.points;
+                const correct =
+                  mcqRes.isCorrect ??
+                  (mcqRes.status ? mcqRes.status === "correct" : pts >= maxPts && maxPts > 0);
+                const partial = !correct && pts > 0 && pts < maxPts;
                 earnedScore += pts;
                 feedbackByItem.set(q.id, {
                   question_id: q.id,
@@ -292,8 +301,8 @@ function LessonQuizCardContent({
                   user_answers: selected,
                   correct_answers: correct ? selected : [],
                   points_earned: pts,
-                  max_points: mcqRes.maxScore ?? q.points,
-                  explanation: `Graded by M3 Engine (${correct ? "Correct" : "Incorrect"}: ${pts}/${mcqRes.maxScore ?? q.points})`,
+                  max_points: maxPts,
+                  explanation: `Graded (${correct ? "Correct" : partial ? "Partially Correct" : "Incorrect"}: ${pts}/${maxPts})`,
                 });
               } catch (err) {
                 console.warn("Item submit error:", err);
@@ -656,6 +665,54 @@ function LessonQuizCardContent({
     }
   };
 
+  const handleRunPrecheck = async (question: QuizQuestion) => {
+    if (!liveAttemptId || !question.programming_payload) return;
+    const code = codeAnswers[question.id] ?? question.programming_payload.starter_code ?? "";
+    if (!code.trim()) {
+      setPrecheckErrors((prev) => ({ ...prev, [question.id]: "Please write some code before running sample tests." }));
+      return;
+    }
+
+    setPrecheckRunningId(question.id);
+    setPrecheckErrors((prev) => {
+      const next = { ...prev };
+      delete next[question.id];
+      return next;
+    });
+
+    try {
+      const started = await assessmentsApi.runPrecheck(
+        liveAttemptId,
+        question.id,
+        question.programming_payload.language || "python",
+        code
+      );
+      setPrecheckResults((prev) => ({ ...prev, [question.id]: started }));
+
+      if (started.status === "queued") {
+        const finalRes = await smartPoll({
+          fetchFn: () => assessmentsApi.getPrecheck(liveAttemptId, started.precheckId),
+          isDone: (r) => r.status === "completed" || r.status === "failed",
+          maxWindowMs: 45_000,
+          initialIntervalMs: 1500,
+          fastWindowMs: 15_000,
+          slowIntervalMs: 3000,
+          maxErrorBackoffMs: 6000,
+        });
+        if (finalRes) {
+          setPrecheckResults((prev) => ({ ...prev, [question.id]: finalRes }));
+        }
+      }
+    } catch (err) {
+      setPrecheckErrors((prev) => ({
+        ...prev,
+        [question.id]: err instanceof Error ? err.message : "Could not run sample pre-check.",
+      }));
+    } finally {
+      setPrecheckRunningId(null);
+    }
+  };
+
   // Helper format time mm:ss
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -764,7 +821,7 @@ function LessonQuizCardContent({
             </h4>
             <ul className="list-disc list-inside space-y-1 text-muted-foreground pl-1">
               <li>Your answers will be automatically graded as soon as you submit.</li>
-              <li>Multiple-choice questions require selecting all correct answers.</li>
+              <li>Multiple-choice questions award partial credit when you select a subset of correct answers with no incorrect selections.</li>
               <li>Scoring {quiz.passing_score_percentage}% or higher marks the lesson completed.</li>
             </ul>
           </div>
@@ -885,7 +942,29 @@ function LessonQuizCardContent({
               <div className="rounded-xl border border-zinc-800 overflow-hidden bg-zinc-950 shadow-inner">
                 <div className="flex items-center justify-between bg-zinc-900 px-3 py-1.5 border-b border-zinc-800 text-[11px] text-zinc-400 font-mono">
                   <span>{currentQuestion.programming_payload?.language === "cpp" ? "solution.cpp" : "solution.py"}</span>
-                  <span className="text-emerald-400 font-medium">Editable Code</span>
+                  <div className="flex items-center gap-2">
+                    {isLiveM3 && liveAttemptId && (
+                      <button
+                        type="button"
+                        onClick={() => handleRunPrecheck(currentQuestion)}
+                        disabled={precheckRunningId === currentQuestion.id}
+                        className="inline-flex items-center gap-1 rounded-md bg-emerald-600/90 hover:bg-emerald-500 disabled:opacity-50 px-2.5 py-1 text-[11px] font-sans font-semibold text-white transition-colors cursor-pointer"
+                      >
+                        {precheckRunningId === currentQuestion.id ? (
+                          <>
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <span>Running...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="h-3 w-3 fill-current" />
+                            <span>Run Sample Tests</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <span className="text-emerald-400 font-medium hidden sm:inline">Editable Code</span>
+                  </div>
                 </div>
                 <textarea
                   value={codeAnswers[currentQuestion.id] ?? currentQuestion.programming_payload?.starter_code ?? ""}
@@ -900,6 +979,100 @@ function LessonQuizCardContent({
                   }
                 />
               </div>
+
+              {/* Inline Sample Pre-Check Output */}
+              {precheckErrors[currentQuestion.id] && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-rose-300 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+                >
+                  {precheckErrors[currentQuestion.id]}
+                </div>
+              )}
+              {precheckResults[currentQuestion.id] && (() => {
+                const pre = precheckResults[currentQuestion.id];
+                const isPreAc = pre.status === "completed" && pre.verdict === "AC";
+                const isPreQueued = pre.status === "queued";
+                return (
+                  <div
+                    className={`rounded-lg border p-3 space-y-2 text-xs ${
+                      isPreQueued
+                        ? "border-amber-300 bg-amber-50/40 dark:border-amber-800/60 dark:bg-amber-950/20"
+                        : isPreAc
+                        ? "border-emerald-300 bg-emerald-50/40 dark:border-emerald-800/60 dark:bg-emerald-950/20"
+                        : "border-rose-300 bg-rose-50/40 dark:border-rose-800/60 dark:bg-rose-950/20"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 font-semibold">
+                      <span
+                        className={
+                          isPreQueued
+                            ? "text-amber-700 dark:text-amber-300"
+                            : isPreAc
+                            ? "text-emerald-700 dark:text-emerald-300"
+                            : "text-rose-700 dark:text-rose-300"
+                        }
+                      >
+                        {isPreQueued
+                          ? "⏳ Running sample tests..."
+                          : pre.verdict === "CE"
+                          ? "✗ Sample Pre-Check: Compilation Error (CE)"
+                          : isPreAc
+                          ? `✓ Sample Pre-Check Passed (${pre.passedTests}/${pre.totalTests} sample tests)${pre.executionMs != null ? ` • ${pre.executionMs}ms` : ""}`
+                          : `✗ Sample Pre-Check: ${pre.verdict || "Failed"} (${pre.passedTests}/${pre.totalTests} passed)`}
+                      </span>
+                      <span className="text-[10px] font-normal text-muted-foreground">
+                        Public sample tests only
+                      </span>
+                    </div>
+
+                    {pre.compileMessage && (
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                          Compiler Output:
+                        </div>
+                        <pre className="rounded bg-zinc-950 p-2.5 text-[11px] font-mono text-rose-300 overflow-x-auto whitespace-pre-wrap">
+                          {pre.compileMessage}
+                        </pre>
+                      </div>
+                    )}
+
+                    {pre.testResults.length > 0 && !pre.compileMessage && (
+                      <div className="space-y-1.5">
+                        {pre.testResults.map((tc, tIdx) => (
+                          <div
+                            key={tc.testCaseId || tIdx}
+                            className="rounded border bg-background/80 p-2 font-mono text-[11px] flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <div className="space-y-0.5">
+                              <div>
+                                <span className="text-muted-foreground">Sample #{tIdx + 1} Input:</span>{" "}
+                                <code>{tc.input.trim()}</code>
+                              </div>
+                              <div>
+                                <span className="text-emerald-600 dark:text-emerald-400">Expected:</span>{" "}
+                                <code>{tc.expectedOutput.trim()}</code>
+                                {" · "}
+                                <span className="text-foreground">Actual:</span>{" "}
+                                <code>{(tc.actualOutput ?? "").trim() || "(empty)"}</code>
+                              </div>
+                            </div>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                tc.status === "AC"
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                              }`}
+                            >
+                              {tc.status} ({tc.executionMs}ms)
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Sample Test Cases */}
               {currentQuestion.programming_payload?.sample_test_cases && currentQuestion.programming_payload.sample_test_cases.length > 0 && (
@@ -1075,7 +1248,10 @@ function LessonQuizCardContent({
             <div className="space-y-4">
               {quiz.questions.map((q, idx) => {
                 const feedback = latestAttempt.feedback.find((f) => f.question_id === q.id);
+                const pointsEarned = feedback?.points_earned ?? 0;
+                const maxPoints = feedback?.max_points ?? q.points;
                 const isCorrect = feedback?.is_correct ?? false;
+                const isPartiallyCorrect = !isCorrect && pointsEarned > 0 && pointsEarned < maxPoints;
                 const userAnswers = feedback?.user_answers ?? [];
 
                 return (
@@ -1084,6 +1260,8 @@ function LessonQuizCardContent({
                     className={`rounded-lg border p-4 space-y-3 text-xs sm:text-sm ${
                       isCorrect
                         ? "border-emerald-200 bg-emerald-50/20 dark:border-emerald-900/40 dark:bg-emerald-950/10"
+                        : isPartiallyCorrect
+                        ? "border-amber-300 bg-amber-50/35 dark:border-amber-800/60 dark:bg-amber-950/20"
                         : "border-rose-200 bg-rose-50/20 dark:border-rose-900/40 dark:bg-rose-950/10"
                     }`}
                   >
@@ -1095,6 +1273,11 @@ function LessonQuizCardContent({
                             <CheckCircle2 className="h-4 w-4" />
                             <span>Question {idx + 1}: Correct</span>
                           </div>
+                        ) : isPartiallyCorrect ? (
+                          <div className="flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400">
+                            <AlertCircle className="h-4 w-4" />
+                            <span>Question {idx + 1}: Partially Correct</span>
+                          </div>
                         ) : (
                           <div className="flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
                             <XCircle className="h-4 w-4" />
@@ -1103,7 +1286,7 @@ function LessonQuizCardContent({
                         )}
                       </div>
                       <span className="font-mono text-xs font-semibold text-foreground">
-                        {feedback?.points_earned ?? 0} / {q.points} pts
+                        {pointsEarned} / {q.points} pts
                       </span>
                     </div>
 
@@ -1244,7 +1427,7 @@ function LessonQuizCardContent({
                                 className={`font-semibold ${
                                   isCorrect
                                     ? "text-emerald-600 dark:text-emerald-400"
-                                    : isPendingJudge
+                                    : isPendingJudge || isPartiallyCorrect
                                     ? "text-amber-600 dark:text-amber-400"
                                     : "text-rose-600 dark:text-rose-400"
                                 }`}
@@ -1253,6 +1436,8 @@ function LessonQuizCardContent({
                                   ? "✓ Automated Code Evaluation Passed"
                                   : isPendingJudge
                                   ? "⏳ Still grading — click Refresh Result above"
+                                  : isPartiallyCorrect && testResults.length > 0
+                                  ? `⚠ Automated Code Evaluation Partially Passed (${passedTests}/${testResults.length} test cases passed)`
                                   : testResults.length > 0
                                   ? `✗ Automated Code Evaluation Failed (${passedTests}/${testResults.length} test cases passed)`
                                   : "✗ Automated Code Evaluation Failed"}
@@ -1275,6 +1460,9 @@ function LessonQuizCardContent({
                         if (isRightAnswer) {
                           optStyle =
                             "border-emerald-500 bg-emerald-100/60 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-200 font-medium";
+                        } else if (isChosen && isPartiallyCorrect) {
+                          optStyle =
+                            "border-amber-500 bg-amber-100/60 text-amber-900 dark:bg-amber-950/70 dark:text-amber-200 font-medium";
                         } else if (isChosen && !isRightAnswer) {
                           optStyle =
                             "border-rose-500 bg-rose-100/60 text-rose-900 dark:bg-rose-950/70 dark:text-rose-200 line-through";

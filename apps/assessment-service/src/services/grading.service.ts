@@ -14,7 +14,7 @@ export interface GradeResult {
   /** The calculated score for the response */
   score: number;
   /** Final status of the evaluated answer */
-  status: "correct" | "incorrect";
+  status: "correct" | "partially_correct" | "incorrect";
 }
 
 /**
@@ -23,13 +23,15 @@ export interface GradeResult {
  * Rules:
  * - Empty selection yields 0 points and 'incorrect' status.
  * - Duplicate learner selections are deduplicated via Set.
- * - Exact set match between selected options and correct options awards full points.
- * - Missing any correct option or choosing any extra/incorrect option yields 0 points.
+ * - Selecting ANY incorrect option yields 0 points and 'incorrect' status (prevents guessing all boxes).
+ * - Exact set match between selected options and correct options awards full points ('correct').
+ * - For multi-answer questions (`correctSet.size > 1`), selecting a non-empty strict subset of
+ *   correct options with 0 wrong options awards proportional points and 'partially_correct' status.
  *
  * @param selectedOptionIds - Array of option IDs selected by the learner
  * @param correctOptionIds - Array of correct option IDs from the answer key
  * @param points - Total maximum points assigned to this question item
- * @returns {GradeResult} Score and grading status ('correct' | 'incorrect')
+ * @returns {GradeResult} Score and grading status ('correct' | 'partially_correct' | 'incorrect')
  */
 export function gradeMcq(
   selectedOptionIds: string[],
@@ -39,12 +41,8 @@ export function gradeMcq(
   const selectedSet = new Set(selectedOptionIds);
   const correctSet = new Set(correctOptionIds);
 
-  // Defensive: an empty answer key must never award points for an empty selection.
-  if (correctSet.size === 0) {
-    return { score: 0, status: "incorrect" };
-  }
-
-  if (selectedSet.size !== correctSet.size) {
+  // Defensive: an empty answer key or empty selection never awards points.
+  if (correctSet.size === 0 || selectedSet.size === 0) {
     return { score: 0, status: "incorrect" };
   }
 
@@ -54,7 +52,13 @@ export function gradeMcq(
     }
   }
 
-  return { score: points, status: "correct" };
+  if (selectedSet.size === correctSet.size) {
+    return { score: points, status: "correct" };
+  }
+
+  // Strict subset of correct options with 0 wrong selections on a multi-answer MCQ
+  const partialScore = Math.round((selectedSet.size / correctSet.size) * points * 100) / 100;
+  return { score: partialScore, status: "partially_correct" };
 }
 
 /**

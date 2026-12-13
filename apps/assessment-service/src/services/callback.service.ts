@@ -9,21 +9,48 @@ import type { CodeSubmission } from "../schemas/assessment.types";
 import type { JudgeCallbackInput } from "../schemas/assessment.zod";
 import { attemptService, AttemptService } from "./attempt.service";
 import { computeProgrammingScore, type TestCaseSpec } from "./grading.service";
+import { precheckService, type PrecheckService } from "./precheck.service";
 
 export class CallbackService {
   constructor(
     private repo: AssessmentRepository = assessmentRepository,
-    private attempts: AttemptService = attemptService
+    private attempts: AttemptService = attemptService,
+    private prechecks: PrecheckService = precheckService
   ) {}
 
   /**
    * Processes an asynchronous grading callback from M6.
    * Ensures idempotency: duplicate callbacks for already-judged submissions are safely ignored.
+   * Note: Auth (`verifyJudgeCallbackToken` / `verifyInternalToken`) is always enforced by
+   * `internal.judge.routes.ts` BEFORE invoking this method.
    */
   async processJudgeCallback(
     payload: JudgeCallbackInput,
     options: { requireMatchingJudgeJob?: boolean } = {}
   ): Promise<{ submission: CodeSubmission; idempotent: boolean }> {
+    // Route ephemeral "Run Sample Tests" pre-check callbacks to the in-memory TTL store
+    // (never touches `code_submissions` or learner attempts).
+    if (this.prechecks.hasPrecheck(payload.submissionId)) {
+      const preRes = this.prechecks.handleCallback(payload);
+      return {
+        submission: {
+          id: preRes.id,
+          attemptId: "",
+          itemId: "",
+          language: "python",
+          sourceCode: "",
+          status: payload.status === "failed" ? "failed" : "judged",
+          judgeJobId: payload.judgeJobId ?? null,
+          finalStatus: null,
+          score: 0,
+          maxScore: 0,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        idempotent: preRes.idempotent,
+      };
+    }
+
     const submission = await this.repo.findCodeSubmissionById(payload.submissionId);
     if (!submission) {
       throw new ServiceError(

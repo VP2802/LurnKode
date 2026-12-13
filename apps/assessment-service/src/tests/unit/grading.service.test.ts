@@ -23,8 +23,9 @@ describe("gradeMcq", () => {
     expect(gradeMcq(["b", "a"], ["a", "b"], 10)).toEqual({ score: 10, status: "correct" });
   });
 
-  it("multiple: missing one is incorrect", () => {
-    expect(gradeMcq(["a"], ["a", "b"], 10)).toEqual({ score: 0, status: "incorrect" });
+  it("multiple: selecting a strict subset of correct options with no wrong options is partially_correct", () => {
+    expect(gradeMcq(["a"], ["a", "b"], 10)).toEqual({ score: 5, status: "partially_correct" });
+    expect(gradeMcq(["a"], ["a", "b"], 5)).toEqual({ score: 2.5, status: "partially_correct" });
   });
 
   it("multiple: extra wrong option is incorrect", () => {
