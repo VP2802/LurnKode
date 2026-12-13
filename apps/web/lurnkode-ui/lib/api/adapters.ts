@@ -64,6 +64,32 @@ export function adaptBackendCoursePrerequisite(
 }
 
 /**
+ * Safely parses `courses.prerequisites` from either PostgreSQL TEXT (comma/newline-separated)
+ * or an array of structured `BackendCoursePrerequisite` objects.
+ */
+export function adaptCoursePrerequisites(
+  raw: string | BackendCoursePrerequisite[] | null | undefined,
+  completedCourseIds?: Set<string>
+): CoursePrerequisite[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map((p) => adaptBackendCoursePrerequisite(p, completedCourseIds));
+  }
+  if (typeof raw === "string") {
+    return raw
+      .split(/[\n,;]+/)
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0)
+      .map((title, idx) => ({
+        id: `prereq-${idx}`,
+        title,
+        isCompleted: false,
+      }));
+  }
+  return [];
+}
+
+/**
  * Transforms Backend M2 course item into M5 Course view model
  */
 export function adaptBackendCourse(
@@ -98,9 +124,7 @@ export function adaptBackendCourse(
     progress,
     categoryId: bCourse.categoryId ?? null,
     category: bCourse.categoryName ?? "Uncategorized",
-    prerequisites: bCourse.prerequisites?.map((p) =>
-      adaptBackendCoursePrerequisite(p)
-    ),
+    prerequisites: adaptCoursePrerequisites(bCourse.prerequisites),
     createdAt: bCourse.createdAt,
   };
 }
@@ -212,8 +236,9 @@ export function adaptBackendCourseDetail(
     overallProgress,
     categoryId: detail.categoryId ?? null,
     category: detail.categoryName ?? "Uncategorized",
-    prerequisites: detail.prerequisites?.map((p) =>
-      adaptBackendCoursePrerequisite(p, completedCourseIds)
+    prerequisites: adaptCoursePrerequisites(
+      detail.prerequisites,
+      completedCourseIds
     ),
     createdAt: detail.createdAt,
     chapters,

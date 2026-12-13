@@ -59,6 +59,7 @@
 | `E2E-INS-01` | M2/M5 | Instructor | Upload ảnh bìa khóa học (`<= 1 MB`) & Reset về mặc định | Upload ảnh PNG `400×225` trong Studio → Save → bấm `Reset to Default` | Ảnh mới lưu và hiển thị trên Studio/Catalog; bấm Reset trả về ảnh mặc định theo category | Upload lưu thành công, thẻ khóa học render `<img>` mới; bấm Reset quay về ảnh mặc định mượt mà | **PASS** |
 | `E2E-INS-02` | M2/M5 | Instructor | Kiểm tra biên ảnh bìa (`> 1 MB` / sai định dạng MIME) | Gửi payload ảnh vượt `1 MB` và payload `data:text/html;base64,...` | Backend từ chối bằng HTTP `400`, không lưu dữ liệu rác | Cả hai trường hợp đều trả HTTP `400` | **PASS** |
 | `E2E-INS-03` | M3/M5 | Instructor | Xem Gradebook thật từ PostgreSQL (`Submissions`) | Mở `/studio/courses/[courseId]/quizzes` → bấm `Submissions (1)` | Mở dialog `Assessment Gradebook & Attempt History` 100% tiếng Anh, gắn nhãn `Live M3`, hiển thị attempt thật | Hiển thị đúng attempt thật từ PostgreSQL, 100% tiếng Anh, có badge `Live M3` | **PASS** |
+| `E2E-PREREQ-01` | M2/M5 | Instructor & Learner | Môn tiên quyết khuyến nghị (Soft Advisory Prerequisites — Zero DB Migration) | Instructor nhập `"Algorithms & Data Structures Mastery"` vào `#course-prerequisites` trong `CourseBuilderDialog`; Learner xem thẻ Catalog, banner chi tiết khóa học và bấm `Enroll Now` | Lưu vào cột `courses.prerequisites` (`TEXT`), hiển thị badge cắt gọn (`truncate`) trên `CourseCard`, hiện 1 banner khuyến nghị trung tính (*"Recommended before enrolling"*) và modal xác nhận `Cancel` / `Continue & Enroll` (không chặn enroll) | Adapter `adaptCoursePrerequisites` + `CourseCard` + `CourseDetailContent` được kiểm chứng qua `tsc --noEmit`, `eslint` (0 errors) và unit test (`40/40 PASS`) | **PASS** |
 | `E2E-ADM-01` | M2/M5 | Admin | Quyền truy cập `/admin/*` và `/studio/*` | Đăng nhập `admin2@lurnkode.test`, lần lượt mở `/admin`, `/admin/reports`, `/admin/categories`, `/studio/courses`, `/studio/courses/.../quizzes` | Truy cập thông suốt cả khu vực Admin lẫn Studio (xem/sửa khóa học, xem Submissions) | Mở được toàn bộ 5 trang (9 reports, 6 categories, 20 courses, Edit modal và Live M3 Submissions hoạt động đầy đủ) | **PASS** |
 | `E2E-ADM-02` | M2/M5 | Admin | Xóa Category đang có khóa học gắn vào | `DELETE` category `Algorithms & DSA` đang có khóa học tham chiếu | Xử lý êm qua `ON DELETE SET NULL`, không văng lỗi `500 Foreign Key` | Trả HTTP `204`, khóa học liên quan không bị crash | **PASS** |
 
@@ -71,7 +72,7 @@
 | `INT-EDGE-01` | M2 API | System | Kiểm tra biên Pagination (`?page=0`, `?page=999`) | Gửi `GET /api/v1/courses?page=0` và `?page=999` | `?page=0` bị chặn validation sạch (không `500`); `?page=999` trả `200` với mảng rỗng | `?page=0` trả `422` (TypeBox validation); `?page=999` trả `200` (`0 rows`) | **PASS** |
 | `INT-UNIT-01` | M1/M2 | CI / Dev | Unit Tests & Typecheck `apps/api` | `tsc --noEmit` và `bun test tests/unit/` | 0 lỗi TypeScript, 100% unit tests PASS | `0 TS errors`; **202/202 PASS** (`373 expects`, `4.49s`) | **PASS** |
 | `INT-UNIT-02` | M3 | CI / Dev | Unit + DB Integration Tests & Typecheck `apps/assessment-service` | `tsc --noEmit`, `bun test`, và `TEST_DATABASE_URL=... bun run test:db` | 0 lỗi TypeScript, 100% unit & PostgreSQL integration tests PASS | `0 TS errors`; **77/77 PASS** (`9 skip` env-gated, bao gồm `PrecheckService` & `partially_correct`) + **4/4 DB Integration PASS** (`45 expects`) = **81/81 PASS** | **PASS** |
-| `INT-UNIT-03` | M5 UI | CI / Dev | Unit Tests, Typecheck & ESLint `apps/web/lurnkode-ui` | `tsc --noEmit`, `bun run lint`, `bun test` | 0 lỗi TypeScript, 0 lỗi ESLint, 100% tests PASS | `0 TS errors`; `0 ESLint errors` (9 warnings); **38/38 PASS** (`141 expects`, bao gồm `Run Sample Tests` & `Partially Correct`) | **PASS** |
+| `INT-UNIT-03` | M5 UI | CI / Dev | Unit Tests, Typecheck & ESLint `apps/web/lurnkode-ui` | `tsc --noEmit`, `bun run lint`, `bun test` | 0 lỗi TypeScript, 0 lỗi ESLint, 100% tests PASS | `0 TS errors`; `0 ESLint errors` (7 warnings); **40/40 PASS** (`151 expects`, bao gồm `Run Sample Tests`, `Partially Correct`, `adaptCoursePrerequisites` & `CourseCard` prerequisite badge) | **PASS** |
 | `INT-UNIT-04` | M6 & M4 | CI / Dev | Unit Tests & Typecheck `m6-judge` + Typecheck `apps/rag-service` | `tsc --noEmit` & `bun test tests/unit/` (`m6-judge`); `bun run typecheck` (`rag-service`) | 0 lỗi TypeScript, 100% unit tests PASS | `m6-judge`: `0 TS errors`, **101/101 PASS** (`185 expects`, `1.25s`); `rag-service`: `0 TS errors` | **PASS** |
 
 ### 2.3 Phần 3: Kiểm thử bảo mật cơ bản (Security & Authorization)
@@ -127,10 +128,10 @@ Không còn lỗi `Critical`, `Major`, hay `Minor / UX` nào mở sau vòng sử
 
 | Hạng mục kiểm thử | Tổng số | Pass | Fail | Ghi chú |
 |---|---:|---:|---:|---|
-| **Automated Unit & DB Integration Tests** (`apps/api`, `assessment-service`, `lurnkode-ui`, `m6-judge`) | **422** | **422** | **0** | **100% PASS** (`202` M1/M2 + `77` M3 unit + `4` M3 PG integration + `38` M5 UI + `101` M6 Judge; 9 test env-gated skip mặc định khi không gắn cờ) |
-| **Static Analysis (TypeScript `tsc --noEmit` & ESLint)** | **6** | **6** | **0** | **0 TypeScript errors** trên cả 5 package; **0 ESLint errors** (9 warning không chặn build) |
+| **Automated Unit & DB Integration Tests** (`apps/api`, `assessment-service`, `lurnkode-ui`, `m6-judge`) | **424** | **424** | **0** | **100% PASS** (`202` M1/M2 + `77` M3 unit + `4` M3 PG integration + `40` M5 UI + `101` M6 Judge; 9 test env-gated skip mặc định khi không gắn cờ) |
+| **Static Analysis (TypeScript `tsc --noEmit` & ESLint)** | **6** | **6** | **0** | **0 TypeScript errors** trên cả 5 package; **0 ESLint errors** (7 warning không chặn build) |
 | **API Integration, Edge Cases & Security Regression** | **15** | **15** | **0** | **100% PASS** trên Docker local (`localhost:8000`, `:4003`, `:4004`) |
-| **Browser E2E & UI/UX Audit (3 Vai trò — Chrome)** | **19** | **19** | **0** | **100% PASS** (bao gồm responsive mobile `390×844` drawer và `Resume Quiz` sau F5); `0 console.error`, `0 pageerror`, `0` lỗi `5xx` |
+| **Browser E2E & UI/UX Audit (3 Vai trò — Chrome)** | **20** | **20** | **0** | **100% PASS** (bao gồm responsive mobile `390×844` drawer, `Resume Quiz` sau F5, và Soft Advisory Prerequisites); `0 console.error`, `0 pageerror`, `0` lỗi `5xx` |
 
 ### 4.2 Bảng chỉ số Hiệu năng & Tài nguyên (Tách biệt theo Môi trường)
 
@@ -155,7 +156,7 @@ Không còn lỗi `Critical`, `Major`, hay `Minor / UX` nào mở sau vòng sử
 ### 4.3 Kết luận & Các giới hạn / rủi ro cần lưu ý khi đưa lên Render Free Tier
 
 1. **Mức độ sẵn sàng hiện tại:**
-   - Trên môi trường Docker cục bộ và container giả lập Render Free, toàn bộ 419/419 bài kiểm thử tự động, kiểm thử tĩnh (TypeScript/ESLint), luồng nghiệp vụ 3 vai trò (Learner, Instructor, Admin) và các kịch bản bảo mật cơ bản trong phạm vi kiểm thử (RBAC, IDOR khóa học/quiz, chống rò rỉ đáp án/hidden testcase, cô lập `os.environ`, XSS/SQLi/Prompt Injection cơ bản) đều đạt yêu cầu.
+   - Trên môi trường Docker cục bộ và container giả lập Render Free, toàn bộ **424/424** bài kiểm thử tự động, kiểm thử tĩnh (TypeScript/ESLint), luồng nghiệp vụ 3 vai trò (Learner, Instructor, Admin) và các kịch bản bảo mật cơ bản trong phạm vi kiểm thử (RBAC, IDOR khóa học/quiz, chống rò rỉ đáp án/hidden testcase, cô lập `os.environ`, XSS/SQLi/Prompt Injection cơ bản) đều đạt yêu cầu.
    - Không tuyên bố hệ thống "miễn nhiễm mọi lỗ hổng bảo mật" ngoài phạm vi các ca kiểm thử đã thực hiện ở Mục 2.3 (ví dụ: chưa thực hiện pentest chuyên sâu, DDoS load-test mạng công cộng, hay audit CSRF đa tên miền ngoài môi trường deploy thật).
 
 2. **Các giới hạn & rủi ro thực tế trên Render Free Tier cần lưu ý trước Phần 5 (Post-Deploy Smoke Test):**

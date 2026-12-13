@@ -94,7 +94,7 @@ export interface BackendCourse {
   status: CourseStatus;
   categoryId?: string | null;
   categoryName?: string | null;
-  prerequisites?: BackendCoursePrerequisite[];
+  prerequisites?: string | BackendCoursePrerequisite[] | null;
   createdAt: string;
   instructorName?: string | null;
   instructor?: {

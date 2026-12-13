@@ -121,6 +121,7 @@ async function main() {
       category: string;
       title: string;
       description: string;
+      prerequisites?: string | null;
       status: "published" | "draft";
     }> = [
       {
@@ -148,6 +149,7 @@ async function main() {
         title: "Systems Programming in C++20",
         description:
           "Build high-performance software with RAII, smart pointers, lock-free concurrency, and modern C++20 templates.",
+        prerequisites: "Algorithms & Data Structures Mastery",
         status: "published",
       },
       {
@@ -220,6 +222,7 @@ async function main() {
         category: "Cloud & DevOps",
         title: "Distributed Queues with Redis & BullMQ",
         description: "Idempotent job processing, transactional outbox patterns, retries, and exponential backoff.",
+        prerequisites: "Database Internals & PostgreSQL",
         status: "published",
       },
       {
@@ -228,6 +231,7 @@ async function main() {
         category: "Algorithms & DSA",
         title: "Dynamic Programming Patterns",
         description: "Knapsack, LIS, interval DP, bitmask DP, and state space compression techniques.",
+        prerequisites: "Algorithms & Data Structures Mastery",
         status: "published",
       },
       {
@@ -275,14 +279,16 @@ async function main() {
 
     for (const c of courseSpecs) {
       const catId = catMap.get(c.category) ?? null;
+      const prereqs = c.prerequisites ?? null;
       await sql`
-        INSERT INTO courses (id, instructor_id, category_id, title, description, status)
-        VALUES (${c.id}, ${c.instructorId}, ${catId}, ${c.title}, ${c.description}, ${c.status})
+        INSERT INTO courses (id, instructor_id, category_id, title, description, prerequisites, status)
+        VALUES (${c.id}, ${c.instructorId}, ${catId}, ${c.title}, ${c.description}, ${prereqs}, ${c.status})
         ON CONFLICT (id) DO UPDATE SET
           instructor_id = EXCLUDED.instructor_id,
           category_id = EXCLUDED.category_id,
           title = EXCLUDED.title,
           description = EXCLUDED.description,
+          prerequisites = EXCLUDED.prerequisites,
           status = EXCLUDED.status
       `;
     }

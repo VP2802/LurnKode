@@ -76,6 +76,7 @@ function CourseBuilderModalContent({
   const [thumbnailError, setThumbnailError] = useState<string | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [categoryId, setCategoryId] = useState<string>("");
+  const [prerequisitesText, setPrerequisitesText] = useState<string>("");
   const [categories, setCategories] = useState<BackendCategory[]>([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
@@ -135,6 +136,13 @@ function CourseBuilderModalContent({
         setDescription(detail.description || "");
         setThumbnailUrl(detail.thumbnailUrl ?? null);
         setCategoryId(detail.categoryId ?? "");
+        setPrerequisitesText(
+          typeof detail.prerequisites === "string"
+            ? detail.prerequisites
+            : Array.isArray(detail.prerequisites)
+              ? detail.prerequisites.map((p) => p.title).join(", ")
+              : "",
+        );
         if (detail.status === "published") setStatus("published");
         if (detail.chapters && detail.chapters.length > 0) {
           const loadedChapters = detail.chapters.map((ch) => ({
@@ -393,6 +401,7 @@ function CourseBuilderModalContent({
           title: title.trim(),
           description: description.trim(),
           categoryId: categoryId || undefined,
+          prerequisites: prerequisitesText.trim() || undefined,
           thumbnailUrl: thumbnailUrl ?? null,
         });
         if (newCourse?.id) {
@@ -409,6 +418,7 @@ function CourseBuilderModalContent({
           description: description.trim(),
           status: finalStatus === "published" ? "published" : "draft",
           categoryId: categoryId || null,
+          prerequisites: prerequisitesText.trim() || null,
           thumbnailUrl: thumbnailUrl ?? null,
         });
       }
@@ -683,6 +693,26 @@ function CourseBuilderModalContent({
                     Uncategorized.
                   </p>
                 ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="course-prerequisites"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  Recommended Prerequisites (Optional)
+                </label>
+                <input
+                  id="course-prerequisites"
+                  type="text"
+                  value={prerequisitesText}
+                  onChange={(e) => setPrerequisitesText(e.target.value)}
+                  placeholder="e.g. Algorithms & Data Structures Mastery, Python Basics"
+                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Separate multiple courses with commas. Shown as a soft recommendation before enrolling — does not block enrollment.
+                </p>
               </div>
 
               <div className="space-y-2">

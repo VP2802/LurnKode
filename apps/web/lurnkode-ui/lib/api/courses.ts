@@ -43,6 +43,7 @@ export const coursesApi = {
     title: string;
     description?: string;
     categoryId?: string;
+    prerequisites?: string;
     thumbnailUrl?: string | null;
   }): Promise<BackendCourse> {
     return apiClient<BackendCourse>("/api/v1/courses", {
@@ -61,6 +62,7 @@ export const coursesApi = {
       description?: string;
       status?: "draft" | "published";
       categoryId?: string | null;
+      prerequisites?: string | null;
       thumbnailUrl?: string | null;
     }
   ): Promise<BackendCourse> {

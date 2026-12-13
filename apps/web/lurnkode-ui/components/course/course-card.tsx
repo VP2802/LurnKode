@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, PlayCircle, BookOpen, LogOut } from "lucide-react";
+import { CheckCircle2, PlayCircle, BookOpen, LogOut, Sparkles } from "lucide-react";
 import { Course } from "@/types/course";
 import { Button } from "@/components/ui/button";
 import { CourseCoverImage } from "./course-cover-image";
@@ -74,6 +74,18 @@ export function CourseCard({ course, onEnroll, onResume, onLeave }: CourseCardPr
           <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
             {course.description}
           </p>
+
+          {course.prerequisites && course.prerequisites.length > 0 && (
+            <div
+              className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md border border-amber-200/80 bg-amber-50/70 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
+              title={`Recommended: ${course.prerequisites.map((p) => p.title).join(", ")}`}
+            >
+              <Sparkles className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span className="truncate">
+                Recommended: {course.prerequisites.map((p) => p.title).join(", ")}
+              </span>
+            </div>
+          )}
 
           {/* Progress bar if in progress or completed */}
           {(isEnrolled || isCompleted) && (

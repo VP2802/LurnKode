@@ -7,6 +7,7 @@ import {
   adaptBackendLessonQuiz,
   adaptBackendRagCitation,
   adaptBackendRagMessage,
+  adaptCoursePrerequisites,
   adaptSendRagMessageResponse,
 } from "./adapters";
 import type {
@@ -251,5 +252,33 @@ describe("api/adapters", () => {
     expect(response.userMessage?.role).toBe("user");
     expect(response.assistantMessage.status).toBe("answered");
     expect(response.assistantMessage.citations).toHaveLength(1);
+  });
+
+  it("parses courses.prerequisites safely from PostgreSQL TEXT, null, or structured array", () => {
+    expect(adaptCoursePrerequisites(null)).toEqual([]);
+    expect(adaptCoursePrerequisites("")).toEqual([]);
+    expect(adaptCoursePrerequisites("   ")).toEqual([]);
+
+    const fromText = adaptCoursePrerequisites(
+      "Algorithms & Data Structures Mastery, Database Internals & PostgreSQL\nLinear Algebra"
+    );
+    expect(fromText).toEqual([
+      { id: "prereq-0", title: "Algorithms & Data Structures Mastery", isCompleted: false },
+      { id: "prereq-1", title: "Database Internals & PostgreSQL", isCompleted: false },
+      { id: "prereq-2", title: "Linear Algebra", isCompleted: false },
+    ]);
+
+    const fromArray = adaptCoursePrerequisites(
+      [{ id: "p-1", prerequisiteCourseId: "c-100", title: "Intro to Programming" }],
+      new Set(["c-100"])
+    );
+    expect(fromArray).toEqual([
+      {
+        id: "c-100",
+        title: "Intro to Programming",
+        description: undefined,
+        isCompleted: true,
+      },
+    ]);
   });
 });

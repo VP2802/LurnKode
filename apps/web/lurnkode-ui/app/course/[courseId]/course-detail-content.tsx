@@ -14,7 +14,7 @@ import {
   coursesApi,
   enrollmentsApi,
   adaptBackendCourseDetail,
-  adaptBackendCoursePrerequisite,
+  adaptCoursePrerequisites,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -25,10 +25,12 @@ import {
   X,
   Loader2,
   AlertTriangle,
-  Lock,
   ExternalLink,
   Flag,
 } from "lucide-react";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface PrerequisiteErrorState {
   message: string;
@@ -107,6 +109,7 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
   );
   const [prerequisiteError, setPrerequisiteError] =
     useState<PrerequisiteErrorState | null>(null);
+  const [showPrereqConfirm, setShowPrereqConfirm] = useState(false);
   const [isLoadingEnrollment, setIsLoadingEnrollment] = useState(false);
 
   const [isLeaveDialogOpen, setIsLeaveDialogOpen] = useState(false);
@@ -154,12 +157,10 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
               })),
             }));
             setChapters(unlockedChapters);
-            const mergedPrereqs = rawDetail.prerequisites ?? [];
-            if (mergedPrereqs.length > 0) {
-              setPrerequisites(
-                mergedPrereqs.map((p) => adaptBackendCoursePrerequisite(p))
-              );
-            }
+            const parsedPrereqs = adaptCoursePrerequisites(
+              rawDetail.prerequisites
+            );
+            setPrerequisites(parsedPrereqs);
           }
         } catch {
           // Fallback to static
@@ -173,7 +174,6 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
           enrollmentsApi.getMyEnrollments(),
           coursesApi.getById(course.id).catch(() => null),
         ]);
-        const rawPrereqs: NonNullable<typeof rawDetail>["prerequisites"] = [];
 
         if (!isMounted) return;
 
@@ -187,16 +187,9 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
           (e) => e.courseId === course.id || e.courseId === course.id.replace("c-", "")
         );
 
-        const sourcePrereqs =
-          rawDetail?.prerequisites && rawDetail.prerequisites.length > 0
-            ? rawDetail.prerequisites
-            : rawPrereqs;
-
-        if (sourcePrereqs.length > 0) {
+        if (rawDetail) {
           setPrerequisites(
-            sourcePrereqs.map((p) =>
-              adaptBackendCoursePrerequisite(p, completedCourseIds)
-            )
+            adaptCoursePrerequisites(rawDetail.prerequisites, completedCourseIds)
           );
         }
 
@@ -252,7 +245,7 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
     router.push(`/learn/${course.id}/${lesson.id}`);
   };
 
-  const handleEnroll = async () => {
+  const handleEnroll = async (bypassAdvisory = false) => {
     if (!isAuthenticated) {
       router.push(`/auth/login?redirect=/course/${course.id}`);
       return;
@@ -263,6 +256,14 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
       setTimeout(() => setNotification(null), 4000);
       return;
     }
+
+    const uncompletedPrereqs = prerequisites.filter((p) => !p.isCompleted);
+    if (!bypassAdvisory && uncompletedPrereqs.length > 0) {
+      setShowPrereqConfirm(true);
+      return;
+    }
+
+    setShowPrereqConfirm(false);
 
     try {
       setIsLoadingEnrollment(true);
@@ -485,7 +486,7 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
                 type="button"
                 size="sm"
                 disabled={isLoadingEnrollment}
-                onClick={handleEnroll}
+                onClick={() => void handleEnroll()}
                 className="gap-1.5 text-xs font-semibold shadow-xs bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {isLoadingEnrollment ? (
@@ -523,27 +524,25 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
             </div>
           </div>
         </div>
-        {/* Prerequisites Section */}
+        {/* Recommended Prerequisites Advisory Banner (Non-blocking) */}
         {prerequisites.length > 0 && (
-          <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
-            <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="rounded-xl border border-amber-500/30 bg-amber-50/70 p-4 shadow-2xs dark:border-amber-500/25 dark:bg-amber-950/25">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Lock className="size-4 text-primary" />
+                <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" />
                 <h2 className="text-sm font-semibold text-foreground">
-                  Prerequisite Courses
+                  Recommended Prerequisites
                 </h2>
               </div>
               <span className="text-xs text-muted-foreground">
-                Complete {prerequisites.length === 1 ? "this course" : "these courses"} before enrolling
+                Recommended before enrolling — you can still enroll anytime
               </span>
             </div>
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {prerequisites.map((prereq) => (
-                <li key={prereq.id}>
-                  <Link
-                    href={`/course/${prereq.id}`}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/70 px-3 py-2.5 text-xs transition-colors hover:border-primary/50 hover:bg-muted/40"
-                  >
+              {prerequisites.map((prereq) => {
+                const isCourseUuid = UUID_REGEX.test(prereq.id);
+                const content = (
+                  <>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium text-foreground">
                         {prereq.title}
@@ -562,14 +561,33 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                          Required
+                          Recommended
                         </span>
                       )}
-                      <ExternalLink className="size-3.5 text-muted-foreground" />
+                      {isCourseUuid && (
+                        <ExternalLink className="size-3.5 text-muted-foreground" />
+                      )}
                     </div>
-                  </Link>
-                </li>
-              ))}
+                  </>
+                );
+
+                return (
+                  <li key={prereq.id}>
+                    {isCourseUuid ? (
+                      <Link
+                        href={`/course/${prereq.id}`}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/80 px-3 py-2.5 text-xs transition-colors hover:border-primary/50 hover:bg-muted/40"
+                      >
+                        {content}
+                      </Link>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/80 px-3 py-2.5 text-xs">
+                        {content}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}
@@ -586,57 +604,70 @@ export function CourseDetailContent({ course }: CourseDetailContentProps) {
             defaultExpanded={!chapter.isLocked}
           />
         ))}
-        {/* Prerequisites Section */}
-        {prerequisites.length > 0 && (
-          <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Lock className="size-4 text-primary" />
-                <h2 className="text-sm font-semibold text-foreground">
-                  Prerequisite Courses
-                </h2>
-              </div>
-              <span className="text-xs text-muted-foreground">
-                Complete {prerequisites.length === 1 ? "this course" : "these courses"} before enrolling
-              </span>
-            </div>
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {prerequisites.map((prereq) => (
-                <li key={prereq.id}>
-                  <Link
-                    href={`/course/${prereq.id}`}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/70 px-3 py-2.5 text-xs transition-colors hover:border-primary/50 hover:bg-muted/40"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-foreground">
-                        {prereq.title}
-                      </p>
-                      {prereq.description && (
-                        <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">
-                          {prereq.description}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {prereq.isCompleted ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                          <CheckCircle2 className="size-3" />
-                          Completed
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                          Required
-                        </span>
-                      )}
-                      <ExternalLink className="size-3.5 text-muted-foreground" />
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </section>
+
+      {/* Recommended Prerequisites Confirmation Modal (Non-blocking) */}
+      {showPrereqConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="prereq-confirm-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+        >
+          <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="size-5" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-2">
+                <h3
+                  id="prereq-confirm-title"
+                  className="text-base font-semibold text-foreground"
+                >
+                  Recommended Prerequisites
+                </h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  This course recommends prior familiarity with the following
+                  topic(s) before enrolling. You can still enroll and learn at
+                  your own pace:
+                </p>
+                <ul className="space-y-1.5 rounded-lg border border-amber-500/25 bg-amber-50/60 px-3 py-2.5 text-xs font-medium text-foreground dark:bg-amber-950/30">
+                  {prerequisites
+                    .filter((p) => !p.isCompleted)
+                    .map((prereq) => (
+                      <li key={prereq.id} className="flex items-center gap-2">
+                        <BookOpen className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span className="truncate">{prereq.title}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPrereqConfirm(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={isLoadingEnrollment}
+                onClick={() => void handleEnroll(true)}
+                className="gap-1.5"
+              >
+                {isLoadingEnrollment && (
+                  <Loader2 className="size-3.5 animate-spin" />
+                )}
+                <span>Continue &amp; Enroll</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Leave Course Confirmation Dialog */}
       <LeaveCourseDialog

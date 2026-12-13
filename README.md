@@ -173,7 +173,7 @@ cd ../../m6-judge && bun run typecheck && bun test tests/unit --coverage
 | **M2**   | Full-Flow Integration (`m2.test.ts`) | **14 / 14 PASS**    | Categories, prerequisites, sequential unlock, monotonic progress, discussions, reports, admin stats                 |
 | **M3**   | Unit & PostgreSQL DB Integration     | **81 / 81 PASS**    | 77 unit (`PrecheckService`, `partially_correct`, timers) + 4 real PostgreSQL Drizzle tests                          |
 | **M4**   | Unit & Regression (29 files) + Eval  | **106 / 106 PASS**  | **Mixed Tutor v2** (40 English cases): `Hit@5 = 24/24`, `MRR@5 = 0.951`, `16/16` OOS refusals (0 citations)         |
-| **M5**   | UI Unit + Playwright E2E             | **38 / 38 + 5 E2E** | `0` TS errors, `0` ESLint errors, `next build` 17/17 routes, `Resume Quiz` & `Run Sample Tests`                     |
+| **M5**   | UI Unit + Playwright E2E             | **40 / 40 + 5 E2E** | `0` TS errors, `0` ESLint errors, `next build` 17/17 routes, `Resume Quiz`, `Run Sample Tests` & soft-advisory prerequisites |
 | **M6**   | Judge Unit + Cross-Module E2E        | **101 / 101 + E2E** | 100% Python/C++ verdict agreement; Render Free stress test (`0.1 vCPU / 512 MiB`): 10/10 jobs, `147.2 MiB` peak RAM |
 | **Prod** | Live Render Smoke Test               | **5/5 Services OK** | Warm latency `208–236 ms`, full M1–M6 end-to-end verified on `lurnkode-ui.onrender.com` with `0` console/5xx errors |
 
