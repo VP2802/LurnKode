@@ -1,357 +1,148 @@
-# Hướng Dẫn Dành Cho Nhà Phát Triển (Developer Guide) — LurnKode Platform
+# Developer Guide — LurnKode Platform
 
-Chào mừng bạn đến với dự án **LurnKode**! Tài liệu này cung cấp toàn bộ hướng dẫn cần thiết giúp các nhà phát triển (Developers) thiết lập môi trường, nắm bắt kiến trúc phân hệ, tuân thủ các quy chuẩn lập trình và thực thi kiểm thử tích hợp trên toàn hệ thống.
-
----
-
-## 📑 Mục lục
-
-1. [Tổng quan Hệ thống & Phân hệ (Architecture & Modules)](#1-tổng-quan-hệ-thống--phân-hệ)
-2. [Cấu trúc Thư mục Monorepo](#2-cấu-trúc-thư-mục-monorepo)
-3. [Môi trường Yêu cầu & Cài đặt (Prerequisites)](#3-môi-trường-yêu-cầu--cài-đặt)
-4. [Cấu hình Biến Môi trường (Environment Variables)](#4-cấu-hình-biến-môi-trường)
-5. [Hướng dẫn Khởi chạy Ứng dụng (Running the Project)](#5-hướng-dẫn-khởi-chạy-ứng-dụng)
-   - [Cách 1: Khởi chạy toàn bộ với Docker Compose (Khuyên dùng)](#cách-1-khởi-chạy-toàn-bộ-với-docker-compose)
-   - [Cách 2: Khởi chạy phục vụ phát triển (Local Hybrid Mode)](#cách-2-khởi-chạy-phục-vụ-phát-triển-local-hybrid-mode)
-6. [Các Ràng buộc Nghiệp vụ Cốt lõi (Core Business Constraints)](#6-các-ràng-buộc-nghiệp-vụ-cốt-lõi)
-7. [Chuẩn Giao tiếp & Quy ước API (API Conventions)](#7-chuẩn-giao-tiếp--quy-ước-api)
-8. [Quy trình Kiểm thử & QA (Testing & Quality Assurance)](#8-quy-trình-kiểm-thử--qa)
-9. [Quy trình Git & Đóng góp Code (Git Workflow & Contribution)](#9-quy-trình-git--đóng-góp-code)
-10. [Xử lý Sự cố Thường gặp (Troubleshooting FAQ)](#10-xử-lý-sự-cố-thường-gặp)
+Welcome to **LurnKode** (CO3103 · Semester 261 · HCMUT). This guide explains how to set up the monorepo locally, understand the M1–M6 service boundaries, run database migrations and demo seeds, and execute all automated verification suites.
 
 ---
 
-## 1. Tổng quan Hệ thống & Phân hệ
+## 1. Architecture & Module Responsibilities
 
-LurnKode là nền tảng quản lý học tập lập trình tích hợp AI Tutor dựa trên học liệu thực tế (RAG) và hệ thống chấm điểm tự động (Judge Sandbox).
+LurnKode is organized as a TypeScript/Bun monorepo with six functional modules running across five services:
 
-```
-                        +----------------------------+
-                        |      Next.js Web (M5)      |
-                        |   Port 3000 (Host: 3001)   |
-                        +--------------+-------------+
-                                       |
-                           REST API    | CORS + RS256 JWT
-                                       v
-                        +----------------------------+
-                        |      Backend API (M1/M2)   |
-                        |   Port 8000 (Bun/Elysia)   |
-                        +-------+-------------+------+
-                                |             |
-              +-----------------+             +------------------+
-              |                                                  |
-              v                                                  v
-+-----------------------------+                    +-----------------------------+
-|    PostgreSQL 16 + pgvector  |                    |      Redis 7 (Cache/Queue)  |
-|         Port 5432           |                    |          Port 6379          |
-+--------------+--------------+                    +--------------+--------------+
-               ^                                                  ^
-               | Vector context                                   | Job queue
-+--------------+--------------+                    +--------------+--------------+
-|       RAG Service (M4)      |                    |    Judge Worker (M3/M6)     |
-|   /internal/rag-materials   |                    |       Docker Sandbox        |
-+-----------------------------+                    +-----------------------------+
-```
-
-### Phân công trách nhiệm các Phân hệ (Modules):
-- **M1 — Auth & Identity Service**: Quản lý tài khoản, mật khẩu (Argon2id), RBAC (`Learner`, `Instructor`, `Admin`), cấp phát token RS256 JWT và endpoint công khai JWKS (`/.well-known/jwks.json`).
-- **M2 — Learning Management**: Quản lý khóa học (Courses, Chapters, Lessons, Materials), tiến độ học tuần tự (Sequential Learning), hỏi đáp thảo luận (Discussions) và thông báo (Notifications).
-- **M3 / M6 — Assessment & Code Judge**: Quản lý câu hỏi MCQ & lập trình, hàng đợi chấm bài qua Redis, thực thi code học viên cách ly an toàn bên trong Docker Sandbox.
-- **M4 — RAG AI Tutor**: Trích xuất học liệu từ M2 qua API nội bộ bảo mật (`/internal/rag-materials`), lưu trữ vector embedding trên `pgvector`, trả lời câu hỏi kèm trích dẫn (citation) chính xác.
-- **M5 — Frontend Web UI**: Ứng dụng Next.js 16 (App Router), cung cấp giao diện Catalog khóa học, phòng học tương tác (Player), Studio tạo khóa học dành cho Giảng viên và Auth context.
+| Module | Directory | Port (Local) | Responsibilities |
+|---|---|---|---|
+| **M1 — Auth & Gateway** | `apps/api/` | `:8000` | RS256 JWT issuer (`/.well-known/jwks.json`), Argon2id hashing, `HttpOnly` refresh rotation, 3-role RBAC, anti-spoofing gateway proxy (`/api/v1/assessments/*`, `/api/v1/rag/*`), and M1-06 integrity events. |
+| **M2 — LMS Core** | `apps/api/` *(co-located with M1)* | `:8000` | Categories, courses, prerequisites, chapters, lessons, materials, enrollments, sequential progress (`nextLessonId`), threaded discussions, notifications, `content_reports`, and admin statistics. |
+| **M3 — Assessment** | `apps/assessment-service/` | `:4003` | Question bank, MCQ/programming assessments, `Run Sample Tests` pre-checks (`PrecheckService`), timed attempts, three-tier grading (`Correct` / `Partially Correct` / `Incorrect`), manual assignments, and Live Gradebook. |
+| **M4 — AI Tutor (RAG)** | `apps/rag-service/` | `:4004` | Markdown ingestion (`is_rag_source=true`), source versioning, `gemini-embedding-2` (768-dim) + `pgvector` cosine retrieval with code-identifier reranking, `gemini-3.5-flash-lite` grounded answers, citation validation, and OOS refusal. |
+| **M5 — Web UI** | `apps/web/lurnkode-ui/` | `:3001` | Next.js 16 (App Router) + Tailwind CSS v4 frontend for Learner, Instructor Studio, and Admin Console via same-origin BFF proxy (`/api/backend/[...path]`). |
+| **M6 — Code Judge** | `m6-judge/` | `:4000` | Transactional outbox (`judge_outbox`), Redis/BullMQ queue, isolated Python 3 / C++20 execution (Docker `--network none` or `prlimit` subprocess), signed callbacks to M3, and integrity events to M1. |
 
 ---
 
-## 2. Cấu trúc Thư mục Monorepo
+## 2. Prerequisites
 
-```
-lurnkode/
-├── apps/
-│   ├── api/                      # Backend Service (M1 & M2)
-│   │   ├── src/
-│   │   │   ├── config/           # Cấu hình biến môi trường, key RS256, DB, Redis
-│   │   │   ├── db/               # Schema Drizzle ORM & migrations
-│   │   │   ├── routes/           # Routes phân hệ: auth, courses, lessons, discussions...
-│   │   │   ├── services/         # Nghiệp vụ core: auth, learning, notification...
-│   │   │   └── index.ts          # Server entrypoint
-│   │   ├── Dockerfile            # Container build cho backend
-│   │   └── package.json
-│   ├── web/lurnkode-ui/          # Frontend Web Application (M5)
-│   │   ├── app/                  # Next.js App Router (catalog, course, studio, auth)
-│   │   ├── components/           # UI Components (shadcn, player, studio builder...)
-│   │   ├── lib/                  # API client, token helpers, state store
-│   │   ├── Dockerfile            # Multi-stage container build (Node.js runner)
-│   │   └── package.json
-│   └── rag-service/              # Phân hệ AI RAG (M4)
-├── docs/                         # Tài liệu thiết kế & đặc tả kiến trúc
-├── scripts/
-│   └── test-production-integration.ts  # Bộ kiểm thử tích hợp tự động (28 E2E scenarios)
-├── docker-compose.yml            # Khởi chạy full stack local / production
-├── DEVELOPER_GUIDE.md            # Tài liệu này
-└── README.md                     # Tổng quan dự án
-```
-
----
-
-## 3. Môi trường Yêu cầu & Cài đặt
-
-### Các công cụ bắt buộc:
-1. **Bun runtime** (>= 1.1.x): Khuyên dùng cho backend và chạy scripts.  
-   - Windows (PowerShell): `powershell -c "irm bun.sh/install.ps1 | iex"`  
+1. **Docker & Docker Compose** (Docker Desktop on Windows/macOS or Docker Engine on Linux).
+2. **Bun `>= 1.3`** — primary runtime for backend services, seed scripts, and test runners:
+   - Windows (PowerShell): `powershell -c "irm bun.sh/install.ps1 | iex"`
    - macOS / Linux: `curl -fsSL https://bun.sh/install | bash`
-2. **Node.js** (>= 20.x LTS): Dùng cho Next.js build & standalone runner.
-3. **Docker & Docker Compose** (Docker Desktop trên Windows/macOS hoặc Docker Engine trên Linux).
-4. **Git**: Phiên bản mới nhất.
-
-### Cài đặt Dependencies:
-
-```bash
-# 1. Cài đặt cho Backend
-cd apps/api
-bun install
-
-# 2. Cài đặt cho Frontend
-cd ../web/lurnkode-ui
-bun install   # hoặc npm install
-```
+3. **Node.js `>= 20 LTS`** — used for Next.js production builds.
+4. **Git** — latest version.
 
 ---
 
-## 4. Cấu hình Biến Môi trường
+## 3. Environment Configuration
 
-Dự án cung cấp cấu hình chuẩn hóa qua file `.env` hoặc trực tiếp trong `docker-compose.yml`.
+No `.env` files or secrets are committed to Git. Copy the sample files before running locally:
 
-### 4.1. Biến môi trường Backend (`apps/api/.env`)
+```bash
+cp apps/api/.env.example apps/api/.env
+# Optional: set GEMINI_API_KEY in apps/rag-service/.env for live M4 LLM generation
+```
 
-| Tên biến | Ví dụ mặc định | Mô tả |
-| :--- | :--- | :--- |
-| `PORT` | `8000` | Cổng HTTP server |
-| `DATABASE_URL` | `postgresql://lurnkode_user:lurnkode_password@localhost:5432/lurnkode_db` | URL kết nối PostgreSQL |
-| `ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:3001` | Whitelist Origin cho CORS |
-| `INTERNAL_SERVICE_KEY` | `lurnkode_internal_secret_key_m4` | Khóa xác thực cho service nội bộ (M4 RAG) |
-| `JWT_KEY_ID` | `m1-auth-key-v1` | Key ID định danh cặp khóa RS256 |
-| `JWT_ISSUER` | `https://lurnkode.local/m1` | Issuer gắn trong JWT payload |
-| `JWT_ACCESS_TOKEN_TTL`| `900` | Thời hạn Access Token (giây) — 15 phút |
-| `JWT_REFRESH_TOKEN_TTL`| `604800` | Thời hạn Refresh Token (giây) — 7 ngày |
-| `JWT_PRIVATE_KEY_BASE64`| *(Chuỗi Base64 khóa RSA Private)* | Dùng ký Access Token RS256 |
-| `JWT_PUBLIC_KEY_BASE64` | *(Chuỗi Base64 khóa RSA Public)* | Dùng xác minh và xuất bản qua JWKS |
+Key environment variables across services:
+- **M1/M2 (`apps/api/.env`):** `DATABASE_URL`, `ALLOWED_ORIGINS`, `JWT_PRIVATE_KEY_BASE64`, `JWT_PUBLIC_KEY_BASE64`, `JWT_ISSUER`, `INTERNAL_SERVICE_KEY`, `M3_ASSESSMENT_SERVICE_URL`, `M4_RAG_SERVICE_URL`.
+- **M3 (`apps/assessment-service`):** `DATABASE_URL`, `M1_JWKS_URL`, `M2_COURSE_SERVICE_URL`, `INTERNAL_SERVICE_KEY`, `JUDGE_API_URL`, `JUDGE_API_TOKEN`, `JUDGE_CALLBACK_TOKEN`.
+- **M4 (`apps/rag-service`):** `DATABASE_URL`, `M1_JWKS_URL`, `M2_BASE_URL`, `INTERNAL_SERVICE_KEY`, `GEMINI_API_KEY`.
+- **M5 (`apps/web/lurnkode-ui`):** `INTERNAL_API_URL` (used server-side by the Next.js BFF proxy `/api/backend/[...path]`; no secrets are exposed via `NEXT_PUBLIC_*`).
+- **M6 (`m6-judge`):** `DATABASE_URL`, `REDIS_URL`, `M6_SANDBOX_MODE` (`docker` locally, `subprocess` on Render Free Tier), `M6_COMPILE_TIMEOUT_MS=60000`, `SERVICE_TOKENS`, `CALLBACK_TOKEN`.
 
-### 4.2. Biến môi trường Frontend (`apps/web/lurnkode-ui/.env.local`)
-
-| Tên biến | Mặc định | Mô tả |
-| :--- | :--- | :--- |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Địa chỉ Backend API cho các fetch request phía client & SSR |
+For the full reference, see [`docs/guides/environment-setup.md`](./docs/guides/environment-setup.md).
 
 ---
 
-## 5. Hướng dẫn Khởi chạy Ứng dụng
+## 4. Running the Platform Locally
 
-### Cách 1: Khởi chạy toàn bộ với Docker Compose (Khuyên dùng)
-
-Cách nhanh nhất để đưa toàn bộ stack (Database, Cache, API, UI) lên hoạt động đồng bộ:
+### Option A: Full Docker Compose Stack (Recommended)
 
 ```bash
-# Build và chạy ngầm toàn bộ dịch vụ
-docker compose up -d --build
+# 1. Start PostgreSQL (pgvector), Redis, M1+M2 API, M3 Assessment, M4 RAG, and M5 UI
+docker compose --profile assess --profile rag up -d --build
+
+# 2. Start M6 Code Judge connected to lurnkode-network
+docker compose -f m6-judge/docker-compose.yml \
+               -f m6-judge/docker-compose.integration.yml up -d --build
+
+# 3. Seed idempotent production-like demo data & trigger RAG indexing
+bun run scripts/seed-production-demo.ts
 ```
 
-Kiểm tra trạng thái các container:
+Verify service readiness:
 ```bash
-docker compose ps
+curl http://localhost:8000/health
+curl http://localhost:4003/health/ready
+curl http://localhost:4004/health
+curl http://localhost:4000/ready
 ```
 
-Các dịch vụ sẽ sẵn sàng tại:
-- **Frontend Web UI**: [http://localhost:3001](http://localhost:3001) *(Ánh xạ cổng host 3001 để tránh xung đột với các service khác)*
-- **Backend API**: [http://localhost:8000](http://localhost:8000)
-- **API Health Check**: [http://localhost:8000/health](http://localhost:8000/health)
-- **Public JWKS**: [http://localhost:8000/.well-known/jwks.json](http://localhost:8000/.well-known/jwks.json)
-- **PostgreSQL**: `localhost:5432` (`lurnkode_user` / `lurnkode_password` / `lurnkode_db`)
-- **Redis**: `localhost:6379`
+Open:
+- **Web UI:** `http://localhost:3001`
+- **OpenAPI / Swagger Docs:** `http://localhost:8000/docs`
+- **Public JWKS:** `http://localhost:8000/.well-known/jwks.json`
 
-Dừng hệ thống:
+Stop all containers:
 ```bash
-docker compose down
+docker compose --profile assess --profile rag down
+docker compose -f m6-judge/docker-compose.yml -f m6-judge/docker-compose.integration.yml down
 ```
 
----
+### Option B: Hybrid Local Development (Hot Reload)
 
-### Cách 2: Khởi chạy phục vụ phát triển (Local Hybrid Mode)
-
-Dành cho nhà phát triển muốn sửa code và nhận hot-reload tức thì trên máy cá nhân:
-
-**Bước 1: Chạy Database và Redis bằng Docker:**
 ```bash
+# 1. Start infrastructure only
 docker compose up -d postgres redis
+
+# 2. Apply committed Drizzle SQL migrations (0000–0003)
+cd apps/api && bun install && bun run db:migrate
+
+# 3. Run services in separate terminals
+cd apps/api && bun run dev                        # :8000
+cd apps/assessment-service && bun run dev         # :4003
+cd apps/rag-service && bun run dev                # :4004
+cd apps/web/lurnkode-ui && bun install && bun run dev  # :3000 / :3001
 ```
 
-**Bước 2: Cập nhật Schema Database (Drizzle):**
-```bash
-cd apps/api
-bun run db:push
-```
-
-**Bước 3: Chạy Backend API (Watch mode):**
-```bash
-cd apps/api
-bun run dev
-# API chạy tại http://localhost:8000
-```
-
-**Bước 4: Chạy Frontend Web (Next.js Turbopack):**
-```bash
-cd apps/web/lurnkode-ui
-bun dev
-# UI chạy tại http://localhost:3000 hoặc http://localhost:3001
-```
+> **Migration Discipline:** Always use committed SQL migrations (`bun run db:migrate`) rather than ad-hoc `drizzle-kit push` against shared Docker volumes.
 
 ---
 
-## 6. Các Ràng buộc Nghiệp vụ Cốt lõi (Core Business Constraints)
+## 5. Core Engineering & Security Invariants
 
-Tất cả các thành viên phát triển API và Frontend **bắt buộc tuân thủ** các quy tắc sau:
-
-1. **RBAC & Định danh (M1)**:
-   - Đăng ký công khai (`/api/v1/auth/register`) mặc định gán role `Learner`.
-   - Access token sử dụng thuật toán **RS256** với TTL 15 phút.
-   - Chỉ tài khoản có role `Instructor` hoặc `Admin` mới được phép tạo, sửa, xóa hoặc publish khóa học (`/api/v1/courses`).
-
-2. **Ràng buộc Chống tự ghi danh — Constraint 2**:
-   - Giảng viên tạo khóa học **không được phép** tự enroll vào chính khóa học của mình.
-   - Khi cố tình enroll, API trả về `403 Forbidden` kèm mã lỗi nghiệp vụ:
-     ```json
-     {
-       "error": {
-         "code": "SELF_ENROLLMENT_FORBIDDEN",
-         "message": "Instructor cannot enroll in their own course"
-       }
-     }
-     ```
-
-3. **Ràng buộc Học tuần tự — Constraint 4**:
-   - Khóa học áp dụng quy tắc tuần tự nghiêm ngặt (Sequential Progression): Học viên **không được nhảy cóc** sang bài học tiếp theo nếu chưa hoàn thành bài học trước đó trong cùng chương hoặc khóa.
-   - Khi truy cập bài học chưa được phép, API trả về `403 Forbidden`:
-     ```json
-     {
-       "error": {
-         "code": "SEQUENTIAL_PREREQUISITE_FAILED",
-         "message": "Previous lesson must be completed before accessing this lesson"
-       }
-     }
-     ```
-   - Khi hoàn thành bài học, client gọi `POST /api/v1/lessons/:id/complete` để cập nhật `lastAccessedLessonId` và tiến độ.
-
-4. **Bảo mật Học liệu RAG AI (M4)**:
-   - Chỉ các tài liệu có cờ `isRagSource: true` thuộc các khóa học đã `published` mới được đưa vào dữ liệu huấn luyện RAG.
-   - Endpoint export học liệu `/internal/rag-materials` bắt buộc header `x-internal-service-key`. Client ngoài hoặc học viên không thể truy cập trực tiếp.
+1. **Zero-Trust Cross-Service Auth:** In production, M3 and M4 verify RS256 JWT signatures, issuer, and audience against M1's JWKS (`M1_JWKS_URL`) rather than trusting forwarded `X-User-*` headers alone. Internal endpoints enforce constant-time SHA-256 verification of `X-Internal-Service-Key`.
+2. **Uniform API Envelope:** Public REST endpoints return `{ success: true, data, meta? }` or `{ success: false, error: { code, message, details? } }`.
+3. **Sequential Learning Progress:** `enrollments.last_accessed_lesson_id` advances monotonically; `nextLessonId` is derived dynamically from the ordered curriculum.
+4. **No Answer / Hidden-Test Leakage:** Learner assessment payloads strip `correctOptionIds` and `hiddenTestCases` before and after submission; `Run Sample Tests` executes public sample cases only.
+5. **Untrusted Code Isolation:** M6 executes Python 3 and C++20 inside isolated containers (`--network none`) or `prlimit`-hardened subprocesses with stripped environment variables and deterministic `/tmp/judge-*` cleanup.
 
 ---
 
-## 7. Chuẩn Giao tiếp & Quy ước API
+## 6. Running Automated Tests & CI Checks
 
-- **Base URL**: `/api/v1` (ngoại trừ `/health` và `/.well-known/jwks.json`).
-- **Header Xác thực**: `Authorization: Bearer <access_token>`.
-- **Cấu trúc Response Chuẩn**:
-  - Khi thành công (`200 OK`, `201 Created`):
-    ```json
-    {
-      "data": { ... }
-    }
-    ```
-  - Khi có phân trang:
-    ```json
-    {
-      "data": [ ... ],
-      "meta": { "total": 100, "page": 1, "pageSize": 20 }
-    }
-    ```
-  - Khi có lỗi (`400`, `401`, `403`, `404`, `409`, `500`):
-    ```json
-    {
-      "error": {
-        "code": "MA_LOI_VIET_HOA_SNAKE_CASE",
-        "message": "Mô tả lỗi dễ hiểu cho người dùng",
-        "details": null
-      }
-    }
-    ```
-
----
-
-## 8. Quy trình Kiểm thử & QA
-
-Để đảm bảo các sửa đổi code không làm gãy hệ thống hoặc phá vỡ các hợp đồng API giữa M1, M2, M4 và M5, dự án tích hợp bộ kiểm thử tích hợp tự động hóa:
-
-### Chạy Bộ Kiểm thử Tích hợp Production E2E:
-Tập lệnh [`scripts/test-production-integration.ts`](file:///d:/apps/lurnkode/lurnkode-develop/scripts/test-production-integration.ts) kiểm tra toàn bộ 28 kịch bản từ kết nối container, CORS, cấp token, authoring, catalog, sequential progress đến discussions & notifications:
+GitHub Actions (`.github/workflows/ci.yml` and `m6-judge.yml`) runs these quality gates on every push and PR:
 
 ```bash
-bun run scripts/test-production-integration.ts
-```
-
-*Tiêu chí vượt qua: Toàn bộ 28 kịch bản đều đạt trạng thái `[✔ PASS]` (100% Pass Rate).*
-
-### Chạy Unit Test Backend:
-```bash
-cd apps/api
-bun test
-```
-
-### Kiểm tra Kiểu dữ liệu (Typecheck):
-```bash
+# M1 & M2 Core API (243 M1 + 14 M2 tests)
 cd apps/api && bun run typecheck
-cd ../web/lurnkode-ui && bun run lint
+bun test tests/unit tests/integration tests/m2-learning --coverage
+
+# M3 Assessment Service (77 unit + 4 PostgreSQL DB integration = 81 tests)
+cd ../../apps/assessment-service && bun test
+# With PostgreSQL running:
+# TEST_DATABASE_URL="postgresql://lurnkode_user:lurnkode_password@127.0.0.1:5432/lurnkode_db" bun run test:db
+
+# M4 RAG Service (29 test files, 106 tests)
+cd ../rag-service && bun run typecheck && bun test
+
+# M5 Frontend UI (typecheck, ESLint, 38 unit tests, 17-route Next.js build)
+cd ../web/lurnkode-ui && bunx tsc --noEmit && bun run lint && bun test && bun run build
+
+# M6 Code Judge (101 unit tests with coverage)
+cd ../../m6-judge && bun run typecheck && bun test tests/unit --coverage
 ```
 
 ---
 
-## 9. Quy trình Git & Đóng góp Code
+## 7. Troubleshooting
 
-1. **Chiến lược Phân nhánh (Branching Strategy)**:
-   - Nhánh chính: `main` (hoặc `develop` cho bản phát triển chung).
-   - Nhánh tính năng:
-     - `feature/m1-auth-<ten-chuc-nang>`
-     - `feature/m2-learning-<ten-chuc-nang>`
-     - `feature/m3-assessment-<ten-chuc-nang>`
-     - `feature/m4-rag-<ten-chuc-nang>`
-     - `feature/m5-ui-<ten-chuc-nang>`
-     - `fix/<mo-ta-loi>`
-
-2. **Quy ước Commit Message (Conventional Commits)**:
-   - `feat(m1): implement refresh token rotation`
-   - `feat(m2): enforce sequential learning progression check`
-   - `feat(m5): add course curriculum player sidebar`
-   - `fix(api): correct CORS preflight credentials response`
-   - `test(e2e): add test case for instructor self-enrollment rejection`
-   - `docs: update developer guide with docker setup instructions`
-
-3. **Checklist trước khi tạo Pull Request**:
-   - [ ] Đã chạy linter và typecheck không báo lỗi (`bun run typecheck`).
-   - [ ] Đã chạy kiểm thử tích hợp đạt 100% (`bun run scripts/test-production-integration.ts`).
-   - [ ] Không commit file `.env` chứa secret vào git.
-   - [ ] Giữ nguyên các comment và docstring hiện có.
-
----
-
-## 10. Xử lý Sự cố Thường gặp (Troubleshooting FAQ)
-
-### Q1: Cổng `3000` bị báo lỗi "port is already allocated"?
-- **Nguyên nhân**: Một process hoặc container khác trên máy đang chiếm cổng 3000.
-- **Khắc phục**: `docker-compose.yml` của dự án đã cấu hình ánh xạ cổng host sang `3001:3000`. Hãy truy cập web tại [http://localhost:3001](http://localhost:3001).
-
-### Q2: Lỗi Next.js build `TypeError: Expected CommonJS module to have a function wrapper` trên Docker?
-- **Nguyên nhân**: Phiên bản Bun trên môi trường Alpine Linux có sự không tương thích với Turbopack worker của Next.js.
-- **Khắc phục**: File `apps/web/lurnkode-ui/Dockerfile` đã được tối ưu: dùng `oven/bun` để cài đặt dependencies cực nhanh, và dùng `node:20-alpine` cho công đoạn build và standalone server runner.
-
-### Q3: Gặp lỗi CORS khi gọi API từ Frontend?
-- **Khắc phục**: Kiểm tra biến `ALLOWED_ORIGINS` trong `apps/api/.env` hoặc `docker-compose.yml`. Đảm bảo có cả `http://localhost:3000` và `http://localhost:3001`. Khi dùng `fetch`, luôn thêm `{ credentials: 'include' }` nếu cần gửi kèm cookie xác thực.
-
-### Q4: Làm thế nào để reset toàn bộ dữ liệu kiểm thử trong Database?
-- Chạy lệnh dọn dẹp container volume:
-  ```bash
-  docker compose down -v
-  docker compose up -d
-  ```
-
----
-*Nếu bạn gặp vấn đề phát sinh chưa có trong hướng dẫn này, vui lòng liên hệ Tech Lead hoặc tạo thảo luận trên kênh trao đổi của nhóm.*
-
+- **M1 container fails on startup with migration conflict:** Ensure you did not mix `drizzle-kit push` with `db:migrate` on an existing volume; reset the local volume with `docker compose down -v` and start fresh.
+- **C++ compilation timeout on low-CPU containers (`0.1 vCPU`):** Ensure `M6_COMPILE_TIMEOUT_MS=60000` and BullMQ `lockDuration=180000` are set, and avoid `<bits/stdc++.h>` in favor of targeted headers (`<iostream>`, `<vector>`).
+- **CORS errors when deploying to Render:** Set `ALLOWED_ORIGINS` on `lurnkode-api` to the exact UI origin (`https://lurnkode-ui.onrender.com`) with no trailing slash. See [`docs/guides/deploy-render.md`](./docs/guides/deploy-render.md) for full cloud troubleshooting.
