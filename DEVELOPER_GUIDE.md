@@ -132,7 +132,7 @@ cd ../../apps/assessment-service && bun test
 # M4 RAG Service (29 test files, 106 tests)
 cd ../rag-service && bun run typecheck && bun test
 
-# M5 Frontend UI (typecheck, ESLint, 38 unit tests, 17-route Next.js build)
+# M5 Frontend UI (typecheck, ESLint, 40 unit tests, 17-route Next.js build)
 cd ../web/lurnkode-ui && bunx tsc --noEmit && bun run lint && bun test && bun run build
 
 # M6 Code Judge (101 unit tests with coverage)

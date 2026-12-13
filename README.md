@@ -1,6 +1,6 @@
 # LurnKode — AI-Assisted Programming Learning Platform
 
-> **CO3103 · Programming Integration Project · Semester 261 (HK261) · HCMUT (Group 4)**  
+> **CO3103 · Programming Integration Project · Semester 261 (HK261) · HCMUT (Fifty Fifty)**  
 > **Architecture:** Modular Microservices — Next.js 16 · Bun + ElysiaJS · PostgreSQL 16 (`pgvector`) · Redis 7 (`BullMQ`) · Isolated Code Judge  
 > **Live Production App:** https://lurnkode-ui.onrender.com  
 > **Core API & OpenAPI Docs:** https://lurnkode-api.onrender.com/docs  
@@ -187,7 +187,7 @@ Step-by-step deployment instructions (environment variables, RS256 keys, CORS, a
 
 ---
 
-## Team & Module Ownership (Group 4 — HCMUT)
+## Team & Module Ownership (Fifty Fifty — HCMUT)
 
 | No. | Full Name                    | Student ID | Module & Primary Ownership                                                          |
 | --- | ---------------------------- | ---------- | ----------------------------------------------------------------------------------- |

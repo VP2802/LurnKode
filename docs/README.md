@@ -1,6 +1,6 @@
 # LurnKode — Documentation Index
 
-> **CO3103 · Semester 261 (HK261) · HCMUT (Group 4)**  
+> **CO3103 · Semester 261 (HK261) · HCMUT (Fifty Fifty)**  
 > Modular LMS + Evidence-Based RAG AI Tutor + Automated Code Assessment
 
 ---
