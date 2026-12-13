@@ -1,0 +1,761 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "topK": 5,
+  "minScore": 0.55,
+  "historicalTrace": "m2-cs1qa-20261202-213244.traces.json",
+  "historicalTraceSha256": "18d403715c59800d9fb6e249ddf565f71cc57f920a07b08e4d3b2290c34216b8",
+  "regression": [
+    {
+      "id": "cs1qa-test-000147",
+      "expected": "answered",
+      "historicalStatus": "out_of_scope",
+      "sources": [
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.6977641277803376
+        },
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.694459401083107
+        },
+        {
+          "id": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+          "score": 0.6907503365429573
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.6867809180895942
+        },
+        {
+          "id": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3:b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21:0",
+          "score": 0.6842843325647989
+        }
+      ],
+      "candidate": {
+        "outcome": "answered",
+        "answer": "In snippet cs1qa-test-000147, the code initializes a world with 10 streets and 15 avenues, creates a robot named hubo with a blue trace, and defines helper functions to move straight, turn right, and perform a zig-zag maneuver. The robot then repeatedly executes the zig-zag pattern as long as its front is clear.",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-test-000147",
+            "materialId": "85eebe85-389e-5327-8404-ee02ae2447f4",
+            "chunkId": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+            "versionKey": "d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc",
+            "snippet": "# Snippet ID: cs1qa-test-000147\nfrom cs1robots import*\ncreate_world(streets=10, avenues=15)\nhubo = Robot()\nhubo.set_trace('blue')\ndef move_straight():\n    while hubo.front_is_clear():\n        hubo.move()\ndef turn_right():\n    for i in range(3):\n        hubo.turn_left()\ndef zig_zag():\n    hubo.turn_left()\n    move_straight()\n    turn_right()\n    hubo.move()\n    turn_right()\n    move_straight()\n    hubo.turn_left()\n    hubo.move()\nwhile hubo.front_is_clear():\n        zig_zag()\nif not hubo.front_is_clear():\n        pass"
+          }
+        ]
+      },
+      "baselineRerun": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    },
+    {
+      "id": "cs1qa-test-000214",
+      "expected": "answered",
+      "historicalStatus": "out_of_scope",
+      "sources": [
+        {
+          "id": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3:b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21:0",
+          "score": 0.7382998934448284
+        },
+        {
+          "id": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+          "score": 0.7275495313255699
+        },
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.7141458604392169
+        },
+        {
+          "id": "3187349c-4981-50c5-a049-ace40eae2ef0:7e4a9688de5bdd226ecb6bf04583f4075e055022829914fa123d1c3e6ddf4659:0",
+          "score": 0.7018971715355007
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.6368323944111117
+        }
+      ],
+      "candidate": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      },
+      "baselineRerun": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    },
+    {
+      "id": "cs1qa-test-000047",
+      "expected": "answered",
+      "historicalStatus": "out_of_scope",
+      "sources": [
+        {
+          "id": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a:2c5b9113e5f83a16a36b3ad972c3a1680c95c4d742daf91213e7cec84b090a2c:0",
+          "score": 0.6859833154718319
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.6760627207606696
+        },
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.6569892202654336
+        },
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.6400487184598386
+        },
+        {
+          "id": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3:345347a35042aa74739cd9c2c633cf49acf4c6b1931e9f75590c74fff41679c5:0",
+          "score": 0.632110043512618
+        }
+      ],
+      "candidate": {
+        "outcome": "answered",
+        "answer": "In Python, division between integers using the standard division operator / produces a float (e.g., integer division can result in fractional values like 0.5 instead of truncating), which can prevent n from reaching 0 and cause an infinite loop or unexpected behavior. To fix this, use integer division // instead of / so that n decreases properly toward 0.",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-test-000047",
+            "materialId": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a",
+            "chunkId": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a:2c5b9113e5f83a16a36b3ad972c3a1680c95c4d742daf91213e7cec84b090a2c:0",
+            "versionKey": "2c5b9113e5f83a16a36b3ad972c3a1680c95c4d742daf91213e7cec84b090a2c",
+            "snippet": "n=n/radix"
+          }
+        ]
+      },
+      "baselineRerun": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    },
+    {
+      "id": "cs1qa-test-000084",
+      "expected": "answered",
+      "historicalStatus": "answered",
+      "sources": [
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.7137291302874786
+        },
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.711218213977581
+        },
+        {
+          "id": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+          "score": 0.6805503368378459
+        },
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.6768107377967628
+        },
+        {
+          "id": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3:b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21:0",
+          "score": 0.6662893694451478
+        }
+      ],
+      "candidate": {
+        "outcome": "answered",
+        "answer": "The move_and_drop function makes the robot move forward, check if it is not currently on a beeper, and drop a beeper if it is not.",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-test-000084",
+            "materialId": "0ad21b37-d410-5da7-8230-95f571195a68",
+            "chunkId": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+            "versionKey": "db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95",
+            "snippet": "def move_and_drop():\n    hubo.move()\n    if not hubo.on_beeper():\n        hubo.drop_beeper()"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cs1qa-test-000346",
+      "expected": "answered",
+      "historicalStatus": "answered",
+      "sources": [
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.7183386729662453
+        },
+        {
+          "id": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3:345347a35042aa74739cd9c2c633cf49acf4c6b1931e9f75590c74fff41679c5:0",
+          "score": 0.6767906170348623
+        },
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.6669974128306828
+        },
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.6666496594666107
+        },
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.6638890311949984
+        }
+      ],
+      "candidate": {
+        "outcome": "answered",
+        "answer": "The calculate function takes a list, initializes a variable k to 0, iterates through each element of the list using a for loop, computes a value by multiplying each element by 10 raised to the power of its index, adds that value to k, and finally returns k.",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-test-000346",
+            "materialId": "0b948727-b856-5f95-9907-b420fb252dd0",
+            "chunkId": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+            "versionKey": "93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694",
+            "snippet": "def calculate(list_a):\n    k=0\n    for i in range(len(list_a)):\n        u=list_a[i]*10**i\n        k=k+u\n    return k"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cs1qa-test-000020",
+      "expected": "answered",
+      "historicalStatus": "answered",
+      "sources": [
+        {
+          "id": "d259c8dc-9872-5972-8458-fe746a7b6f2f:cd3ae63447e5c462facc3d5ebfebafbaf1654238c010f6b6630e61796a5812b4:0",
+          "score": 0.7079351222709073
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.65405559990806
+        },
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.6429002199648944
+        },
+        {
+          "id": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3:b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21:0",
+          "score": 0.637402452586624
+        },
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.6369952153265819
+        }
+      ],
+      "candidate": {
+        "outcome": "answered",
+        "answer": "The function merge opens 'output.txt' for writing, iterates through each file in the input_filenames list, reads each line from the input file, writes it to the output file, and then closes both the input and output files.",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-test-000020",
+            "materialId": "d259c8dc-9872-5972-8458-fe746a7b6f2f",
+            "chunkId": "d259c8dc-9872-5972-8458-fe746a7b6f2f:cd3ae63447e5c462facc3d5ebfebafbaf1654238c010f6b6630e61796a5812b4:0",
+            "versionKey": "cd3ae63447e5c462facc3d5ebfebafbaf1654238c010f6b6630e61796a5812b4",
+            "snippet": "def merge(input_filenames, output_filename):\n    # Implement here\n    # ...\n    fout = open('output.txt', 'w')\n    for i in range (len(input_filenames)):\n        fin = open(input_filenames[i], 'r')\n        for line in fin:\n            fout.write(line)\n        fin.close()\n    fout.close()"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cs1qa-test-000027",
+      "expected": "out_of_scope",
+      "historicalStatus": "out_of_scope",
+      "sources": [
+        {
+          "id": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a:2c5b9113e5f83a16a36b3ad972c3a1680c95c4d742daf91213e7cec84b090a2c:0",
+          "score": 0.779412167475678
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.6509365785212379
+        },
+        {
+          "id": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3:b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21:0",
+          "score": 0.6282904709838268
+        },
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.6272164770132481
+        },
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.6245684322608236
+        }
+      ],
+      "candidate": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    },
+    {
+      "id": "cs1qa-test-000054",
+      "expected": "out_of_scope",
+      "historicalStatus": "out_of_scope",
+      "sources": [
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.7560842793139185
+        },
+        {
+          "id": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+          "score": 0.7559447767438301
+        },
+        {
+          "id": "f484a6c7-ad13-53e2-a3af-ed8de4ef7cb1:105e248f23b7202baad5a9a52533e0ae97ee5ac2ce60d6533f0c89f211f4101a:0",
+          "score": 0.7486911266263088
+        },
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.7453902959824933
+        },
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.7450795512446695
+        }
+      ],
+      "candidate": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    },
+    {
+      "id": "cs1qa-test-000178",
+      "expected": "out_of_scope",
+      "historicalStatus": "out_of_scope",
+      "sources": [
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.7003201812219535
+        },
+        {
+          "id": "f484a6c7-ad13-53e2-a3af-ed8de4ef7cb1:105e248f23b7202baad5a9a52533e0ae97ee5ac2ce60d6533f0c89f211f4101a:0",
+          "score": 0.6816578873513821
+        },
+        {
+          "id": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+          "score": 0.6740264316272252
+        },
+        {
+          "id": "3187349c-4981-50c5-a049-ace40eae2ef0:7e4a9688de5bdd226ecb6bf04583f4075e055022829914fa123d1c3e6ddf4659:0",
+          "score": 0.6700382238694877
+        },
+        {
+          "id": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3:b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21:0",
+          "score": 0.6692298446712462
+        }
+      ],
+      "candidate": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    },
+    {
+      "id": "cs1qa-test-000049",
+      "expected": "out_of_scope",
+      "historicalStatus": "out_of_scope",
+      "sources": [
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.6478796584500099
+        },
+        {
+          "id": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3:b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21:0",
+          "score": 0.6440880419735695
+        },
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.6429902058898176
+        },
+        {
+          "id": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+          "score": 0.6427189920713043
+        },
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.6375655255938466
+        }
+      ],
+      "candidate": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    }
+  ],
+  "fixedContextProbes": [
+    {
+      "question": "Dans le code de zig_zag, que fait turn_right() pour tourner le robot ?",
+      "sourceCase": "cs1qa-test-000147",
+      "expected": "answered",
+      "baseline": {
+        "outcome": "answered",
+        "answer": "Pour tourner le robot à droite, la fonction turn_right() fait tourner le robot à gauche trois fois de suite dans une boucle.",
+        "citations": [
+          {
+            "snippet": "def turn_right():\n    for i in range(3):\n        hubo.turn_left()",
+            "matchingSources": [
+              {
+                "materialTitle": "cs1qa-test-000147",
+                "materialId": "85eebe85-389e-5327-8404-ee02ae2447f4",
+                "chunkId": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+                "versionKey": "d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc"
+              },
+              {
+                "materialTitle": "cs1qa-dev-000204",
+                "materialId": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3",
+                "chunkId": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3:b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21:0",
+                "versionKey": "b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21"
+              }
+            ]
+          }
+        ]
+      },
+      "candidate": {
+        "outcome": "answered",
+        "answer": "Dans le code de zig_zag, la fonction turn_right() fait tourner le robot vers la droite en exécutant trois fois la méthode turn_left() dans une boucle.",
+        "citations": [
+          {
+            "snippet": "def turn_right():\n    for i in range(3):\n        hubo.turn_left()",
+            "matchingSources": [
+              {
+                "materialTitle": "cs1qa-test-000147",
+                "materialId": "85eebe85-389e-5327-8404-ee02ae2447f4",
+                "chunkId": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+                "versionKey": "d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc"
+              },
+              {
+                "materialTitle": "cs1qa-dev-000204",
+                "materialId": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3",
+                "chunkId": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3:b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21:0",
+                "versionKey": "b6e34c35057b777656018bb58bafff67bd57ed316a012a718da0ab947fbdfe21"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "Sau vòng lặp trong harvest(), harvest2() làm gì với ô cuối?",
+      "sourceCase": "cs1qa-test-000214",
+      "expected": "answered",
+      "baseline": {
+        "outcome": "answered",
+        "answer": "Sau vòng lặp trong harvest2(), nếu robot đang ở trên beeper thì nó sẽ nhặt beeper đó.",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-test-000214",
+            "materialId": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0",
+            "chunkId": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+            "versionKey": "e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6",
+            "snippet": "def harvest2():\n    harvest()\n    if hubo.on_beeper():\n        hubo.pick_beeper()"
+          }
+        ]
+      },
+      "candidate": {
+        "outcome": "answered",
+        "answer": "Trong hàm harvest2(), sau vòng lặp, robot kiểm tra xem có beeper ở ô đó không và nhặt beeper lên nếu có.",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-test-000214",
+            "materialId": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0",
+            "chunkId": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+            "versionKey": "e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6",
+            "snippet": "def harvest2():\n    harvest()\n    if hubo.on_beeper():\n        hubo.pick_beeper()"
+          }
+        ]
+      }
+    },
+    {
+      "question": "Trong dec_to_any_list, phần dư được dùng để chọn ký tự từ chuỗi nào?",
+      "sourceCase": "cs1qa-test-000047",
+      "expected": "answered",
+      "baseline": {
+        "outcome": "answered",
+        "answer": "Trong hàm dec_to_any_list, phần dư r được dùng để chọn ký tự từ chuỗi T=\"0123456789ABCDEF\".",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-test-000047",
+            "materialId": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a",
+            "chunkId": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a:2c5b9113e5f83a16a36b3ad972c3a1680c95c4d742daf91213e7cec84b090a2c:0",
+            "versionKey": "2c5b9113e5f83a16a36b3ad972c3a1680c95c4d742daf91213e7cec84b090a2c",
+            "snippet": "    T = \"0123456789ABCDEF\"\n    converted_number=[]\n    while(True):\n        r=int(n%radix)\n        n=n/radix\n        if n>0:\n            converted_number.append(T[r])"
+          }
+        ]
+      },
+      "candidate": {
+        "outcome": "answered",
+        "answer": "Trong hàm dec_to_any_list, phần dư được dùng để chọn ký tự từ chuỗi T (\"0123456789ABCDEF\").",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-test-000047",
+            "materialId": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a",
+            "chunkId": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a:2c5b9113e5f83a16a36b3ad972c3a1680c95c4d742daf91213e7cec84b090a2c:0",
+            "versionKey": "2c5b9113e5f83a16a36b3ad972c3a1680c95c4d742daf91213e7cec84b090a2c",
+            "snippet": "T = \"0123456789ABCDEF\"\n    converted_number=[]\n    while(True):\n        r=int(n%radix)\n        n=n/radix\n        if n>0:\n            converted_number.append(T[r])"
+          }
+        ]
+      }
+    },
+    {
+      "question": "What battery capacity in mAh does this robot require?",
+      "sourceCase": "cs1qa-test-000147",
+      "expected": "out_of_scope",
+      "baseline": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      },
+      "candidate": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    },
+    {
+      "question": "Quel est le nom de la personne qui a écrit dec_to_any_list ?",
+      "sourceCase": "cs1qa-test-000047",
+      "expected": "out_of_scope",
+      "baseline": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      },
+      "candidate": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    }
+  ],
+  "newRetrievalDataset": "cs1qa-mini/code-reading-probes.json",
+  "newRetrievalCases": [
+    {
+      "id": "fib-bound",
+      "expected": "answered",
+      "sources": [
+        {
+          "id": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185:1cbfebe4bf1eed4ac37c96284630ebe8a4e98c502081754a38d33ee61ea7a7eb:0",
+          "score": 0.7686081390743352
+        },
+        {
+          "id": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3:345347a35042aa74739cd9c2c633cf49acf4c6b1931e9f75590c74fff41679c5:0",
+          "score": 0.593326639333567
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.580227255821228
+        },
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.5712757621674862
+        },
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.5627345553831841
+        }
+      ],
+      "baseline": {
+        "outcome": "answered",
+        "answer": "Khi upper_bound bằng 1, hàm fibonacci trả về danh sách [0].",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-dev-000018",
+            "materialId": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185",
+            "chunkId": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185:1cbfebe4bf1eed4ac37c96284630ebe8a4e98c502081754a38d33ee61ea7a7eb:0",
+            "versionKey": "1cbfebe4bf1eed4ac37c96284630ebe8a4e98c502081754a38d33ee61ea7a7eb",
+            "snippet": "    if(upper_bound==1):\n        return [0]"
+          }
+        ]
+      },
+      "candidate": {
+        "outcome": "answered",
+        "answer": "Khi upper_bound bằng 1, hàm fibonacci trả về danh sách [0].",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-dev-000018",
+            "materialId": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185",
+            "chunkId": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185:1cbfebe4bf1eed4ac37c96284630ebe8a4e98c502081754a38d33ee61ea7a7eb:0",
+            "versionKey": "1cbfebe4bf1eed4ac37c96284630ebe8a4e98c502081754a38d33ee61ea7a7eb",
+            "snippet": "    if(upper_bound==1):\n        return [0]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "delivery-turn",
+      "expected": "answered",
+      "sources": [
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.8054558154670077
+        },
+        {
+          "id": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+          "score": 0.6896793554684426
+        },
+        {
+          "id": "3187349c-4981-50c5-a049-ace40eae2ef0:7e4a9688de5bdd226ecb6bf04583f4075e055022829914fa123d1c3e6ddf4659:0",
+          "score": 0.6895747472188415
+        },
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.6853705165618987
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.6799148750102415
+        }
+      ],
+      "baseline": {
+        "outcome": "answered",
+        "answer": "Trong đoạn mã nguồn của bài newspaper, ngay sau khi robot thả beeper (hubo.drop_beeper()), robot thực hiện động tác quay đầu (turn_around()).",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-dev-000455",
+            "materialId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+            "chunkId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+            "versionKey": "10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b",
+            "snippet": "hubo.drop_beeper()\nturn_around()"
+          }
+        ]
+      },
+      "candidate": {
+        "outcome": "answered",
+        "answer": "Trong bài newspaper, ngay sau khi thả beeper (hubo.drop_beeper()), robot thực hiện động tác quay đầu (turn_around()).",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-dev-000455",
+            "materialId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+            "chunkId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+            "versionKey": "10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b",
+            "snippet": "hubo.drop_beeper()\nturn_around()"
+          }
+        ]
+      }
+    },  
+    {
+      "id": "triangle-equality",
+      "expected": "answered",
+      "sources": [
+        {
+          "id": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3:345347a35042aa74739cd9c2c633cf49acf4c6b1931e9f75590c74fff41679c5:0",
+          "score": 0.7813453413659797
+        },
+        {
+          "id": "85eebe85-389e-5327-8404-ee02ae2447f4:d12887ae0b18b52afb42db08dee0fa6bbd8a1bd0fac7753eb325c1534e6765fc:0",
+          "score": 0.6196213818047828
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.5955225229263306
+        },
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.5888489518019963
+        },
+        {
+          "id": "f484a6c7-ad13-53e2-a3af-ed8de4ef7cb1:105e248f23b7202baad5a9a52533e0ae97ee5ac2ce60d6533f0c89f211f4101a:0",
+          "score": 0.5823481482629588
+        }
+      ],
+      "baseline": {
+        "outcome": "answered",
+        "answer": "The is_triangle function returns 0 for the inputs (1, 2, 3).",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-dev-000628",
+            "materialId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3",
+            "chunkId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3:345347a35042aa74739cd9c2c633cf49acf4c6b1931e9f75590c74fff41679c5:0",
+            "versionKey": "345347a35042aa74739cd9c2c633cf49acf4c6b1931e9f75590c74fff41679c5",
+            "snippet": "is_triangle(1,2,3)"
+          }
+        ]
+      },
+      "candidate": {
+        "outcome": "answered",
+        "answer": "When is_triangle is called with (1, 2, 3), it evaluates the conditions: 1 > 2+3 is False, 2 > 1+3 is False, and 3 > 1+2 is False. Therefore, it reaches the final else block and returns 0.",
+        "citations": [
+          {
+            "materialTitle": "cs1qa-dev-000628",
+            "materialId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3",
+            "chunkId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3:345347a35042aa74739cd9c2c633cf49acf4c6b1931e9f75590c74fff41679c5:0",
+            "versionKey": "345347a35042aa74739cd9c2c633cf49acf4c6b1931e9f75590c74fff41679c5",
+            "snippet": "def is_triangle(a, b, c):\n    if a>b+c:\n        return 1\n    else:\n        if b>a+c:\n            return 1\n        else:\n            if c>a+b:\n                return 1\n            else:\n                return 0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "delivery-price",
+      "expected": "out_of_scope",
+      "sources": [
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.6797884632291705
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.6107563708409552
+        },
+        {
+          "id": "3187349c-4981-50c5-a049-ace40eae2ef0:7e4a9688de5bdd226ecb6bf04583f4075e055022829914fa123d1c3e6ddf4659:0",
+          "score": 0.5840831472799787
+        },
+        {
+          "id": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0:e805fba03dc50f6bc62686f4a183f538ee75c1d1e675134a026d06d5de3d8be6:0",
+          "score": 0.5767905712128342
+        },
+        {
+          "id": "f484a6c7-ad13-53e2-a3af-ed8de4ef7cb1:105e248f23b7202baad5a9a52533e0ae97ee5ac2ce60d6533f0c89f211f4101a:0",
+          "score": 0.5757331487020737
+        }
+      ],
+      "baseline": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      },
+      "candidate": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    },
+    {
+      "id": "fib-author",
+      "expected": "out_of_scope",
+      "sources": [
+        {
+          "id": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185:1cbfebe4bf1eed4ac37c96284630ebe8a4e98c502081754a38d33ee61ea7a7eb:0",
+          "score": 0.6323471446244218
+        },
+        {
+          "id": "0b948727-b856-5f95-9907-b420fb252dd0:93b8da4226536a5c32e43584b3a27363dc9c8685183659932a5eb5124236f694:0",
+          "score": 0.608715832233429
+        },
+        {
+          "id": "0ad21b37-d410-5da7-8230-95f571195a68:db84e49d58193961caccd44c8e463cab85520c52eafd6e18a965f046ba874d95:0",
+          "score": 0.6062135064833495
+        },
+        {
+          "id": "3187349c-4981-50c5-a049-ace40eae2ef0:7e4a9688de5bdd226ecb6bf04583f4075e055022829914fa123d1c3e6ddf4659:0",
+          "score": 0.5997922122168924
+        },
+        {
+          "id": "70e4f510-7c30-56ef-8cc9-4113fd2e049a:10032e38db2e64c3bb7a9c06fc93d184b4512262b0ca9153011caadbe546857b:0",
+          "score": 0.5986294154437404
+        }
+      ],
+      "baseline": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      },
+      "candidate": {
+        "outcome": "model_refusal",
+        "answer": "Tôi chưa tìm thấy bằng chứng đủ trong học liệu của khóa học để trả lời câu hỏi này. Hãy hỏi về nội dung bài học trong khóa học.",
+        "citations": []
+      }
+    }
+  ],
+  "citationProvenance": "Source metadata was reconstructed by matching each saved snippet verbatim within the retrieved chunks for that case. matchingSources lists all matches when the original citation cannot be uniquely recovered."
+}

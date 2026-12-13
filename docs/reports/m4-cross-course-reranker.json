@@ -1,0 +1,159 @@
+{
+  "features": [
+    "vector cosine",
+    "query token coverage",
+    "identifier coverage"
+  ],
+  "traceSHA256": {
+    "cs1qa-mini": "18d403715c59800d9fb6e249ddf565f71cc57f920a07b08e4d3b2290c34216b8",
+    "python-theory-mini": "b05ab3a7fbefff8524fda25b2c2c3ccc5548e47fcbe3a7aa81775a36a7deb6e8"
+  },
+  "folds": [
+    {
+      "train": "cs1qa-mini",
+      "test": "python-theory-mini",
+      "trainingPairs": 44,
+      "weights": [
+        0.5017069521425342,
+        0.7863162832384225,
+        1.7416716118416529
+      ],
+      "questions": 8,
+      "metrics": {
+        "vector": {
+          "top1": 8,
+          "mrr": 1.0
+        },
+        "reranked": {
+          "top1": 8,
+          "mrr": 1.0
+        }
+      },
+      "ranks": [
+        {
+          "case": "theory-assignment",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "theory-mutability",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "theory-sequences",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "theory-dictionary",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "theory-functions",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "theory-exceptions",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "theory-scope",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "theory-modules",
+          "vector": 1,
+          "reranked": 1
+        }
+      ]
+    },
+    {
+      "train": "python-theory-mini",
+      "test": "cs1qa-mini",
+      "trainingPairs": 32,
+      "weights": [
+        1.7267621881289592,
+        3.055136165125942,
+        0.0
+      ],
+      "questions": 12,
+      "metrics": {
+        "vector": {
+          "top1": 9,
+          "mrr": 0.8125
+        },
+        "reranked": {
+          "top1": 8,
+          "mrr": 0.7708333333333334
+        }
+      },
+      "ranks": [
+        {
+          "case": "cs1qa-dev-000018",
+          "vector": null,
+          "reranked": null
+        },
+        {
+          "case": "cs1qa-dev-000073",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "cs1qa-dev-000204",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "cs1qa-dev-000455",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "cs1qa-dev-000628",
+          "vector": 1,
+          "reranked": 2
+        },
+        {
+          "case": "cs1qa-dev-001270",
+          "vector": 4,
+          "reranked": 4
+        },
+        {
+          "case": "cs1qa-test-000084",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "cs1qa-test-000147",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "cs1qa-test-000214",
+          "vector": 2,
+          "reranked": 2
+        },
+        {
+          "case": "cs1qa-test-000346",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "cs1qa-test-000047",
+          "vector": 1,
+          "reranked": 1
+        },
+        {
+          "case": "cs1qa-test-000020",
+          "vector": 1,
+          "reranked": 1
+        }
+      ]
+    }
+  ]
+}

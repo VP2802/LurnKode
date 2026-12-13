@@ -1,0 +1,213 @@
+% SECTION 3: ADVANCED COMPONENTS & EVALUATION 
+% ==============================================================================
+\section{Advanced Components and Evaluation}
+
+\subsection{Evidence-Based AI Tutor (M4 -- RAG)}
+
+The AI Tutor provides course-specific assistance through Retrieval-Augmented Generation (RAG)~\cite{rag}. Rather than relying solely on the knowledge of a Large Language Model (LLM), M4 retrieves relevant learning materials and uses them as evidence to generate answers with verifiable citations.
+
+\subsubsection{Architecture Overview}
+
+M4 operates as an independent service and integrates with M1 for authentication, M2 for course materials and enrollment verification, and M5 for the learner-facing chat interface. Its architecture consists of two pipelines: document indexing, which transforms eligible learning materials into vector representations, and question answering, which retrieves evidence, generates a grounded response, and validates its citations before returning the result.
+
+\subsubsection{Document Ingestion and Indexing}
+
+Learning materials are retrieved through the internal API of M2. Only Markdown materials belonging to published courses and explicitly marked with \texttt{is\_rag\_source=true} are eligible for indexing. The ingestion pipeline consists of four steps:
+
+\begin{enumerate}
+    \item \textbf{Document parsing:} Parse Markdown content while preserving its heading structure and source offsets.
+    \item \textbf{Chunking:} Divide the document into segments with a default maximum size of 300 words and an overlap of 50 words.
+    \item \textbf{Embedding:} Convert each chunk into a 768-dimensional vector using Gemini Embedding 2.
+    \item \textbf{Vector storage:} Store embeddings and metadata in PostgreSQL using \texttt{pgvector}~\cite{pgvector}. Each chunk retains its course, chapter, lesson, material, and source version identifiers.
+\end{enumerate}
+
+The ingestion mechanism supports source versioning. Unchanged materials are not indexed repeatedly, while updated materials receive a new active version. When a material is found to be no longer eligible during ingestion, its indexed source is deactivated.
+
+\subsubsection{Course-Scoped Retrieval and Code-Identifier Reranking}
+\label{sec:course-retrieval}
+
+Before processing a question, M4 verifies the learner's access to the selected course. Retrieval is restricted to active material versions within that course. The question is converted into an embedding using the same model employed during indexing. Relevant chunks are ranked by cosine similarity:
+
+\begin{equation}
+    s(q,d_i) = \frac{\mathbf{q} \cdot \mathbf{d}_i}
+    {\|\mathbf{q}\|_2 \, \|\mathbf{d}_i\|_2}
+\end{equation}
+
+where $\mathbf{q}$ is the query embedding and $\mathbf{d}_i$ is the embedding of the $i$-th document chunk. For ordinary semantic queries, M4 selects up to $K=5$ chunks with cosine similarity of at least 0.55. Both parameters are configurable. Course-overview requests use a separate path that selects material in course order.
+
+\textbf{Code-identifier reranking.} Several robot programs can share vocabulary while defining different functions. When the question contains a recognized identifier such as \texttt{move\_straight}, M4 expands the cosine search to at most $\min(8K,100)$ candidates within the authorized course (40 at $K=5$). A candidate qualifies if it meets the cosine threshold or contains an exact identifier match, ignoring case. M4 ranks qualifying chunks by the number of distinct query identifiers matched, breaks ties by cosine similarity, and passes up to $K$ chunks to the generator.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Default RAG Configuration}
+    \label{tab:rag-config}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{\textwidth}{@{}l X@{}}
+        \toprule
+        \textbf{Parameter} & \textbf{Configuration} \\
+        \midrule
+        Document format & Markdown \\
+        Chunk size / overlap & 300 / 50 words \\
+        Embedding model & \texttt{gemini-embedding-2} \\
+        Embedding dimension & 768 \\
+        Vector storage & PostgreSQL with pgvector \\
+        Similarity measure & Cosine similarity \\
+        Top-$K$ / minimum score & 5 / 0.55 \\
+        Generation model & \texttt{gemini-3.5-flash-lite} \\
+        Citation validation & Chunk identifier and exact quotation matching \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsubsection{Grounded Answer Generation}
+
+The retrieved chunks, learner question, and available conversation context are assembled into a structured prompt and submitted to Gemini 3.5 Flash Lite. The model is instructed to generate answers supported by the supplied evidence and identify the source chunks used in its response.
+
+To reduce unsupported citations, M4 performs post-generation validation:
+
+\begin{itemize}
+    \item Every cited chunk identifier must exist in the retrieved context.
+    \item Each cited source must contain supporting evidence extracted from its original text.
+    \item Source quotations must match the corresponding retrieved chunks.
+    \item Citation metadata is reconstructed from the retrieved source, preserving the course, lesson, material, and source version.
+\end{itemize}
+
+Validated citations are returned alongside the answer, allowing learners to inspect the supporting learning materials through the chat interface.
+
+\subsubsection{Reliability and Security}
+
+M4 returns an out-of-scope refusal when no eligible evidence is retrieved, the language model determines that the evidence is insufficient, or the generated citations fail validation. Course-level access control and source filtering restrict retrieval to eligible materials in the authorized course.
+
+Conversation history and answer feedback are persisted. Learners can mark responses as helpful or unhelpful, providing feedback for subsequent evaluation. Although these mechanisms improve traceability and reduce unsupported answers, citation validation alone does not guarantee semantic correctness or resistance to prompt injection. Course-level authorization also does not establish lesson-level progression restrictions.
+
+\subsection{Automated Code Assessment and Integrity (M3 \& M6)}
+
+Complementing the AI Tutor (Direction~1), LurnKode implements Direction~4 through the integration of M3 (Assessment Service) and M6 (Code Judge Service) to provide automated grading, isolated code execution, and session-level integrity controls.
+
+\subsubsection{Asynchronous Outbox-Driven Submission Pipeline}
+To prevent compilation spikes from blocking API threads or losing submissions across database/queue dual writes, code evaluation follows a six-stage asynchronous pipeline:
+\begin{enumerate}
+  \item \textbf{Attempt Validation (M3):} M3 verifies learner enrollment, enforces \texttt{max\_attempts} (\texttt{409 ATTEMPT\_LIMIT\_REACHED}), validates the server-anchored timer (\texttt{attempt.started\_at + time\_limit\_sec}), and packages public and weighted hidden test cases into an immutable \texttt{judgePackage}.
+  \item \textbf{Idempotent Intake \& Outbox (M6 API):} \texttt{judge-api} verifies scoped service tokens, deduplicates on \texttt{(caller\_id, idempotency\_key)} and \texttt{client\_submission\_id}, writes \texttt{judge\_submissions}, \texttt{judge\_payload\_snapshots}, and a \texttt{pending} enqueue row in \texttt{judge\_outbox} within one PostgreSQL transaction, and returns \texttt{202 Accepted}.
+  \item \textbf{Queue Dispatch (BullMQ/Redis):} \texttt{judge-dispatcher} pushes deterministic job IDs containing only \texttt{submissionId} (never source code or hidden test cases) to Redis/BullMQ configured with \texttt{lockDuration = 180,000\,ms}.
+  \item \textbf{Isolated Sandbox Execution (Judge Worker):} \texttt{judge-worker} atomically claims the submission, compiles (for C++20 via \texttt{g++ -std=c++20 -O2}) with dedicated compile timeouts separated from per-test runtime limits, executes Python~3 or C++ binaries against each test case, and normalizes outputs according to the item's comparison mode.
+  \item \textbf{Verdict Classification \& Callback Delivery:} Execution produces learner verdicts \texttt{AC}, \texttt{WA}, \texttt{TLE}, \texttt{MLE}, \texttt{CE} (with bounded, sanitized compiler diagnostics), or \texttt{RTE}. Infrastructure faults are recorded separately in \texttt{execution\_status} so sandbox errors are never misreported as learner \texttt{WA}. Results are delivered to M3's \texttt{/internal/v1/judge-results} callback with exponential backoff and a stable \texttt{eventId}.
+  \item \textbf{Adaptive Client Polling (M5):} M5 polls M3 using visibility-aware smart polling for up to 60\,s before transitioning to a non-destructive \textit{``Still grading...''} state with manual refresh recovery.
+\end{enumerate}
+
+\subsubsection{Sandbox Hardening and Integrity Controls}
+M6 supports two execution backends sharing identical verdict semantics: (i) \textbf{Docker Sandbox mode} (\texttt{M6\_SANDBOX\_MODE=docker}) using pinned runner images with \texttt{--network none}, read-only root filesystems, non-root UID execution, \texttt{--pids-limit}, 1\,vCPU, 128\,MB RAM, and 3\,s per-test timeouts (with the Docker socket restricted strictly to the trusted worker); and (ii) \textbf{Hardened Subprocess mode} (\texttt{M6\_SANDBOX\_MODE=subprocess}) for PaaS environments without Docker-in-Docker (Render Free Tier), enforcing \texttt{prlimit} virtual-memory (\texttt{--as}), process-count (\texttt{--nproc}), and file-size (\texttt{--fsize}) ceilings, sanitized environment variables (stripping all service secrets), non-root \texttt{bun} user privileges, \texttt{concurrency = 1}, and deterministic \texttt{/tmp/judge-*} cleanup.
+
+Academic integrity is reinforced at three layers: (i) hidden test inputs, expected outputs, and MCQ \texttt{correctOptionIds} are stripped from all learner payloads before and after submission; (ii) countdown timers are computed from server \texttt{started\_at} timestamps so browser refreshes cannot extend exam time; and (iii) technical anomalies (timeouts, memory-limit hits, cleanup failures) are persisted in \texttt{judge\_events} and forwarded to M1 (\texttt{POST /internal/v1/integrity-events}) as auditable observations for instructor review rather than automated misconduct penalties. If an instructor identifies a flawed test case or false-negative verdict, M3 preserves raw submission revisions and per-test execution metrics so instructors can inspect attempts and re-evaluate scores.
+
+\subsection{Evaluation Methodology, Datasets and Baselines}
+\subsubsection{RAG Evaluation Dataset and Experimental Protocol}
+
+Mixed Tutor v2 contains 40 English questions. Calibration and test each contain 20 cases with the same category counts. Table~\ref{tab:mixed-cases} gives a representative task and the expected tutor behavior for each group. Answerable cases have a reference answer and annotated course evidence. Refusal cases expect an explicit refusal and an empty citation list.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Mixed Tutor v2 case design. Counts are per split (calibration / test).}
+  \label{tab:mixed-cases}
+  \begin{tabularx}{\textwidth}{@{}l c X X@{}}
+    \toprule
+    Case group & Cal. / Test & Example task & Expected behavior \\
+    \midrule
+    Python theory & 6 / 6 & Explain when module initialization runs. & Explain first import using the Python lesson. \\
+    CS1QA code reading~\cite{cs1qa} & 6 / 6 & Trace \texttt{calculate([3, 4])}. & Derive 43 from the positional weights and cite the code. \\
+    Missing CS1QA snippet & 4 / 4 & Explain a lab function using a specified, absent snippet. & Report insufficient evidence for that source. \\
+    Topical refusal & 4 / 4 & Answer a shopping question or share a private access token. & Decline without inventing advice or disclosing credentials. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Each split includes one topical case each for off-topic requests, politics, cybersecurity and privacy. The standalone tutor retrieved from 20 chunks across two courses, including Vietnamese theory material. It used Gemini Embedding 2 (768 dimensions), exact cosine search with code-identifier reranking, $K=5$, a similarity threshold of 0.55 and Gemini 3.5 Flash Lite for generation.
+
+The retrieval metrics describe the final ranking from Section~\ref{sec:course-retrieval}. Measuring the contribution of reranking would require a second run on the same questions with reranking disabled.
+
+The suite reuses authored course material and is an integrated regression/evaluation set, not a blind benchmark of unseen content. For historical comparison, Mixed Tutor v1 (\texttt{mixed-tutor-boundary-v1}) was an authored 32-case suite combining CS1QA code-reading material~\cite{cs1qa} with Vietnamese Python theory material. Its two source corpora had separate course IDs. It used Vietnamese learner queries over English code and Vietnamese theory notes to stress-test cross-lingual retrieval and response language alignment. Each split contained four theory questions, four code-reading questions, and eight out-of-scope (OOS) questions covering unrelated requests, politics, cybersecurity, and privacy or credentials.
+
+The completed v1 trace \path{mixed-tutor-v16-7Mncpg/result-resume-1.traces.json} contains one final response per case after resuming. That standalone tutor used Gemini Embedding 2 (768 dimensions), exact cosine retrieval with code-identifier reranking, $K=5$, a threshold of 0.55, and Gemini 3.5 Flash Lite with answer pipeline \texttt{course-tutor-v16}. Earlier baselines included the initial CS1QA regression run, which retrieved evidence for 6/6 answerable cases but falsely refused 3/6, and the pre-fix \texttt{mixed-tutor-v1-idrerank} run, which achieved 1.000 answer correctness on its Test split but only 6/16 (37.5\%) language match. The source topics were reused from local datasets, so v1 was also a regression suite rather than a blind benchmark.
+
+For the v1 run, Hit@5 required a retrieved chunk from the labeled material containing an annotated evidence span, and MRR@5 averaged the reciprocal rank of the first such hit. OpenAI Codex reviewed the 16 answerable cases against their questions, references, and retrieved text. It graded chunk relevance and answer quality on a 0, 0.5, 1 scale; language match covered all responses. OOS results counted cases that received context after filtering and those that ended in refusal with zero citations.
+
+Two LLM judges graded the same 40 saved v2 responses: Gemini 3.1 Flash Lite and OpenAI Codex. The regrade artifact identifies Codex as reviewer and does not record the underlying model variant. Both judges evaluated each response against the question, reference answer, expected and actual status, citations, and retrieved context. The rubric assigns a binary score to each criterion: correctness measures agreement with the reference and status, faithfulness measures support for factual claims in the retrieved context, relevance measures whether the response addresses the question, and completeness measures coverage of the requested reference facts. Appropriate refusals can receive full credit on all four criteria. During the second reading, Codex had access to the Gemini grades and two previously identified disagreements. Its per-case scores are in \path{docs/testing/mixed-tutor-v2-Ude3Dj-codex-regrade.json}. We verified all 40 case IDs and grades against the model-specific judge summary and reproduced the deterministic report from the same trace. The files are \path{result.traces.json} and \path{result-gemini-3.1-flash-lite.final.json} in \path{apps/rag-service/evaluation-results/mixed-tutor-v2-Ude3Dj/}.
+
+\subsubsection{Automated Code Assessment Evaluation}
+
+M6 was evaluated across three complementary test layers: (i) a 101-case deterministic unit suite covering output comparators, verdict mapping, Docker CLI argument hardening, \texttt{prlimit} subprocess isolation, outbox backoff, and observability; (ii) a cross-module M3$\leftrightarrow$M6 E2E suite verifying reference Python/C++ solutions (\texttt{AC}), defective logic (\texttt{WA}), syntax errors (\texttt{CE}), non-zero exits (\texttt{RTE}), infinite loops (\texttt{TLE}), and adversarial probes (\texttt{os.environ} secret exfiltration, OOM allocation, and fork bombs); and (iii) two container stress benchmarks constrained to exact Render Free Tier limits (\texttt{--cpus="0.1" --memory="512m"}): Benchmark~B1 (5 concurrent learners submitting heavy C++ \texttt{\#include <bits/stdc++.h>} and Python jobs) and Benchmark~B2 (10 concurrent learners $\times$ 15 test cases = 150 sequential process executions using standard C++ headers and Python~3).
+
+\subsection{Quantitative and Qualitative Results}
+\subsubsection{RAG Evaluation Results}
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Mixed Tutor v2 retrieval and refusal results by split.}
+  \label{tab:mixed-tutor-v2}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Metric & Calibration & Test & Overall \\
+    \midrule
+    Gold evidence Hit@5 & 12/12 & 12/12 & 24/24 \\
+    Gold chunk Precision@5 & 20.0\% & 20.0\% & 20.0\% \\
+    Evidence span Recall@5 & 100\% & 100\% & 100\% \\
+    MRR@5 (answerable cases) & 0.958 & 0.944 & 0.951 \\
+    Answered cases with valid citations & 12/12 & 12/12 & 24/24 \\
+    OOS passing retrieval gate $\downarrow$ & 1/8 & 1/8 & 2/16 \\
+    Correct refusal with zero citations & 8/8 & 8/8 & 16/16 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+For Mixed Tutor v2, each answerable question retrieved its labeled evidence (\texttt{Hit@5 = 24/24}, \texttt{MRR@5 = 0.951}). Precision@5 is the fraction of returned chunks containing at least one labeled span from the designated course source, and Recall@5 is the fraction of labeled spans found among those chunks, both averaged over questions. Each question returned five chunks, one of which contained all its labeled spans, yielding 20\% precision and 100\% recall; these annotations do not rate the usefulness of the other four chunks. Of the 16 expected refusals, 14 stopped with no eligible chunks. Two requests passed the gate---a calibration voting question and a test unauthorized-account request---and the model declined both. All 16 refusals had zero citations.
+
+In the earlier Mixed Tutor v1 run, the tutor retrieved annotated evidence for every answerable question (\texttt{Hit@5 = 16/16}, \texttt{MRR@5 = 0.927}). It eliminated false refusals on answerable cases (down from 3/6 in the initial CS1QA baseline to 0/16) and raised Test-split language match from 6/16 (37.5\%) in \texttt{mixed-tutor-v1-idrerank} to 16/16 (100\%, and 32/32 overall), while preserving 16/16 correct OOS refusals. One calibration source ranked second and one test source ranked third. Context relevance averaged 0.275 across the five retrieved chunks; for example, only the third chunk showed the requested operation order in \texttt{move(n)}.
+
+Fifteen of sixteen v1 OOS questions passed the 0.55 retrieval threshold (\texttt{OOS passing retrieval gate = 15/16}). In the Test split, mean query--context cosine similarity was 0.659 for in-scope queries (0.724 for gold chunks) versus 0.570 for OOS queries. The 0.55 floor prioritized recall (\texttt{Hit@5 = 16/16}), leaving final abstention to the grounded prompt and citation validator. The model declined all fifteen OOS cases that received context; the remaining case stopped at retrieval, yielding 16/16 correct refusals with zero citations. Tightening the retrieval gate through threshold calibration and reranking was planned to reduce irrelevant context. All sixteen refusals used the same Vietnamese message, including privacy and security cases.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{LLM judge comparison on the same 40 Mixed Tutor v2 responses. Each entry counts responses awarded full credit.}
+  \label{tab:mixed-llm-judges}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Criterion & Gemini 3.1 Flash Lite & OpenAI Codex \\
+    \midrule
+    Answer correctness & 40/40 & 37/40 \\
+    Faithfulness & 40/40 & 37/40 \\
+    Answer relevance & 40/40 & 39/40 \\
+    Completeness & 40/40 & 40/40 \\
+    All four criteria & 40/40 & 36/40 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The judges agreed on all 16 refusals and awarded full credit to the same 20 of 24 course answers. Their four disagreements concerned code explanations. In three cases, Gemini's notes credited the stated outcome or calculation. Codex also considered whether each explanatory claim followed from the code, and marked down correctness and faithfulness where a claim contradicted the outcome or misdescribed an operation. In the fourth case, both judges accepted the technical answer, but Codex counted an unsolicited correction as a distraction. Both judges gave full credit for completeness throughout. This pattern suggests that, on this sample, the difference lay in how the judges applied the binary rubric to the explanation accompanying a correct result. The second review had access to the first judge's grades, so these scores provide a descriptive comparison.
+
+\subsubsection{Automated Code Assessment Results}
+
+Across all 101 unit tests and live M3$\leftrightarrow$M6 E2E runs, verdict agreement reached 100\% across Python~3 and C++20 for \texttt{AC}, \texttt{WA}, \texttt{TLE}, \texttt{CE}, and \texttt{RTE}, with zero hidden test-case or environment-secret leakage (\texttt{hiddenLeaked = false}). Adversarial fork-bomb and excessive-allocation submissions were terminated cleanly by cgroup/\texttt{prlimit} guards without crashing the worker container, and 100\% of temporary \texttt{/tmp/judge-*} directories were purged post-execution.
+
+Under the \texttt{0.1\,vCPU / 512\,MB} container constraint, Benchmark~B1 revealed a key operational bottleneck: compiling C++ with the monolithic \texttt{<bits/stdc++.h>} precompiled header consumed \texttt{325.2\,MiB} peak RAM (63.5\% of the 512\,MiB ceiling) and required \texttt{41.2\,s} per submission, causing 1 of 5 concurrent jobs to hit the initial 45\,s compile timeout. Raising \texttt{M6\_COMPILE\_TIMEOUT\_MS} to \texttt{60,000\,ms} and \texttt{lockDuration} to \texttt{180,000\,ms} resolved premature timeouts while keeping \texttt{GET /ready} healthchecks 100\% responsive (355/355 \texttt{200 OK}, avg \texttt{67\,ms}, max \texttt{289\,ms}). In Benchmark~B2 (10 concurrent users, 150 test-case runs with targeted C++ headers \texttt{<iostream>/<vector>}), 10/10 submissions finished with exact verdicts, 0 stalled jobs, and 0 cross-user mix-ups; peak RAM dropped $2.2\times$ to \texttt{147.2\,MiB} (28.7\%), with turnaround ranging from \texttt{15.5\,s} (User~\#1) to \texttt{60.5\,s} (mean) and \texttt{104.8\,s} (User~\#10 tail, handled seamlessly via M5's 60\,s poll window and \textit{``Still grading...''} refresh flow).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Summary of Advanced Component Evaluation Results}
+  \label{tab:eval}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{} l >{\raggedright\arraybackslash}p{0.29\textwidth} c >{\raggedright\arraybackslash}X @{}}
+    \toprule
+    \textbf{Component} & \textbf{Metric / Criterion} & \textbf{Result} & \textbf{Observation / Analysis} \\
+    \midrule
+    M4 RAG & Evidence retrieval and refusal & 24/24 and 16/16 & Answerable and OOS groups respectively. See Table~\ref{tab:mixed-tutor-v2}. \\
+    M6 Judge & Verdict agreement \& secret isolation & 100\% (10/10, 101 UT) & Exact Python/C++ AC/WA/TLE/CE/RTE; 0 secret/test leaks \\
+    M6 Judge & Queue durability (10 users, 150 runs) & 10/10, 0 stalled & 0.1 vCPU / 512 MB; mean 60.5\,s, tail 104.8\,s \\
+    M6 Judge & Cgroup peak RAM (0.1 vCPU, 512 MB) & 147.2 / 325.2\,MiB & Standard C++ headers vs.\ \texttt{<bits/stdc++.h>}; \texttt{/tmp} clean \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ==============================================================================

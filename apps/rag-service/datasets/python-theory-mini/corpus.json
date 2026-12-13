@@ -1,0 +1,50 @@
+[
+  {
+    "materialId": "2ca994dc-f57f-50fb-b504-142ad3199044",
+    "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+    "title": "Biến và phép gán",
+    "textContent": "# Biến và phép gán\n\nBiến trong Python là tên được liên kết với một đối tượng. Phép gán đánh giá biểu thức ở vế phải rồi liên kết tên ở vế trái với kết quả. Gán lại một tên làm thay đổi liên kết của tên đó; thao tác này không tự sửa đối tượng cũ. Nhiều tên có thể cùng tham chiếu đến một đối tượng. Kiểu dữ liệu thuộc về đối tượng mà tên đang tham chiếu."
+  },
+  {
+    "materialId": "4b7c6e2c-8602-5a5f-8eb9-c5df463db1b2",
+    "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+    "title": "Đối tượng mutable và immutable",
+    "textContent": "# Đối tượng mutable và immutable\n\nĐối tượng mutable cho phép thay đổi giá trị sau khi được tạo; giá trị của đối tượng immutable không thay đổi sau khi tạo. List và dictionary là mutable; số, chuỗi và tuple là immutable. Khi một tuple chứa một list, nội dung list bên trong vẫn có thể thay đổi. Điều đó không cho phép thay thế các tham chiếu phần tử của chính tuple và không làm tuple trở thành mutable."
+  },
+  {
+    "materialId": "36a9472c-f6a6-5815-a075-be3d807b9b09",
+    "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+    "title": "List và tuple",
+    "textContent": "# List và tuple\n\nList và tuple đều là cấu trúc dãy, cho phép truy cập phần tử theo vị trí. List là mutable: có thể thêm, xóa hoặc thay thế phần tử. Tuple là immutable: không thể thay thế các phần tử theo vị trí sau khi tạo. Tuple thường dùng cho một nhóm dữ liệu có cấu trúc cố định; list thường dùng cho tập phần tử cần thay đổi. Lựa chọn phụ thuộc nhu cầu sửa dữ liệu, không chỉ cách viết dấu ngoặc."
+  },
+  {
+    "materialId": "3d285a84-22a1-5b07-9fd5-fde52435ffcb",
+    "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+    "title": "Dictionary và khóa",
+    "textContent": "# Dictionary và khóa\n\nDictionary lưu dữ liệu theo cặp khóa và giá trị. Trong một dictionary, mỗi khóa là duy nhất; lưu giá trị mới vào một khóa đã có sẽ thay thế giá trị trước đó. Có thể tra cứu giá trị bằng khóa thay vì vị trí trong dãy. Số và chuỗi có thể làm khóa. List không thể làm khóa vì có thể thay đổi. Một tuple có thể làm khóa nếu các phần tử của nó, kể cả phần tử lồng nhau, đều phù hợp để làm khóa."
+  },
+  {
+    "materialId": "e2f85cd1-ffa1-507a-8923-2434aa661245",
+    "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+    "title": "Hàm và giá trị trả về",
+    "textContent": "# Hàm và giá trị trả về\n\nHàm đóng gói một phần công việc có thể gọi lại. Tham số cho phép hàm nhận dữ liệu khi được gọi. Lệnh return kết thúc lần gọi hàm hiện tại và chuyển giá trị về nơi gọi. Nếu không ghi biểu thức sau return, hoặc thực thi đến cuối hàm mà không gặp return, giá trị trả về là None. Trả về giá trị không đồng nghĩa với in nó ra màn hình; muốn hiển thị cần một thao tác xuất như print."
+  },
+  {
+    "materialId": "eec43486-f936-5e1c-9bd4-213cc7c2bcbe",
+    "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+    "title": "Ngoại lệ và xử lý lỗi",
+    "textContent": "# Ngoại lệ và xử lý lỗi\n\nLỗi cú pháp được phát hiện khi phân tích cú pháp. Ngoại lệ là lỗi có thể phát sinh khi thực thi một câu lệnh dù cú pháp hợp lệ. Khối try chứa thao tác cần theo dõi; nếu xuất hiện ngoại lệ phù hợp, phần còn lại của khối try được bỏ qua và khối except tương ứng được thực hiện. Ngoại lệ không khớp sẽ được chuyển ra ngoài. Khối finally được thực hiện trước khi rời câu lệnh try, kể cả khi xảy ra ngoại lệ, nên thường dùng để dọn dẹp tài nguyên."
+  },
+  {
+    "materialId": "c87de1e6-c44f-5ae5-9693-abe8da6e7751",
+    "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+    "title": "Namespace và phạm vi tên",
+    "textContent": "# Namespace và phạm vi tên\n\nNamespace là ánh xạ từ tên đến đối tượng. Scope là vùng của chương trình nơi có thể truy cập trực tiếp một namespace. Trong hàm thông thường, Python tìm tên trong phạm vi local, các hàm bao ngoài, global của module rồi đến built-in. Phép gán tên trong hàm thường tạo hoặc cập nhật tên local. Khai báo global cho phép gán vào tên ở namespace module; nonlocal dùng với tên đã có trong một hàm bao ngoài."
+  },
+  {
+    "materialId": "d9f01ab2-241d-590b-93d5-6a8177278c48",
+    "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+    "title": "Module và import",
+    "textContent": "# Module và import\n\nModule là một file chứa định nghĩa và câu lệnh Python, thường có đuôi .py. Module giúp chia chương trình thành các phần để dễ bảo trì và dùng lại định nghĩa ở nhiều nơi. Lệnh import nạp module và tạo tên để truy cập module trong namespace đang dùng. Mỗi module có namespace riêng cho các định nghĩa của nó. Những câu lệnh khởi tạo ở mức module được thực hiện khi module được import lần đầu trong một phiên làm việc thông thường."
+  }
+]

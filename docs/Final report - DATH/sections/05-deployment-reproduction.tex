@@ -1,0 +1,73 @@
+% SECTION 5: DEPLOYMENT, REPRODUCIBILITY & DEMO PACKAGE (3 pts)
+% ==============================================================================
+\section{Deployment, Reproducibility and Demo Package}
+
+\subsection{Production Deployment Topology}
+Table~\ref{tab:deploy-urls} lists the live production endpoints on Render and the finalized source-code repository for independent evaluation. LurnKode ships an infrastructure-as-code blueprint (\texttt{render.yaml}) targeting a zero-cost cloud topology alongside full local Docker Compose parity:
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Live Production Deployment Endpoints and Source Repository}
+  \label{tab:deploy-urls}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{0.31\textwidth} >{\raggedright\arraybackslash}X @{}}
+    \toprule
+    \textbf{Artifact / Service} & \textbf{Live URL / Repository Reference} \\
+    \midrule
+    Production Web App (M5 UI) & \url{https://lurnkode-ui.onrender.com} \\
+    Backend API Gateway (M1+M2) & \url{https://lurnkode-api.onrender.com} \\
+    Interactive OpenAPI / Swagger Docs & \url{https://lurnkode-api.onrender.com/docs} \\
+    Supporting Services (M3, M4, M6) & \nolinkurl{lurnkode-assessment.onrender.com}, \nolinkurl{lurnkode-rag.onrender.com}, \nolinkurl{lurnkode-judge.onrender.com} \\
+    Source Code Repository (GitHub) & \url{https://github.com/VP2802/LurnKode} (branch \texttt{develop}, verified at \texttt{f9ae056}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\begin{itemize}
+  \item \textbf{Cloud Topology (Render Blueprint):} Provisions one managed PostgreSQL 16 instance (\texttt{lurnkode-db} with \texttt{pgvector}, logically partitioned across M1/M2 tables, M3 tables, the \texttt{m4\_rag} schema, and \texttt{judge\_*} tables with zero naming collisions), one managed Redis instance (\texttt{lurnkode-redis} with \texttt{m6:} key prefixing), and five Dockerized web services: \texttt{lurnkode-ui} (Next.js standalone), \texttt{lurnkode-api} (M1+M2 Gateway), \texttt{lurnkode-assessment} (M3), \texttt{lurnkode-rag} (M4), and \texttt{lurnkode-judge} (M6 combined API/dispatcher/worker running \texttt{Dockerfile.render} with hardened \texttt{prlimit} subprocess sandboxing and \texttt{M6\_COMPILE\_TIMEOUT\_MS=60000}).
+  \item \textbf{Secret \& Environment Architecture:} No secrets or \texttt{.env} files are committed to Git. Asymmetric RS256 keys (\texttt{JWT\_PRIVATE\_KEY\_BASE64} confined strictly to M1), \texttt{GEMINI\_API\_KEY} (confined to M4), and auto-generated machine credentials (\texttt{INTERNAL\_SERVICE\_KEY}, \texttt{JUDGE\_API\_TOKEN}, \texttt{JUDGE\_CALLBACK\_TOKEN}) are injected via environment configuration; browser clients only receive same-origin proxy paths without \texttt{NEXT\_PUBLIC\_} secret exposure.
+\end{itemize}
+
+\subsection{Local Installation and Reproduction Guide}
+Any evaluator can reproduce the complete M1--M6 stack locally on Linux, macOS, or Windows (Docker Desktop + Bun $\ge 1.3$):
+\begin{enumerate}
+  \item \textbf{Configure Environment:} Clone the repository, copy \texttt{apps/api/.env.example} to \texttt{apps/api/.env}, and set \texttt{GEMINI\_API\_KEY} in \texttt{apps/rag-service/.env} (optional if testing without live LLM generation).
+  \item \textbf{Launch Containers in Network Order:}
+{\small
+\begin{verbatim}
+docker compose --profile rag up -d --build
+docker compose -f apps/assessment-service/docker-compose.yml up -d --build
+docker compose -f m6-judge/docker-compose.yml \
+               -f m6-judge/docker-compose.integration.yml up -d --build
+\end{verbatim}
+}
+  The \texttt{api} container automatically applies Drizzle SQL migrations (\texttt{0000}--\texttt{0003}) before binding port \texttt{8000}.
+  \item \textbf{Seed Demo Data \& Verify Health:}
+{\small
+\begin{verbatim}
+bun run scripts/seed-production-demo.ts
+curl http://localhost:8000/health && curl http://localhost:4000/ready
+\end{verbatim}
+}
+  Open \texttt{http://localhost:3001} for the Web UI and \texttt{http://localhost:8000/docs} for OpenAPI documentation.
+\end{enumerate}
+
+\subsection{Seed Data and Demo Accounts}
+The idempotent seeder (\texttt{scripts/seed-production-demo.ts}) populates a production-like dataset without resetting existing records: 21 user accounts across all three roles, 3 multi-chapter computer-science courses (\textit{Algorithms \& Data Structures Mastery}, \textit{Database Internals \& PostgreSQL}, and \textit{Systems Programming in C++20}), Markdown/Video/Slide materials (with RAG indexing triggered for eligible sources), enrollments at varied progress stages, threaded discussions, 6 moderation reports (\texttt{pending}, \texttt{resolved}, \texttt{dismissed}), and a comprehensive M3 assessment combining single-choice, multiple-choice, Python~3, and C++20 items. Table~\ref{tab:demo-accounts} lists the primary role accounts; full credentials for the live deployment are supplied securely in the final submission email package (and locally in \texttt{apps/api/.env.demo-accounts}).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Representative Demo Accounts Across Platform Roles}
+  \label{tab:demo-accounts}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}l l X@{}}
+    \toprule
+    \textbf{Role} & \textbf{Demo Account Email} & \textbf{Pre-Seeded Workflow Coverage} \\
+    \midrule
+    Administrator & \texttt{admin2@lurnkode.test} & User role/status management, category CRUD, 6 moderation reports, platform analytics \\
+    Instructor & \texttt{e2e-instructor1@lurnkode.test} & Owns published courses in Studio, curriculum/RAG material flags, M3 quiz \& code items \\
+    Learner & \texttt{learner01@lurnkode.test} & Enrolled in published courses, sequential lessons, AI Tutor chat, MCQ \& Python/C++ labs \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

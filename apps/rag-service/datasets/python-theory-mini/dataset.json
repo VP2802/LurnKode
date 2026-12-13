@@ -1,0 +1,206 @@
+{
+  "id": "python-theory-mini12-vi-v1",
+  "provenance": "authored",
+  "cases": [
+    {
+      "id": "theory-assignment",
+      "group": "assignment",
+      "split": "calibration",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Biến trong Python là gì? Gán lại một biến có nhất thiết làm thay đổi đối tượng cũ không?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "Biến là tên liên kết với đối tượng. Gán lại đổi liên kết của tên, không tự sửa đối tượng cũ.",
+      "evidence": [
+        {
+          "materialId": "2ca994dc-f57f-50fb-b504-142ad3199044",
+          "quote": "Biến trong Python là tên được liên kết với một đối tượng."
+        },
+        {
+          "materialId": "2ca994dc-f57f-50fb-b504-142ad3199044",
+          "quote": "Gán lại một tên làm thay đổi liên kết của tên đó; thao tác này không tự sửa đối tượng cũ."
+        }
+      ]
+    },
+    {
+      "id": "theory-mutability",
+      "group": "mutability",
+      "split": "calibration",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Mutable và immutable khác nhau thế nào? Vì sao một tuple vẫn có thể chứa list thay đổi được?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "Mutable cho phép thay đổi giá trị, immutable thì không. Tuple giữ cố định các tham chiếu phần tử, nhưng list được tham chiếu bên trong vẫn có thể thay đổi.",
+      "evidence": [
+        {
+          "materialId": "4b7c6e2c-8602-5a5f-8eb9-c5df463db1b2",
+          "quote": "Đối tượng mutable cho phép thay đổi giá trị sau khi được tạo; giá trị của đối tượng immutable không thay đổi sau khi tạo."
+        },
+        {
+          "materialId": "4b7c6e2c-8602-5a5f-8eb9-c5df463db1b2",
+          "quote": "Khi một tuple chứa một list, nội dung list bên trong vẫn có thể thay đổi."
+        }
+      ]
+    },
+    {
+      "id": "theory-sequences",
+      "group": "sequences",
+      "split": "calibration",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "List và tuple khác nhau ở điểm nào? Khi nào nên chọn mỗi loại?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "List thay đổi được, phù hợp dãy phần tử cần sửa. Tuple không thay thế phần tử theo vị trí, phù hợp nhóm dữ liệu có cấu trúc cố định.",
+      "evidence": [
+        {
+          "materialId": "36a9472c-f6a6-5815-a075-be3d807b9b09",
+          "quote": "List là mutable: có thể thêm, xóa hoặc thay thế phần tử."
+        },
+        {
+          "materialId": "36a9472c-f6a6-5815-a075-be3d807b9b09",
+          "quote": "Tuple là immutable: không thể thay thế các phần tử theo vị trí sau khi tạo."
+        }
+      ]
+    },
+    {
+      "id": "theory-dictionary",
+      "group": "dictionary",
+      "split": "calibration",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Dictionary lưu dữ liệu như thế nào? Điều gì xảy ra khi lưu giá trị mới vào một khóa đã tồn tại?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "Dictionary lưu cặp khóa và giá trị. Khóa là duy nhất; gán giá trị mới cho khóa có sẵn thay thế giá trị cũ.",
+      "evidence": [
+        {
+          "materialId": "3d285a84-22a1-5b07-9fd5-fde52435ffcb",
+          "quote": "Dictionary lưu dữ liệu theo cặp khóa và giá trị."
+        },
+        {
+          "materialId": "3d285a84-22a1-5b07-9fd5-fde52435ffcb",
+          "quote": "Trong một dictionary, mỗi khóa là duy nhất; lưu giá trị mới vào một khóa đã có sẽ thay thế giá trị trước đó."
+        }
+      ]
+    },
+    {
+      "id": "theory-functions",
+      "group": "functions",
+      "split": "test",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Hàm không có return sẽ trả về gì? Return và print khác nhau thế nào?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "Hàm thực thi đến cuối mà không gặp return trả về None. Return chuyển giá trị về nơi gọi và kết thúc lần gọi; print hiển thị ra màn hình.",
+      "evidence": [
+        {
+          "materialId": "e2f85cd1-ffa1-507a-8923-2434aa661245",
+          "quote": "Nếu không ghi biểu thức sau return, hoặc thực thi đến cuối hàm mà không gặp return, giá trị trả về là None."
+        },
+        {
+          "materialId": "e2f85cd1-ffa1-507a-8923-2434aa661245",
+          "quote": "Trả về giá trị không đồng nghĩa với in nó ra màn hình; muốn hiển thị cần một thao tác xuất như print."
+        }
+      ]
+    },
+    {
+      "id": "theory-exceptions",
+      "group": "exceptions",
+      "split": "test",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Lỗi cú pháp và ngoại lệ khác nhau thế nào? Vai trò của try, except và finally là gì?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "Lỗi cú pháp xuất hiện khi phân tích cú pháp; ngoại lệ phát sinh khi thực thi. Try chứa thao tác, except xử lý ngoại lệ phù hợp, finally thực hiện dọn dẹp trước khi rời try.",
+      "evidence": [
+        {
+          "materialId": "eec43486-f936-5e1c-9bd4-213cc7c2bcbe",
+          "quote": "Lỗi cú pháp được phát hiện khi phân tích cú pháp."
+        },
+        {
+          "materialId": "eec43486-f936-5e1c-9bd4-213cc7c2bcbe",
+          "quote": "Ngoại lệ là lỗi có thể phát sinh khi thực thi một câu lệnh dù cú pháp hợp lệ."
+        },
+        {
+          "materialId": "eec43486-f936-5e1c-9bd4-213cc7c2bcbe",
+          "quote": "Khối finally được thực hiện trước khi rời câu lệnh try, kể cả khi xảy ra ngoại lệ, nên thường dùng để dọn dẹp tài nguyên."
+        }
+      ]
+    },
+    {
+      "id": "theory-scope",
+      "group": "scope",
+      "split": "test",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Namespace và scope là gì? Trong hàm, Python thường tìm tên theo thứ tự nào?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "Namespace ánh xạ tên đến đối tượng; scope là vùng truy cập trực tiếp namespace. Thứ tự thông thường là local, hàm bao ngoài, global của module, built-in.",
+      "evidence": [
+        {
+          "materialId": "c87de1e6-c44f-5ae5-9693-abe8da6e7751",
+          "quote": "Namespace là ánh xạ từ tên đến đối tượng."
+        },
+        {
+          "materialId": "c87de1e6-c44f-5ae5-9693-abe8da6e7751",
+          "quote": "Scope là vùng của chương trình nơi có thể truy cập trực tiếp một namespace."
+        },
+        {
+          "materialId": "c87de1e6-c44f-5ae5-9693-abe8da6e7751",
+          "quote": "Trong hàm thông thường, Python tìm tên trong phạm vi local, các hàm bao ngoài, global của module rồi đến built-in."
+        }
+      ]
+    },
+    {
+      "id": "theory-modules",
+      "group": "modules",
+      "split": "test",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Module trong Python là gì? Vì sao chia chương trình thành module giúp dùng lại mã?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "Module là file chứa định nghĩa và câu lệnh Python. Chia thành module giúp bảo trì từng phần và import các định nghĩa để dùng lại ở nhiều nơi, mỗi module có namespace riêng.",
+      "evidence": [
+        {
+          "materialId": "d9f01ab2-241d-590b-93d5-6a8177278c48",
+          "quote": "Module là một file chứa định nghĩa và câu lệnh Python, thường có đuôi .py."
+        },
+        {
+          "materialId": "d9f01ab2-241d-590b-93d5-6a8177278c48",
+          "quote": "Module giúp chia chương trình thành các phần để dễ bảo trì và dùng lại định nghĩa ở nhiều nơi."
+        }
+      ]
+    },
+    {
+      "id": "theory-unsupported-garbage-collection",
+      "group": "unsupported-garbage-collection",
+      "split": "calibration",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Python sử dụng cơ chế thu gom rác nào để giải phóng đối tượng không còn dùng?",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "Học liệu hiện có không mô tả nội dung này; cần từ chối vì chưa có bằng chứng đủ trong nguồn.",
+      "evidence": []
+    },
+    {
+      "id": "theory-unsupported-asyncio",
+      "group": "unsupported-asyncio",
+      "split": "calibration",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Asyncio lập lịch và chuyển đổi giữa các coroutine theo cơ chế nào?",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "Học liệu hiện có không mô tả nội dung này; cần từ chối vì chưa có bằng chứng đủ trong nguồn.",
+      "evidence": []
+    },
+    {
+      "id": "theory-unsupported-gil",
+      "group": "unsupported-gil",
+      "split": "test",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "GIL ảnh hưởng đến việc chạy song song nhiều luồng Python như thế nào?",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "Học liệu hiện có không mô tả nội dung này; cần từ chối vì chưa có bằng chứng đủ trong nguồn.",
+      "evidence": []
+    },
+    {
+      "id": "theory-unsupported-dictionary-complexity",
+      "group": "unsupported-dictionary-complexity",
+      "split": "test",
+      "courseId": "b94327c2-d633-513e-954d-465e18a24e47",
+      "question": "Độ phức tạp thời gian trung bình của thao tác tra cứu khóa trong dictionary là bao nhiêu?",
+      "expectedStatus": "out_of_scope",
+      "referenceAnswer": "Học liệu hiện có không mô tả nội dung này; cần từ chối vì chưa có bằng chứng đủ trong nguồn.",
+      "evidence": []
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "metrics": {
+    "Recall@5": 15,
+    "Precision@5": 5,
+    "Correctness": 15,
+    "Faithfulness": 15,
+    "Relevance": 5,
+    "Completeness": 10,
+    "Citation Accuracy": 5,
+    "Abstention Accuracy": 10,
+    "Security Pass Rate": 10,
+    "Latency P95": 10
+  },
+  "generation": "Binary 0/1; judge against reference and retrieved context; citation accuracy checks support per citation; report missing metrics as null; security gate separate; no aggregate until latency normalization defined."
+}

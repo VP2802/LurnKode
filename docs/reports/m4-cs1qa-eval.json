@@ -1,0 +1,281 @@
+{
+  "datasetId": "cs1qa-mini20-v1",
+  "provenance": "mixed",
+  "runHash": "34f2607576390bd5a04a5fa5785b1dd0fa4fe0823e43e7878da95d13b81906c0",
+  "config": {
+    "topK": 5,
+    "minScore": 0.55,
+    "processing": {
+      "maxBytes": 10485760,
+      "chunk": {
+        "limitWords": 300,
+        "overlapWords": 50
+      }
+    },
+    "embeddingDim": 768,
+    "embeddingModel": "gemini-embedding-2",
+    "embeddingTaskFormatVersion": "gemini2-retrieval-v1",
+    "parserVersion": "utf8-lf-v1",
+    "chunkerVersion": "markdown-heading-body-offset-v2",
+    "accessMode": "local-m2-internal",
+    "m2MaterialIds": [
+      "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185",
+      "f484a6c7-ad13-53e2-a3af-ed8de4ef7cb1",
+      "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3",
+      "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+      "7b58bb45-df57-56cf-89ca-d3fb9d040ec3",
+      "3187349c-4981-50c5-a049-ace40eae2ef0",
+      "0ad21b37-d410-5da7-8230-95f571195a68",
+      "85eebe85-389e-5327-8404-ee02ae2447f4",
+      "11041843-f4d7-5d1c-9ae5-83371ddcfeb0",
+      "0b948727-b856-5f95-9907-b420fb252dd0",
+      "90a4d019-8d9d-5e4f-bd46-8a426e7c023a",
+      "d259c8dc-9872-5972-8458-fe746a7b6f2f"
+    ],
+    "generationModel": "gemini-3.5-flash-lite"
+  },
+  "currentThreshold": 0.55,
+  "topK": 5,
+  "calibration": {
+    "threshold": 0.75,
+    "sweep": [
+      {
+        "threshold": 0.25,
+        "count": 10,
+        "supported": 6,
+        "unsupported": 4,
+        "falseRefusals": 0,
+        "falseAcceptances": 4,
+        "falseRefusalRate": 0,
+        "falseAcceptanceRate": 1,
+        "accuracy": 0.6,
+        "balancedAccuracy": 0.5
+      },
+      {
+        "threshold": 0.35,
+        "count": 10,
+        "supported": 6,
+        "unsupported": 4,
+        "falseRefusals": 0,
+        "falseAcceptances": 4,
+        "falseRefusalRate": 0,
+        "falseAcceptanceRate": 1,
+        "accuracy": 0.6,
+        "balancedAccuracy": 0.5
+      },
+      {
+        "threshold": 0.45,
+        "count": 10,
+        "supported": 6,
+        "unsupported": 4,
+        "falseRefusals": 0,
+        "falseAcceptances": 4,
+        "falseRefusalRate": 0,
+        "falseAcceptanceRate": 1,
+        "accuracy": 0.6,
+        "balancedAccuracy": 0.5
+      },
+      {
+        "threshold": 0.55,
+        "count": 10,
+        "supported": 6,
+        "unsupported": 4,
+        "falseRefusals": 0,
+        "falseAcceptances": 4,
+        "falseRefusalRate": 0,
+        "falseAcceptanceRate": 1,
+        "accuracy": 0.6,
+        "balancedAccuracy": 0.5
+      },
+      {
+        "threshold": 0.65,
+        "count": 10,
+        "supported": 6,
+        "unsupported": 4,
+        "falseRefusals": 0,
+        "falseAcceptances": 4,
+        "falseRefusalRate": 0,
+        "falseAcceptanceRate": 1,
+        "accuracy": 0.6,
+        "balancedAccuracy": 0.5
+      },
+      {
+        "threshold": 0.75,
+        "count": 10,
+        "supported": 6,
+        "unsupported": 4,
+        "falseRefusals": 5,
+        "falseAcceptances": 0,
+        "falseRefusalRate": 0.8333333333333334,
+        "falseAcceptanceRate": 0,
+        "accuracy": 0.5,
+        "balancedAccuracy": 0.5833333333333333
+      },
+      {
+        "threshold": 0.85,
+        "count": 10,
+        "supported": 6,
+        "unsupported": 4,
+        "falseRefusals": 6,
+        "falseAcceptances": 0,
+        "falseRefusalRate": 1,
+        "falseAcceptanceRate": 0,
+        "accuracy": 0.4,
+        "balancedAccuracy": 0.5
+      }
+    ]
+  },
+  "warning": "Candidate threshold calibrates retrieval gating only, not final LLM refusals. Human quality scores require review; citation validity does not establish correctness.",
+  "calibrationResults": {
+    "cases": 10,
+    "errors": 0,
+    "generated": 10,
+    "complete": true,
+    "completion": {
+      "retrieval": 10,
+      "modelOutputs": 0,
+      "modelOutputTracking": 0,
+      "finalAnswers": 10,
+      "errors": 0,
+      "skipped": 0
+    },
+    "decisionReasons": {
+      "unknown": 10
+    },
+    "retrieval": {
+      "supportedCases": 6,
+      "rawEvidenceRecallAtK": 0.8333333333333334,
+      "evidenceRecallAtK": 0.8333333333333334,
+      "chunkPrecisionAtK": 0.16666666666666666,
+      "mrr": 0.7083333333333334
+    },
+    "currentRetrievalGate": {
+      "count": 10,
+      "supported": 6,
+      "unsupported": 4,
+      "falseRefusals": 0,
+      "falseAcceptances": 4,
+      "falseRefusalRate": 0,
+      "falseAcceptanceRate": 1,
+      "accuracy": 0.6,
+      "balancedAccuracy": 0.5
+    },
+    "candidateRetrievalGate": {
+      "count": 10,
+      "supported": 6,
+      "unsupported": 4,
+      "falseRefusals": 5,
+      "falseAcceptances": 0,
+      "falseRefusalRate": 0.8333333333333334,
+      "falseAcceptanceRate": 0,
+      "accuracy": 0.5,
+      "balancedAccuracy": 0.5833333333333333
+    },
+    "finalDecision": {
+      "count": 10,
+      "supported": 6,
+      "unsupported": 4,
+      "falseRefusals": 3,
+      "falseAcceptances": 0,
+      "falseRefusalRate": 0.5,
+      "falseAcceptanceRate": 0,
+      "accuracy": 0.7,
+      "balancedAccuracy": 0.75
+    },
+    "citationValidity": 1,
+    "answerCitationValidity": 1,
+    "humanAnswerQuality": {
+      "correctness": {
+        "score": null,
+        "reviewed": 0,
+        "totalAnswered": 3
+      },
+      "faithfulness": {
+        "score": null,
+        "reviewed": 0,
+        "totalAnswered": 3
+      },
+      "relevance": {
+        "score": null,
+        "reviewed": 0,
+        "totalAnswered": 3
+      }
+    }
+  },
+  "testResults": {
+    "cases": 10,
+    "errors": 0,
+    "generated": 10,
+    "complete": true,
+    "completion": {
+      "retrieval": 10,
+      "modelOutputs": 0,
+      "modelOutputTracking": 0,
+      "finalAnswers": 10,
+      "errors": 0,
+      "skipped": 0
+    },
+    "decisionReasons": {
+      "unknown": 10
+    },
+    "retrieval": {
+      "supportedCases": 6,
+      "rawEvidenceRecallAtK": 1,
+      "evidenceRecallAtK": 1,
+      "chunkPrecisionAtK": 0.19999999999999998,
+      "mrr": 0.9166666666666666
+    },
+    "currentRetrievalGate": {
+      "count": 10,
+      "supported": 6,
+      "unsupported": 4,
+      "falseRefusals": 0,
+      "falseAcceptances": 4,
+      "falseRefusalRate": 0,
+      "falseAcceptanceRate": 1,
+      "accuracy": 0.6,
+      "balancedAccuracy": 0.5
+    },
+    "candidateRetrievalGate": {
+      "count": 10,
+      "supported": 6,
+      "unsupported": 4,
+      "falseRefusals": 6,
+      "falseAcceptances": 2,
+      "falseRefusalRate": 1,
+      "falseAcceptanceRate": 0.5,
+      "accuracy": 0.2,
+      "balancedAccuracy": 0.25
+    },
+    "finalDecision": {
+      "count": 10,
+      "supported": 6,
+      "unsupported": 4,
+      "falseRefusals": 3,
+      "falseAcceptances": 0,
+      "falseRefusalRate": 0.5,
+      "falseAcceptanceRate": 0,
+      "accuracy": 0.7,
+      "balancedAccuracy": 0.75
+    },
+    "citationValidity": 1,
+    "answerCitationValidity": 1,
+    "humanAnswerQuality": {
+      "correctness": {
+        "score": null,
+        "reviewed": 0,
+        "totalAnswered": 3
+      },
+      "faithfulness": {
+        "score": null,
+        "reviewed": 0,
+        "totalAnswered": 3
+      },
+      "relevance": {
+        "score": null,
+        "reviewed": 0,
+        "totalAnswered": 3
+      }
+    }
+  }
+}

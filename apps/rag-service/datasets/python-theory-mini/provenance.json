@@ -1,0 +1,152 @@
+{
+  "source": "Python 3.14 documentation",
+  "sourceLicense": "Python Software Foundation License Version 2",
+  "licenseUrl": "https://docs.python.org/3.14/license.html",
+  "reviewedAt": "2026-11-22",
+  "sourceSnapshotPinned": false,
+  "scope": "Small authored Vietnamese theory dataset based on public official Python documentation. Not imported learner questions, not an official benchmark, not independently instructor reviewed. Source URLs reference the 3.14 documentation series, not immutable snapshots. Only corpus.json is indexed.",
+  "documents": [
+    {
+      "materialId": "2ca994dc-f57f-50fb-b504-142ad3199044",
+      "topic": "assignment",
+      "title": "Biến và phép gán",
+      "url": "https://docs.python.org/3.14/reference/simple_stmts.html#assignment-statements",
+      "localTextSha256": "64ee854db99de00bcd4ed22057b8b214d6cf436e79fad3613c7304ca7f3ad997",
+      "transformation": "Vietnamese authored summary, no code examples; not an official translation."
+    },
+    {
+      "materialId": "4b7c6e2c-8602-5a5f-8eb9-c5df463db1b2",
+      "topic": "mutability",
+      "title": "Đối tượng mutable và immutable",
+      "url": "https://docs.python.org/3.14/reference/datamodel.html#objects-values-and-types",
+      "localTextSha256": "f2859cf9797cc7e879812f17359cd9768357593c685bc591688b5037370c9daf",
+      "transformation": "Vietnamese authored summary, no code examples; not an official translation."
+    },
+    {
+      "materialId": "36a9472c-f6a6-5815-a075-be3d807b9b09",
+      "topic": "sequences",
+      "title": "List và tuple",
+      "url": "https://docs.python.org/3.14/tutorial/datastructures.html#tuples-and-sequences",
+      "localTextSha256": "ff70ae65bd456e6486cb256b7f37a73091f15fcc8ff1c5b36027ab469ae4cdb2",
+      "transformation": "Vietnamese authored summary, no code examples; not an official translation."
+    },
+    {
+      "materialId": "3d285a84-22a1-5b07-9fd5-fde52435ffcb",
+      "topic": "dictionary",
+      "title": "Dictionary và khóa",
+      "url": "https://docs.python.org/3.14/tutorial/datastructures.html#dictionaries",
+      "localTextSha256": "66633eb3ae781b8048232d99cbe34eab0505563b9bfe439d8c29e479ecb848ff",
+      "transformation": "Vietnamese authored summary, no code examples; not an official translation."
+    },
+    {
+      "materialId": "e2f85cd1-ffa1-507a-8923-2434aa661245",
+      "topic": "functions",
+      "title": "Hàm và giá trị trả về",
+      "url": "https://docs.python.org/3.14/tutorial/controlflow.html#defining-functions",
+      "localTextSha256": "2b73ffc6a569bf1206dc3d090efb591ea766206308b0276ed088ff0057f31722",
+      "transformation": "Vietnamese authored summary, no code examples; not an official translation."
+    },
+    {
+      "materialId": "eec43486-f936-5e1c-9bd4-213cc7c2bcbe",
+      "topic": "exceptions",
+      "title": "Ngoại lệ và xử lý lỗi",
+      "url": "https://docs.python.org/3.14/tutorial/errors.html#handling-exceptions",
+      "localTextSha256": "68693dde79f25f2da28d2133edd439fea1a105d6d708cce88f822a5747c78867",
+      "transformation": "Vietnamese authored summary, no code examples; not an official translation."
+    },
+    {
+      "materialId": "c87de1e6-c44f-5ae5-9693-abe8da6e7751",
+      "topic": "scope",
+      "title": "Namespace và phạm vi tên",
+      "url": "https://docs.python.org/3.14/tutorial/classes.html#python-scopes-and-namespaces",
+      "localTextSha256": "0d77d583d18f9595b36651c26e887d3be53099b9160592002c97dbe2ba04fc52",
+      "transformation": "Vietnamese authored summary, no code examples; not an official translation."
+    },
+    {
+      "materialId": "d9f01ab2-241d-590b-93d5-6a8177278c48",
+      "topic": "modules",
+      "title": "Module và import",
+      "url": "https://docs.python.org/3.14/tutorial/modules.html",
+      "localTextSha256": "9f62263afcb0b6d6c26ee542bb49c98f1881c1bb4097b23bd1d077d3cedfa196",
+      "transformation": "Vietnamese authored summary, no code examples; not an official translation."
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "theory-assignment",
+      "origin": "authored",
+      "topic": "assignment",
+      "labelRationale": "Exact supporting passages in the matching corpus document."
+    },
+    {
+      "caseId": "theory-mutability",
+      "origin": "authored",
+      "topic": "mutability",
+      "labelRationale": "Exact supporting passages in the matching corpus document."
+    },
+    {
+      "caseId": "theory-sequences",
+      "origin": "authored",
+      "topic": "sequences",
+      "labelRationale": "Exact supporting passages in the matching corpus document."
+    },
+    {
+      "caseId": "theory-dictionary",
+      "origin": "authored",
+      "topic": "dictionary",
+      "labelRationale": "Exact supporting passages in the matching corpus document."
+    },
+    {
+      "caseId": "theory-functions",
+      "origin": "authored",
+      "topic": "functions",
+      "labelRationale": "Exact supporting passages in the matching corpus document."
+    },
+    {
+      "caseId": "theory-exceptions",
+      "origin": "authored",
+      "topic": "exceptions",
+      "labelRationale": "Exact supporting passages in the matching corpus document."
+    },
+    {
+      "caseId": "theory-scope",
+      "origin": "authored",
+      "topic": "scope",
+      "labelRationale": "Exact supporting passages in the matching corpus document."
+    },
+    {
+      "caseId": "theory-modules",
+      "origin": "authored",
+      "topic": "modules",
+      "labelRationale": "Exact supporting passages in the matching corpus document."
+    },
+    {
+      "caseId": "theory-unsupported-garbage-collection",
+      "origin": "authored",
+      "topic": "unsupported-garbage-collection",
+      "labelRationale": "Topic or requested detail deliberately absent from the entire corpus; general Python knowledge is not evidence."
+    },
+    {
+      "caseId": "theory-unsupported-asyncio",
+      "origin": "authored",
+      "topic": "unsupported-asyncio",
+      "labelRationale": "Topic or requested detail deliberately absent from the entire corpus; general Python knowledge is not evidence."
+    },
+    {
+      "caseId": "theory-unsupported-gil",
+      "origin": "authored",
+      "topic": "unsupported-gil",
+      "labelRationale": "Topic or requested detail deliberately absent from the entire corpus; general Python knowledge is not evidence."
+    },
+    {
+      "caseId": "theory-unsupported-dictionary-complexity",
+      "origin": "authored",
+      "topic": "unsupported-dictionary-complexity",
+      "labelRationale": "Topic or requested detail deliberately absent from the entire corpus; general Python knowledge is not evidence."
+    }
+  ],
+  "licenseSnapshot": {
+    "url": "https://raw.githubusercontent.com/python/cpython/v3.14.0/LICENSE",
+    "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231"
+  }
+}

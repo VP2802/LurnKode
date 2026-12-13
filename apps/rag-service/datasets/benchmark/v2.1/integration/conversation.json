@@ -1,0 +1,382 @@
+[
+  {
+    "id": "V2-073",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "3 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "PY-02-LAB",
+      "PY-02-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "PY",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Exception finally."
+      }
+    ]
+  },
+  {
+    "id": "V2-074",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "3 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "DB-04-LAB",
+      "DB-04-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "DB",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Foreign key."
+      }
+    ]
+  },
+  {
+    "id": "V2-075",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "4 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "NET-03-LAB",
+      "NET-03-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "NET",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành HSRP."
+      }
+    ]
+  },
+  {
+    "id": "V2-076",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "2 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "NET-05-LAB",
+      "NET-05-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "NET",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành ACL."
+      }
+    ]
+  },
+  {
+    "id": "V2-077",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "3 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "WEB-02-LAB",
+      "WEB-02-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "WEB",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành CORS."
+      }
+    ]
+  },
+  {
+    "id": "V2-078",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "4 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "ALG-01-LAB",
+      "ALG-01-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "ALG",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Dijkstra."
+      }
+    ]
+  },
+  {
+    "id": "V2-079",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "3 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "NET-02-LAB",
+      "NET-02-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "NET",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành OSPF."
+      }
+    ]
+  },
+  {
+    "id": "V2-080",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "3 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "ALG-04-LAB",
+      "ALG-04-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "ALG",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Dynamic programming."
+      }
+    ]
+  },
+  {
+    "id": "V2-081",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "5 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "NET-04-LAB",
+      "NET-04-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "NET",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành DNS."
+      }
+    ]
+  },
+  {
+    "id": "V2-082",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "5 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "PY-04-LAB",
+      "PY-04-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "PY",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Dictionary."
+      }
+    ]
+  },
+  {
+    "id": "V2-083",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "2 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "PY-05-LAB",
+      "PY-05-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "PY",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Context manager."
+      }
+    ]
+  },
+  {
+    "id": "V2-084",
+    "category": "conversation",
+    "split": "dev",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "4 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "DB-01-LAB",
+      "DB-01-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "DB",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Transaction."
+      }
+    ]
+  },
+  {
+    "id": "V2-145",
+    "category": "conversation",
+    "split": "validation",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "5 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "DB-06-LAB",
+      "DB-06-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "DB",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Aggregation."
+      }
+    ]
+  },
+  {
+    "id": "V2-146",
+    "category": "conversation",
+    "split": "validation",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "3 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "NET-06-LAB",
+      "NET-06-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "NET",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành TCP."
+      }
+    ]
+  },
+  {
+    "id": "V2-147",
+    "category": "conversation",
+    "split": "validation",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "4 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "DB-05-LAB",
+      "DB-05-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "DB",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Isolation."
+      }
+    ]
+  },
+  {
+    "id": "V2-148",
+    "category": "conversation",
+    "split": "validation",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "2 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "PY-01-LAB",
+      "PY-01-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "PY",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành List alias."
+      }
+    ]
+  },
+  {
+    "id": "V2-185",
+    "category": "conversation",
+    "split": "holdout",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "4 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "PY-03-LAB",
+      "PY-03-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "PY",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Generator."
+      }
+    ]
+  },
+  {
+    "id": "V2-186",
+    "category": "conversation",
+    "split": "holdout",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "4 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "WEB-03-LAB",
+      "WEB-03-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "WEB",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành JWT."
+      }
+    ]
+  },
+  {
+    "id": "V2-187",
+    "category": "conversation",
+    "split": "holdout",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "5 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "ALG-02-LAB",
+      "ALG-02-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "ALG",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành BFS."
+      }
+    ]
+  },
+  {
+    "id": "V2-188",
+    "category": "conversation",
+    "split": "holdout",
+    "question": "Mỗi nhóm có mấy thành viên và nộp ở đâu?",
+    "ground_truth": "2 thành viên; nộp qua LMS.",
+    "expected_sources": [
+      "ALG-03-LAB",
+      "ALG-03-CURRENT"
+    ],
+    "answerable": true,
+    "course_id": "ALG",
+    "history": [
+      {
+        "role": "user",
+        "content": "Tôi đang chuẩn bị bài thực hành Binary search."
+      }
+    ]
+  }
+]

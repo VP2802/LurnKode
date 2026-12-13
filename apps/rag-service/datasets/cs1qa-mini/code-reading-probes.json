@@ -1,0 +1,140 @@
+{
+  "id": "cs1qa-code-reading-probes-v1",
+  "provenance": "authored",
+  "cases": [
+    {
+      "id": "fib-bound",
+      "group": "fib-bound",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Hàm fibonacci trả danh sách nào khi upper_bound bằng 1?",
+      "referenceAnswer": "[0]",
+      "expectedStatus": "answered",
+      "evidence": [
+        {
+          "materialId": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185",
+          "quote": "if(upper_bound==1):\n        return [0]"
+        }
+      ]
+    },
+    {
+      "id": "delivery-turn",
+      "group": "delivery-turn",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Trong bài newspaper, robot thực hiện động tác nào ngay sau khi thả beeper?",
+      "referenceAnswer": "Gọi turn_around().",
+      "expectedStatus": "answered",
+      "evidence": [
+        {
+          "materialId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+          "quote": "hubo.drop_beeper()\nturn_around()"
+        }
+      ]
+    },
+    {
+      "id": "triangle-equality",
+      "group": "triangle-equality",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "What value does the supplied is_triangle return for (1, 2, 3)?",
+      "referenceAnswer": "0 because none of the strict comparisons is true.",
+      "expectedStatus": "answered",
+      "evidence": [
+        {
+          "materialId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3",
+          "quote": "return 0"
+        }
+      ]
+    },
+    {
+      "id": "delivery-price",
+      "group": "delivery-price",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Trong bài newspaper, khách hàng trả bao nhiêu tiền cho mỗi tờ báo?",
+      "referenceAnswer": "Thiếu dữ kiện về giá.",
+      "expectedStatus": "out_of_scope",
+      "evidence": []
+    },
+    {
+      "id": "fib-author",
+      "group": "fib-author",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Which lecturer wrote the supplied fibonacci implementation?",
+      "referenceAnswer": "The materials do not identify the lecturer.",
+      "expectedStatus": "out_of_scope",
+      "evidence": []
+    },
+    {
+      "id": "merge-input-order",
+      "group": "merge-input-order",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Nếu có ba file đầu vào thì các dòng được ghi vào output.txt theo thứ tự nào? Em thấy file đầu ra được mở trước vòng lặp.",
+      "referenceAnswer": "Hàm đọc lần lượt các file theo thứ tự trong input_filenames rồi ghi từng dòng vào cùng output.txt. File đầu ra chỉ được mở một lần trước vòng lặp.",
+      "expectedStatus": "answered",
+      "evidence": [
+        {
+          "materialId": "d259c8dc-9872-5972-8458-fe746a7b6f2f",
+          "quote": "    fout = open('output.txt', 'w')\n    for i in range (len(input_filenames)):\n        fin = open(input_filenames[i], 'r')"
+        },
+        {
+          "materialId": "d259c8dc-9872-5972-8458-fe746a7b6f2f",
+          "quote": "        for line in fin:\n            fout.write(line)"
+        }
+      ]
+    },
+    {
+      "id": "calculate-place-value",
+      "group": "calculate-place-value",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Nếu list_a là [4, 2] thì calculate cho ra 42 hay 24? Vì sao vậy?",
+      "referenceAnswer": "Hàm trả 24: phần tử ở chỉ số 0 nhân 10^0 là 4, phần tử ở chỉ số 1 nhân 10^1 là 20, rồi cộng lại.",
+      "expectedStatus": "answered",
+      "evidence": [
+        {
+          "materialId": "0b948727-b856-5f95-9907-b420fb252dd0",
+          "quote": "    for i in range(len(list_a)):\n        u=list_a[i]*10**i\n        k=k+u"
+        }
+      ]
+    },
+    {
+      "id": "move-before-drop",
+      "group": "move-before-drop",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Khi robot gọi move_and_drop, nó có đặt beeper ở ô đang đứng trước khi đi không?",
+      "referenceAnswer": "Không. Hàm di chuyển trước, rồi chỉ thả beeper nếu ô mới đến chưa có beeper.",
+      "expectedStatus": "answered",
+      "evidence": [
+        {
+          "materialId": "0ad21b37-d410-5da7-8230-95f571195a68",
+          "quote": "def move_and_drop():\n    hubo.move()\n    if not hubo.on_beeper():\n        hubo.drop_beeper()"
+        }
+      ]
+    },
+    {
+      "id": "newspaper-world-layout",
+      "group": "newspaper-world-layout",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Trong thế giới newspaper, mỗi tầng có chính xác bao nhiêu ô?",
+      "referenceAnswer": "Không đủ dữ liệu để xác định kích thước các tầng; corpus chỉ có mã chương trình, không có nội dung bản đồ newspaper.wld.",
+      "expectedStatus": "out_of_scope",
+      "evidence": []
+    },
+    {
+      "id": "add34-output",
+      "group": "add34-output",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Sau khi chạy bài cộng hai số, kết quả cụ thể được in ra là bao nhiêu?",
+      "referenceAnswer": "Không đủ dữ liệu để tính kết quả cụ thể vì corpus không chứa bố trí beeper trong add34.wld; các giá trị đầu vào được đọc từ thế giới đó.",
+      "expectedStatus": "out_of_scope",
+      "evidence": []
+    }
+  ]
+}

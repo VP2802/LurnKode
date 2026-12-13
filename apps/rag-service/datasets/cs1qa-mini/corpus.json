@@ -1,0 +1,74 @@
+[
+  {
+    "materialId": "95b8f1c0-0e5f-50dd-bf91-dd4f2bb62185",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-dev-000018",
+    "textContent": "# cs1qa-dev-000018\n\n```python\n# Snippet ID: cs1qa-dev-000018\ndef fibonacci(upper_bound):\n    a=[0, 1]\n    if(upper_bound==1):\n        return [0]\n    while((a[len(a)-1]+a[len(a)-2])<upper_bound):\n        a.append(a[len(a)-1]+a[len(a)-2])\n    return a\n    pass\n    \nprint(fibonacci(1000))\n```\n"
+  },
+  {
+    "materialId": "f484a6c7-ad13-53e2-a3af-ed8de4ef7cb1",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-dev-000073",
+    "textContent": "# cs1qa-dev-000073\n\n```python\n# Snippet ID: cs1qa-dev-000073\nfrom cs1robots import*\n\ncreate_world()\nhubo = Robot()\nhubo.set_trace(\"blue\")\n\ndef turn_right():\n  for i in range(3):\n    hubo.turn_left()\n  \nfor i in range(4):\n  hubo.turn_left()\n  for i in range(9):\n    hubo.move()\n  turn_right()\n  hubo.move()\n  turn_right()\n  for i in range(9):\n    hubo.move()\n  hubo.turn_left()\n  hubo.move()\nhubo.turn_left()\nfor i in range(9):\n  hubo.move()\nturn_right()\nhubo.move()\nturn_right()\nfor i in range(9):\n  hubo.move()\n```\n"
+  },
+  {
+    "materialId": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-dev-000204",
+    "textContent": "# cs1qa-dev-000204\n\n```python\n# Snippet ID: cs1qa-dev-000204\nfrom cs1robots import*\nload_world('worlds/harvest1.wld')\n#load_world('worlds/harvest3.wld')\n#load_world('worlds/harvest4.wld')\nhubo=Robot()\nhubo.set_trace('blue')\ndef turn_right():\n    for i in range(3):\n        hubo.turn_left()\ndef harvest_one_time():\n    if hubo.on_beeper():\n        while hubo.on_beeper():\n            hubo.pick_beeper()\ndef harvest1():\n    for i in range(5):\n        harvest_one_time()\n        hubo.move()\n    harvest_one_time()\n    hubo.turn_left()\n    hubo.move()\n    hubo.turn_left()\ndef harvest2():\n    for i in range(5):\n        harvest_one_time()\n        hubo.move()\n    harvest_one_time()\n    turn_right()\n    hubo.move()\n    turn_right()\nhubo.move()\nfor i in range(3):\n    harvest1()\n    harvest2()\n```\n"
+  },
+  {
+    "materialId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-dev-000455",
+    "textContent": "# cs1qa-dev-000455\n\n```python\n# Snippet ID: cs1qa-dev-000455\nfrom cs1robots import*\nload_world('worlds/newspaper.wld')\nhubo=Robot(beepers=1)\ndef turn_right():\n    for i in range(3):\n        hubo.turn_left()\n\ndef turn_around():\n    for i in range(2):\n        hubo.turn_left()\n\ndef upstair():\n    hubo.turn_left()\n    hubo.move()\n    turn_right()\n    hubo.move()\n    hubo.move()\n\ndef downstair():\n    hubo.move()\n    hubo.move()\n    hubo.turn_left()\n    hubo.move()\n    turn_right()\n\nhubo.move()\nfor i in range(4):\n    upstair()\nhubo.drop_beeper()\nturn_around()\nfor i in range(4):\n    downstair()\nhubo.move()\n```\n"
+  },
+  {
+    "materialId": "7b58bb45-df57-56cf-89ca-d3fb9d040ec3",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-dev-000628",
+    "textContent": "# cs1qa-dev-000628\n\n```python\n# Snippet ID: cs1qa-dev-000628\ndef is_triangle(a, b, c):\n    if a>b+c:\n        return 1\n    else:\n        if b>a+c:\n            return 1\n        else:\n            if c>a+b:\n                return 1\n            else:\n                return 0\n\n\nis_triangle(1,2,3)\n```\n"
+  },
+  {
+    "materialId": "3187349c-4981-50c5-a049-ace40eae2ef0",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-dev-001270",
+    "textContent": "# cs1qa-dev-001270\n\n```python\n# Snippet ID: cs1qa-dev-001270\nfrom cs1robots import*\nload_world(\"worlds/harvest2.wld\")\nhubo=Robot()\nhubo.set_trace(\"red\")\ndef harvest():\n    if hubo.on_beeper():\n        hubo.pick_beeper()\ndef right():\n    hubo.turn_left()\n    hubo.turn_left()\n    hubo.turn_left()\ndef left():\n    hubo.turn_left()\ndef move(n):\n    for i in range(n):\n        hubo.move()\n        harvest()\nmove(5)\nleft()\nmove(1)\nfor i in range(5) :\n    if (i%2==0) :\n        left()\n        move(2*i+1)\n        right()\n        \n    else :\n        right()\n        move(2*i+1)\n        left()\n    move(1)\nright()\nmove(10)\nleft()\nfor i in range(5):\n    move(1)\n    if (i%2==0) :\n        left()\n        move(9-2*i)\n        right()\n    else :\n        right()\n        move(9-2*i)\n        left()\n```\n"
+  },
+  {
+    "materialId": "0ad21b37-d410-5da7-8230-95f571195a68",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-test-000084",
+    "textContent": "# cs1qa-test-000084\n\n```python\n# Snippet ID: cs1qa-test-000084\nfrom cs1robots import*\nload_world('worlds/harvest3.wld')\nhubo=Robot(beepers=6)\nhubo.set_trace(\"blue\")\n\ndef turn_right():\n    for i in range (3):\n        hubo.turn_left()\ndef move_and_drop():\n    hubo.move()\n    if not hubo.on_beeper():\n        hubo.drop_beeper()\ndef planting():\n    for i in range(5):\n        move_and_drop()\n    hubo.turn_left()\n    move_and_drop()\n    hubo.turn_left()\n    for i in range(5):\n        move_and_drop()\ndef turn_twice():\n    turn_right()\n    move_and_drop()\n    turn_right()\nmove_and_drop()\nfor i in range(2):\n    planting()\n    turn_twice()\nplanting()\n```\n"
+  },
+  {
+    "materialId": "85eebe85-389e-5327-8404-ee02ae2447f4",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-test-000147",
+    "textContent": "# cs1qa-test-000147\n\n```python\n# Snippet ID: cs1qa-test-000147\nfrom cs1robots import*\ncreate_world(streets=10, avenues=15)\nhubo = Robot()\nhubo.set_trace('blue')\ndef move_straight():\n    while hubo.front_is_clear():\n        hubo.move()\ndef turn_right():\n    for i in range(3):\n        hubo.turn_left()\ndef zig_zag():\n    hubo.turn_left()\n    move_straight()\n    turn_right()\n    hubo.move()\n    turn_right()\n    move_straight()\n    hubo.turn_left()\n    hubo.move()\nwhile hubo.front_is_clear():\n        zig_zag()\nif not hubo.front_is_clear():\n        pass\n```\n"
+  },
+  {
+    "materialId": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-test-000214",
+    "textContent": "# cs1qa-test-000214\n\n```python\n# Snippet ID: cs1qa-test-000214\nfrom cs1robots import*\nload_world('worlds/harvest3.wld')\nhubo=Robot()\nhubo.set_trace(\"blue\")\n\ndef turn_right():\n    for a in range(3):\n        hubo.turn_left()\n        \ndef harvest():\n    for a in range(5):\n        if hubo.on_beeper():\n            hubo.pick_beeper()\n        hubo.move()\n\ndef harvest2():\n    harvest()\n    if hubo.on_beeper():\n        hubo.pick_beeper()\n\nhubo.move()\nfor a in range(3):\n    harvest2()\n    hubo.turn_left()\n    hubo.move()\n    hubo.turn_left()\n    harvest2()\n    turn_right()\n    hubo.move()\n    turn_right()\n```\n"
+  },
+  {
+    "materialId": "0b948727-b856-5f95-9907-b420fb252dd0",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-test-000346",
+    "textContent": "# cs1qa-test-000346\n\n```python\n# Snippet ID: cs1qa-test-000346\nfrom cs1robots import*\nload_world(\"worlds/add34.wld\")\nhubo=Robot(avenue=1, street=2, orientation='E',beepers=100)\na=[]\nb=[]\ndef move_and_pick(list_a):\n    i=0\n    while hubo.on_beeper():\n        hubo.pick_beeper()\n        i=i+1\n    list_a.append(i)\n    i=0\n    hubo.move()\ndef calculate(list_a):\n    k=0\n    for i in range(len(list_a)):\n        u=list_a[i]*10**i\n        k=k+u\n    return k\ndef change(a):\n    a=str(a)\n    k=[]\n    for i in a:\n        k.append(int(i))\n    k=k[::-1]\n    return k\ndef move_and_drop(k):\n    for i in range(2):\n        hubo.turn_left()\n    while hubo.front_is_clear():\n        hubo.move()\n    for i in range(2):\n        hubo.turn_left()\n    for i in range(len(k)):\n        while k[i]!=0:\n            hubo.drop_beeper()\n            k[i]=k[i]-1\n        hubo.move()\nwhile hubo.front_is_clear():\n    hubo.move()\nfor i in range(2):\n    hubo.turn_left()\nwhile hubo.front_is_clear():\n    move_and_pick(a)\nhubo.turn_left()\nhubo.move()\nhubo.turn_left()\nwhile hubo.front_is_clear():\n    hubo.move()\nfor i in range(2):\n    hubo.turn_left()\nwhile hubo.front_is_clear():\n    move_and_pick(b)\nc=change(calculate(a)+calculate(b))\nprint(c)\nmove_and_drop(c)\n```\n"
+  },
+  {
+    "materialId": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-test-000047",
+    "textContent": "# cs1qa-test-000047\n\n```python\n# Snippet ID: cs1qa-test-000047\nimport math\n\n#--------------------------------------------------------------#\n#\n# Function dec_to_any\n#\n# Input:\n#\t\tn: number to convert\n#\t\tradix: radix to use\n#\n# Output:\n#\t\tnew_num: converted number\n#\n#--------------------------------------------------------------#\ndef dec_to_any_list(n,radix):\n    T = \"0123456789ABCDEF\"\n    converted_number=[]\n    while(True):\n        r=int(n%radix)\n        n=n/radix\n        if n>0:\n            converted_number.append(T[r])\n        else:\n            break\n    new_num=\"\".join(converted_number)\n\t\n    return new_num;\n\n\ndef dec_to_any_string(n, radix):\n    converted_number=\"\"\n    \n    return new_num;\n\n\n#--------------------------------------------------------------#\n#\n# Function main\n#\n# This is the driver function\n# Do commandline input/output and formatting here\n#\n#\t\tExample:\n#\t\tEnter a number: 61\n#\t\tEnter a radix: 16\n#\t\t61 in base 10 is 3D in base 16\n#\n#\n# Just digits, no gap or another character\n# 123 (O)    ‘1’ ‘2’ ‘3’ (x)\n# “Wrong input!!!” if inputs are not in range\n# You must use the formatting operator % (TAs will check!!!)\n\n#--------------------------------------------------------------#\n\ndef main():\n    n=int(input('Enter a number: '))\n    radix=int(input('Enter a radix: '))\n    if n<0:\n        print('Wrong Input!!!')\n    elif n<radix:\n        print ('Wrong Input!!!')\n    else:\n        print(n, end=' ')\n        print('in base in 10 is', end=' ')\n        print(dec_to_any_list(n, radix), end=' ')\n        print('in base', end=' ')\n        print(radix)\nmain()\n```\n"
+  },
+  {
+    "materialId": "d259c8dc-9872-5972-8458-fe746a7b6f2f",
+    "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+    "title": "cs1qa-test-000020",
+    "textContent": "# cs1qa-test-000020\n\n```python\n# Snippet ID: cs1qa-test-000020\nfrom time import sleep\nimport elice_utils\n\ndef merge(input_filenames, output_filename):\n    # Implement here\n    # ...\n    fout = open('output.txt', 'w')\n    for i in range (len(input_filenames)):\n        fin = open(input_filenames[i], 'r')\n        for line in fin:\n            fout.write(line)\n        fin.close()\n    fout.close()\n\n    pass\n\nmerge(['kaist1.txt', 'kaist2.txt', 'kaist3.txt'], 'output.txt')\n\nsleep(0.5) # Wait 0.5 seconds before creating a download link.\nelice_utils.send_file('output.txt')\n```\n"
+  }
+]

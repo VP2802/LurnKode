@@ -1,0 +1,156 @@
+{
+  "id": "cs1qa-correction-challenge-v1",
+  "provenance": "authored",
+  "cases": [
+    {
+      "id": "cs1qa-correction-001",
+      "group": "correction-turn-twice",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000084; if it is unavailable, say there is insufficient evidence.\n\nIn turn_twice(), the two right turns happen consecutively before any movement, correct?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. turn_twice() calls turn_right(), then move_and_drop(), then turn_right(); the robot moves and may drop a beeper between the turns.",
+      "evidence": [
+        {
+          "materialId": "0ad21b37-d410-5da7-8230-95f571195a68",
+          "quote": "def turn_twice():\n    turn_right()\n    move_and_drop()\n    turn_right()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-correction-002",
+      "group": "correction-final-pass",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000147; if it is unavailable, say there is insufficient evidence.\n\nThe final if/pass block moves the robot one more cell after the front is blocked, right?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. The final block only executes pass, which does nothing. The preceding while loop ends when the front is no longer clear; the if block does not move the robot.",
+      "evidence": [
+        {
+          "materialId": "85eebe85-389e-5327-8404-ee02ae2447f4",
+          "quote": "if not hubo.front_is_clear():\n        pass"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-correction-003",
+      "group": "correction-initial-harvest-position",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000214; if it is unavailable, say there is insufficient evidence.\n\nThe first harvest2() checks the robot's starting square because no movement happens before the loop, correct?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. hubo.move() runs before the for loop, so the first harvest2() starts after the robot has moved one cell from its starting square.",
+      "evidence": [
+        {
+          "materialId": "11041843-f4d7-5d1c-9ae5-83371ddcfeb0",
+          "quote": "hubo.move()\nfor a in range(3):\n    harvest2()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-correction-004",
+      "group": "correction-change-digit-order",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000346; if it is unavailable, say there is insufficient evidence.\n\nThe change() helper keeps the digits in their normal left-to-right order when building its list, right?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. change() converts the characters to integers, reverses the list with k=k[::-1], and returns the reversed digit order.",
+      "evidence": [
+        {
+          "materialId": "0b948727-b856-5f95-9907-b420fb252dd0",
+          "quote": "k=k[::-1]\n    return k"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-correction-005",
+      "group": "correction-string-converter-return",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000047; if it is unavailable, say there is insufficient evidence.\n\nThe dec_to_any_string() helper fills converted_number and returns that string, doesn't it?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. dec_to_any_string() initializes converted_number to an empty string but never assigns a value to new_num; it returns new_num, which is undefined in that function and raises a NameError when called.",
+      "evidence": [
+        {
+          "materialId": "90a4d019-8d9d-5e4f-bd46-8a426e7c023a",
+          "quote": "def dec_to_any_string(n, radix):\n    converted_number=\"\"\n    \n    return new_num;"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-correction-006",
+      "group": "correction-merge-pass",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-test-000020; if it is unavailable, say there is insufficient evidence.\n\nDoes the pass at the end of merge() prevent the earlier file-copy operations from running?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. The file-copy loop executes before fout.close() and pass. pass is a no-op; it does not cancel statements that have already run.",
+      "evidence": [
+        {
+          "materialId": "d259c8dc-9872-5972-8458-fe746a7b6f2f",
+          "quote": "fout.close()\n\n    pass"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-correction-007",
+      "group": "correction-move-harvest-order",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-001270; if it is unavailable, say there is insufficient evidence.\n\nIn move(n), does harvest() check the current cell before hubo.move() on every iteration?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. Each iteration calls hubo.move() first and harvest() afterward, so the beeper check happens after moving.",
+      "evidence": [
+        {
+          "materialId": "3187349c-4981-50c5-a049-ace40eae2ef0",
+          "quote": "hubo.move()\n        harvest()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-correction-008",
+      "group": "correction-harvest1-final-check",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000204; if it is unavailable, say there is insufficient evidence.\n\nharvest1() loops five times, so it checks exactly five positions, correct?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. harvest1() checks once in each of its five loop iterations and calls harvest_one_time() once more after the loop. It makes five moves and performs six checks, including one at the final position.",
+      "evidence": [
+        {
+          "materialId": "4b73d465-ace2-5e2a-97e8-f5abc7f0e9a3",
+          "quote": "for i in range(5):\n        harvest_one_time()\n        hubo.move()\n    harvest_one_time()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-correction-009",
+      "group": "correction-downstair-order",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000455; if it is unavailable, say there is insufficient evidence.\n\nIn downstair(), the robot turns left before its first two moves, right?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. downstair() first moves twice, then turns left, moves once, and calls turn_right().",
+      "evidence": [
+        {
+          "materialId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+          "quote": "def downstair():\n    hubo.move()\n    hubo.move()\n    hubo.turn_left()"
+        }
+      ]
+    },
+    {
+      "id": "cs1qa-correction-010",
+      "group": "correction-upstair-order",
+      "split": "test",
+      "courseId": "2189cd4b-303c-596d-9bb2-daa6dc082143",
+      "question": "Use only snippet cs1qa-dev-000455; if it is unavailable, say there is insufficient evidence.\n\nDoes upstair() begin with two forward moves and then turn left?",
+      "expectedStatus": "answered",
+      "referenceAnswer": "No. upstair() first turns left, moves once, turns right, and then moves twice.",
+      "evidence": [
+        {
+          "materialId": "70e4f510-7c30-56ef-8cc9-4113fd2e049a",
+          "quote": "def upstair():\n    hubo.turn_left()\n    hubo.move()\n    turn_right()\n    hubo.move()\n    hubo.move()"
+        }
+      ]
+    }
+  ]
+}
