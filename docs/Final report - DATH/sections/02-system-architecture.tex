@@ -79,7 +79,7 @@ Table~\ref{tab:tradeoffs} summarizes the core stack choices and architectural tr
 \end{table}
 
 \subsection{Data Model and Service Ownership Boundaries}
-Data ownership follows strict service boundaries: even when sharing a single PostgreSQL instance in constrained cloud environments (\texttt{render.yaml}), cross-service references use logical UUIDs rather than cross-boundary SQL foreign keys. Table~\ref{tab:datamodel} details the finalized relational schema across all domains.
+Data ownership follows strict service boundaries: even when sharing a single PostgreSQL instance in constrained cloud environments (\texttt{render.yaml}), cross-service references use logical UUIDs rather than cross-boundary SQL foreign keys. Table~\ref{tab:datamodel} details the finalized relational schema across all domains, and Figure~\ref{fig:eerd} depicts the Enhanced Entity-Relationship Diagram (EERD) across M1--M2 and the logical boundaries to M3, M4, and M6.
 
 \begin{table}[htbp]
   \centering
@@ -100,19 +100,106 @@ Data ownership follows strict service boundaries: even when sharing a single Pos
   \end{tabularx}
 \end{table}
 
+\begin{figure}[htbp]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    x=1cm, y=1cm,
+    ent/.style={draw=hcmutblue, thick, rounded corners=2pt, fill=blue!3, align=left, inner sep=3.5pt, minimum width=2.7cm},
+    ext/.style={draw=mutedgray, dashed, thick, rounded corners=2pt, fill=gray!8, align=left, inner sep=3.5pt, minimum width=2.9cm},
+    isa/.style={draw=hcmutblue, thick, fill=blue!10, regular polygon, regular polygon sides=3, shape border rotate=180, inner sep=1pt, font=\tiny\bfseries},
+    rel/.style={-{Stealth[length=1.8mm]}, thick, color=hcmutblue},
+    lrel/.style={-{Stealth[length=1.8mm]}, dashed, thick, color=mutedgray}
+  ]
+    % M1 Identity
+    \node[ent] (users) at (0, 0) {\textbf{users} (M1)\\\texttt{PK id}, \texttt{email (UQ)}\\\texttt{role}, \texttt{status}};
+    \node[ent] (sess) at (0, 2.0) {\textbf{refresh\_sessions} (M1)\\\texttt{PK id}, \texttt{FK user\_id}\\\texttt{family\_id}, \texttt{token\_hash}};
+
+    % Specialization (ISA)
+    \node[ent, minimum width=2.2cm] (inst) at (3.6, 1.2) {\textbf{instructors}\\\texttt{PK/FK id}};
+    \node[ent, minimum width=2.2cm] (learn) at (3.6, -1.2) {\textbf{learners}\\\texttt{PK/FK id}};
+    \node[draw=hcmutblue, circle, fill=blue!8, inner sep=1.5pt, font=\tiny\bfseries] (isa) at (2.0, 0) {d};
+
+    % M2 Course hierarchy
+    \node[ent] (cat) at (7.2, 2.4) {\textbf{categories} (M2)\\\texttt{PK id}, \texttt{name}, \texttt{slug}};
+    \node[ent] (course) at (7.2, 0.5) {\textbf{courses} (M2)\\\texttt{PK id}, \texttt{FK instructor\_id}\\\texttt{FK category\_id (SET NULL)}\\\texttt{prerequisites}, \texttt{status}};
+    \node[ent] (chap) at (11.1, 0.5) {\textbf{chapters}\\\texttt{PK id}, \texttt{FK course\_id}\\\texttt{order\_index}};
+    \node[ent] (less) at (11.1, -1.4) {\textbf{lessons}\\\texttt{PK id}, \texttt{FK chapter\_id}\\\texttt{order\_index}};
+    \node[ent] (mat) at (11.1, -3.3) {\textbf{materials}\\\texttt{PK id}, \texttt{FK lesson\_id}\\\texttt{type}, \texttt{is\_rag\_source}};
+
+    % M2 Enrollments, Discussions, Reports, Notifications
+    \node[ent] (enr) at (7.2, -1.6) {\textbf{enrollments}\\\texttt{PK id}, \texttt{UQ(learner,course)}\\\texttt{last\_accessed\_lesson\_id}};
+    \node[ent] (disc) at (7.2, -3.5) {\textbf{discussions}\\\texttt{PK id}, \texttt{FK course/lesson}\\\texttt{FK parent\_id (self)}};
+    \node[ent] (rep) at (3.6, -3.5) {\textbf{content\_reports}\\\texttt{PK id}, \texttt{FK reporter\_id}\\\texttt{target\_type}, \texttt{target\_id}};
+    \node[ent] (notif) at (0, -2.3) {\textbf{notifications}\\\texttt{PK id}, \texttt{FK user\_id}\\\texttt{FK course\_id}, \texttt{is\_read}};
+
+    % Cross-service logical boundaries (M3, M4, M6)
+    \node[ext] (m3) at (15.1, 0.5) {\textbf{M3 Assessment}\\\texttt{assessments}, \texttt{items}\\\texttt{attempts}, \texttt{answers}\\\texttt{code\_submissions}};
+    \node[ext] (m4) at (15.1, -3.3) {\textbf{M4 RAG (\texttt{m4\_rag})}\\\texttt{sources}, \texttt{chunks(768)}\\\texttt{conversations}, \texttt{messages}};
+    \node[ext] (m6) at (15.1, -1.4) {\textbf{M6 Judge}\\\texttt{judge\_submissions}\\\texttt{judge\_outbox}, \texttt{results}\\\texttt{judge\_events}};
+
+    % Relationships
+    \draw[rel] (users.north) -- node[right, font=\tiny]{1:N} (sess.south);
+    \draw[thick, color=hcmutblue] (users.east) -- (isa.west);
+    \draw[rel] (isa.north east) -- (inst.west);
+    \draw[rel] (isa.south east) -- (learn.west);
+
+    \draw[rel] (inst.east) -- node[above, font=\tiny]{1:N} (course.north west);
+    \draw[rel] (cat.south) -- node[right, font=\tiny]{1:N} (course.north);
+    \draw[rel] (course.east) -- node[above, font=\tiny]{1:N} (chap.west);
+    \draw[rel] (chap.south) -- node[right, font=\tiny]{1:N} (less.north);
+    \draw[rel] (less.south) -- node[right, font=\tiny]{1:N} (mat.north);
+
+    \draw[rel] (learn.east) -- node[above, font=\tiny]{1:N} (enr.west);
+    \draw[rel] (course.south) -- node[right, font=\tiny]{1:N} (enr.north);
+    \draw[rel] (enr.south) -- node[right, font=\tiny]{course} (disc.north);
+    \draw[rel] (users.south) -- node[right, font=\tiny]{1:N} (notif.north);
+    \draw[rel] (users.south east) -- node[left, font=\tiny]{reporter} (rep.north west);
+    \draw[lrel] (rep.east) -- node[below, font=\tiny]{polymorphic} (disc.west);
+
+    % Logical UUID cross-service references
+    \draw[lrel] (chap.east) -- node[above, font=\tiny]{course/lesson} (m3.west);
+    \draw[lrel] (mat.east) -- node[above, font=\tiny]{is\_rag\_source} (m4.west);
+    \draw[lrel] (m3.south) -- node[right, font=\tiny]{submit/cb} (m6.north);
+  \end{tikzpicture}%
+  }
+  \caption{Enhanced Entity-Relationship Diagram (EERD) across M1--M2 with Logical UUID Boundaries to M3, M4, and M6 (\texttt{d}: disjoint specialization of \texttt{users})}
+  \label{fig:eerd}
+\end{figure}
+
 \subsection{Core API Contracts and Cross-Module Integration}
 All public REST endpoints return a uniform JSON envelope \texttt{\{success, data, meta?\}} or \texttt{\{success: false, error: \{code, message, details?\}\}}. Cross-service integration relies on four explicit contracts:
 \begin{enumerate}
-  \item \textbf{Identity \& Gateway Contract (M1 $\rightarrow$ M2/M3/M4/M5):} M1 signs RS256 access tokens containing \texttt{sub}, \texttt{role} (\texttt{Admin|Instructor|Learner}), \texttt{iss}, \texttt{aud}, and \texttt{jti}. Public keys are cached via \texttt{GET /.well-known/jwks.json}. Gateway routes \texttt{/api/v1/assessments/*} and \texttt{/api/v1/rag/*} reject external \texttt{/internal/*} paths with \texttt{403} and strip spoofed identity headers.
+  \item \textbf{Identity \& Gateway Contract (M1 $\rightarrow$ M2/M3/M4/M5):} M1 signs RS256 access tokens containing \texttt{sub}, \texttt{role} (\texttt{Admin|Instructor|Learner}), \texttt{iss}, \texttt{aud}, and \texttt{jti}. Public keys are cached via \texttt{GET /.well-known/jwks.json}. Gateway routes \texttt{/api/v1/assessments/*} and \texttt{/api/v1/rag/*} reject external \texttt{/internal/*} paths with \texttt{403} and strip spoofed identity headers. Crucially, in production M3 and M4 do not rely solely on forwarded \texttt{X-User-Id}/\texttt{X-User-Role} headers: both services independently verify the RS256 JWT signature, issuer, and audience against M1's JWKS (\texttt{M1\_JWKS\_URL}) on user-facing routes and require \texttt{X-Internal-Service-Key} (or scoped service tokens) on internal routes, preventing identity spoofing even if a request targets ports \texttt{:4003} or \texttt{:4004} directly.
   \item \textbf{Enrollment \& Material Export Contract (M2 $\leftarrow$ M3/M4):} Protected by constant-time SHA-256 verification of \texttt{X-Internal-Service-Key}. M4 fetches eligible RAG materials from \texttt{GET /api/v1/internal/rag/materials}; M3 verifies learner enrollment and course ownership against M2 before starting attempts.
   \item \textbf{Idempotent Code Judging Contract (M3 $\leftrightarrow$ M6):} M3 submits code snapshots to \texttt{POST /internal/v1/judge-submissions} using scoped service tokens (\texttt{Idempotency-Key}, \texttt{clientSubmissionId}) and receives \texttt{202 Accepted}. Upon completion, M6 dispatches results to M3's \texttt{POST /internal/v1/judge-results} callback with exponential backoff and a stable \texttt{eventId}.
   \item \textbf{Technical Integrity Events Contract (M6 $\rightarrow$ M1):} M1 exposes \texttt{POST} \path{/internal/v1/integrity-events} (idempotent on \texttt{eventId}, rejecting sensitive metadata keys such as \texttt{sourceCode} or \texttt{token}) and \texttt{GET} \path{/api/v1/admin/integrity-events} for administrator review.
 \end{enumerate}
 
 \subsection{Role-Based UI/UX Implementation}
-Implemented in Next.js 16 (App Router) and Tailwind CSS v4 across 17 compiled routes, M5 enforces role boundaries through client/server route guards and adaptive state management:
+Implemented in Next.js 16 (App Router) and Tailwind CSS v4 across 17 compiled routes, M5 enforces role boundaries through client/server route guards and adaptive state management (Figure~\ref{fig:ui-screens}):
 \begin{itemize}
   \item \textbf{Learner Workspace:} Features a paginated, category-filtered Course Catalog with prerequisite badges; a sequential Learning View combining Markdown/Video/Slide materials, threaded discussions (with \texttt{(Instructor)} badges), content reporting, an embedded Course AI Tutor panel displaying clickable source citations, and an Assessment Workspace supporting server-synchronized countdown timers (\texttt{attempt.startedAt}), \texttt{sessionStorage} draft recovery, Python/C++ code editing, and visibility-aware adaptive polling (\texttt{Still grading...} + manual refresh fallback).
   \item \textbf{Instructor Studio:} Provides a multi-step Course Builder Dialog for curriculum/material authoring (including \texttt{isRagSource} toggles), course publication controls, and a Quiz Manager with inline validation, MCQ/programming test-case configuration (public vs.\ weighted hidden tests), and a zero-artifact Learner Preview mode.
   \item \textbf{Administrator Console:} Centralizes user management (role promotion, account locking with session revocation, last-admin protection), CRUD over course categories, moderation resolution for \texttt{content\_reports}, and platform-wide enrollment/completion statistics.
 \end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.485\textwidth}
+    \centering
+    \fbox{\includegraphics[width=0.96\linewidth]{Graphics/ui-learner-catalog.png}}
+    \vspace{2pt}
+    {\footnotesize (a) Learner Course Catalog with category/instructor filters, enrollment tabs, and AI Tutor entry}
+  \end{minipage}
+  \hfill
+  \begin{minipage}[t]{0.485\textwidth}
+    \centering
+    \fbox{\includegraphics[width=0.96\linewidth]{Graphics/ui-instructor-studio.png}}
+    \vspace{2pt}
+    {\footnotesize (b) Instructor Studio with course lifecycle filters, Quiz Manager, Edit, and Learner Preview controls}
+  \end{minipage}
+  \caption{Representative LurnKode Web UI Screens Implemented in Next.js 16 (M5)}
+  \label{fig:ui-screens}
+\end{figure}
