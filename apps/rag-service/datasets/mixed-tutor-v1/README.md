@@ -41,18 +41,6 @@ bun run rag:eval \
   --out evaluation-results/mixed-tutor-v1
 ```
 
-To retry incomplete runs automatically up to five times, with each attempt
-resuming from the latest trace and writing to a new output prefix:
-
-```bash
-bun run rag:eval:mixed:until-complete --out evaluation-results/mixed-tutor-v1-auto
-```
-
-The command exits successfully only when both calibration and test reports are
-complete. If all five resumes still leave errors or skipped cases, it exits with
-an error and prints the latest trace path for a later manual resume. Choose a
-new base prefix for each fresh run.
-
 The live run evaluates 32 cases and can stop early on a provider or pipeline
 failure. If the run exits with errors or skipped cases, resume with the same
 corpus, dataset, model, and settings, using the most recent trace and a new

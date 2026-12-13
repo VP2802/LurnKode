@@ -96,7 +96,7 @@ export async function runMixedTutorUntilComplete(
       "--corpus",
       "datasets/mixed-tutor-v1/corpus.json",
       "--dataset",
-      "datasets/mixed-tutor-v1/dataset.json",
+      "datasets/mixed-tutor-v2/dataset.json",
       ...(resumeTrace ? ["--resume", resumeTrace] : []),
       "--out",
       prefix,

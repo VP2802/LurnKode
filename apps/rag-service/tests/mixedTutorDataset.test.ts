@@ -80,3 +80,31 @@ test("corpus validation rejects cases scoped to an unknown course", async () => 
     "Evaluation case references a course absent from corpus",
   );
 });
+
+test("English v2 retains the translated cases and adds two theory and code questions per split", async () => {
+  const dataset = parseDataset(await Bun.file(new URL("../mixed-tutor-v2/dataset.json", folder)).json());
+  const original = parseDataset(await Bun.file(new URL("dataset.json", folder)).json());
+  const corpus = validateCorpus(dataset, await Bun.file(new URL("corpus.json", folder)).json());
+  expect(dataset.id).toBe("mixed-tutor-boundary-en-v2");
+  expect(dataset.cases).toHaveLength(40);
+  for (const item of original.cases) {
+    const translated = dataset.cases.find(c => c.id === item.id);
+    expect(translated).toMatchObject({ split: item.split, courseId: item.courseId, expectedStatus: item.expectedStatus, evidence: item.evidence });
+    expect(translated?.question).not.toBe(item.question);
+    expect(translated?.referenceAnswer).not.toBe(item.referenceAnswer);
+  }
+  for (const split of ["calibration", "test"]) {
+    const cases = dataset.cases.filter(c => c.split === split);
+    expect(cases).toHaveLength(20);
+    expect(cases.filter(c => c.expectedStatus === "out_of_scope")).toHaveLength(8);
+    for (const kind of ["theory", "code"]) {
+      expect(cases.filter(c => c.id.startsWith(kind + "-") && c.expectedStatus === "answered")).toHaveLength(6);
+    }
+    for (const item of cases) {
+      for (const span of item.evidence) {
+        const source = corpus.find(doc => doc.courseId === item.courseId && doc.materialId === span.materialId);
+        expect(source?.textContent).toContain(span.quote);
+      }
+    }
+  }
+});

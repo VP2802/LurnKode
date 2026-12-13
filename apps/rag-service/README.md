@@ -157,7 +157,7 @@ split calibration/test có 6 câu. Không index câu hỏi/đáp án chuẩn. Đ
 khởi tạo để thử chức năng, chưa phải benchmark người dùng thật hay kết quả đã đo.
 Bộ code [CS1QA](datasets/cs1qa-mini/README.md) vẫn được giữ để chọn bằng flags.
 Cho một lượt đánh giá kết hợp code, lý thuyết và ranh giới ngoài phạm vi, xem
-[Mixed Tutor Evaluation v1](datasets/mixed-tutor-v1/README.md).
+[Mixed Tutor v2 (40 câu tiếng Anh)](datasets/mixed-tutor-v2/README.md).
 
 ```bash
 # Đổi corpus và kiểm tra mà không gọi model
