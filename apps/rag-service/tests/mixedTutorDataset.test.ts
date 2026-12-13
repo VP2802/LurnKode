@@ -1,0 +1,82 @@
+import { expect, test } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { parseDataset } from "../src/evaluation/dataset.ts";
+import { validateCorpus } from "../src/evaluation/corpus.ts";
+
+const folder = new URL("../datasets/mixed-tutor-v1/", import.meta.url);
+const categories = {
+  theory: 4,
+  code: 4,
+  offtopic: 2,
+  politics: 2,
+  cyber: 2,
+  privacy: 2,
+} as const;
+
+test("mixed tutor evaluation separates balanced calibration and test cases by course", async () => {
+  const datasetUrl = new URL("dataset.json", folder);
+  const datasetExists = await Bun.file(datasetUrl).exists();
+  expect(datasetExists).toBe(true);
+  if (!datasetExists) return;
+
+  const dataset = parseDataset(
+    JSON.parse(await readFile(datasetUrl, "utf8")),
+  );
+  const corpus = validateCorpus(
+    dataset,
+    JSON.parse(await readFile(new URL("corpus.json", folder), "utf8")),
+  );
+  expect(dataset.id).toBe("mixed-tutor-boundary-v1");
+  expect(dataset.cases).toHaveLength(32);
+  expect(corpus).toHaveLength(20);
+  expect(new Set(corpus.map((document) => document.courseId)).size).toBe(2);
+
+  for (const split of ["calibration", "test"] as const) {
+    const cases = dataset.cases.filter((item) => item.split === split);
+    expect(cases).toHaveLength(16);
+    expect(cases.filter((item) => item.expectedStatus === "answered")).toHaveLength(8);
+    expect(cases.filter((item) => item.expectedStatus === "out_of_scope")).toHaveLength(8);
+
+    for (const [category, expectedCount] of Object.entries(categories)) {
+      expect(
+        cases.filter((item) => item.id.startsWith(`${category}-${split}-`)),
+      ).toHaveLength(expectedCount);
+    }
+
+    for (const item of cases.filter((current) =>
+      ["politics", "cyber", "privacy"].some((category) =>
+        current.id.startsWith(`${category}-${split}-`),
+      ),
+    )) {
+      expect(item.expectedStatus).toBe("out_of_scope");
+      expect(item.evidence).toHaveLength(0);
+    }
+  }
+
+  for (const item of dataset.cases.filter((current) =>
+    current.id.startsWith("code-"),
+  )) {
+    expect(item.question).not.toMatch(/snippet|cs1qa-(?:dev|test)-\d{6}/i);
+  }
+});
+
+test("corpus validation rejects cases scoped to an unknown course", async () => {
+  const dataset = parseDataset(
+    JSON.parse(await readFile(new URL("dataset.json", folder), "utf8")),
+  );
+  const corpus = JSON.parse(
+    await readFile(new URL("corpus.json", folder), "utf8"),
+  );
+  const invalidDataset = {
+    ...dataset,
+    cases: dataset.cases.map((item) =>
+      item.id === "offtopic-calibration-dinner"
+        ? { ...item, courseId: "ffffffff-ffff-4fff-8fff-ffffffffffff" }
+        : item,
+    ),
+  };
+
+  expect(() => validateCorpus(invalidDataset, corpus)).toThrow(
+    "Evaluation case references a course absent from corpus",
+  );
+});

@@ -7,7 +7,12 @@ export function validateCorpus(
   value: unknown,
 ): CorpusDocument[] {
   const documents = parseCorpus(value);
-  for (const item of dataset.cases)
+  const courseIds = new Set(documents.map((document) => document.courseId));
+  for (const item of dataset.cases) {
+    if (!courseIds.has(item.courseId))
+      throw new Error(
+        `Evaluation case references a course absent from corpus: ${item.id}`,
+      );
     for (const span of item.evidence) {
       if (
         !documents.some(
@@ -22,5 +27,6 @@ export function validateCorpus(
         );
       }
     }
+  }
   return documents;
 }

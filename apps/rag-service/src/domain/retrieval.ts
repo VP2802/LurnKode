@@ -2,6 +2,7 @@ import type { IndexedChunk } from "./chunk.ts";
 
 export interface SearchHit extends IndexedChunk {
   score: number;
+  lexicalMatchCount?: number;
 }
 export interface RetrievalQuery {
   courseId: string;

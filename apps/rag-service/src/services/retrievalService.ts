@@ -19,6 +19,28 @@ import {
 
 export { MAX_QUESTION_CHARACTERS } from "./validation.ts";
 
+const CODE_IDENTIFIER_CANDIDATE_MULTIPLIER = 8;
+const MAX_CODE_IDENTIFIER_CANDIDATES = 100;
+const CODE_IDENTIFIER_PATTERN =
+  /\b[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\(\))?/g;
+
+function extractCodeIdentifiers(text: string): string[] {
+  const matches = text.match(CODE_IDENTIFIER_PATTERN) ?? [];
+  return [...new Set(matches
+    .filter((value) => /[_.]|[a-z][A-Z]/.test(value) || value.endsWith("()"))
+    .map((value) => value.replace(/\(\)$/, "").toLowerCase()))];
+}
+
+function countIdentifierMatches(text: string, identifiers: readonly string[]) {
+  return identifiers.filter((identifier) => {
+    const escaped = identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(
+      `(?:^|[^A-Za-z0-9_])${escaped}(?:$|[^A-Za-z0-9_])`,
+      "i",
+    ).test(text);
+  }).length;
+}
+
 export function createRetrievalService(
   ports: RetrievalDependencies,
   config: RagConfig,
@@ -48,6 +70,13 @@ export async function retrieveChunks(
   const searchText = input.retrievalQuestion === undefined
     ? question
     : validateQuestion(input.retrievalQuestion);
+  const codeIdentifiers = extractCodeIdentifiers(searchText);
+  const candidateTopK = codeIdentifiers.length
+    ? Math.min(
+        MAX_CODE_IDENTIFIER_CANDIDATES,
+        topK * CODE_IDENTIFIER_CANDIDATE_MULTIPLIER,
+      )
+    : topK;
   const catalog = ports.vectors.materials;
   const titles = catalog ? await catalog.list(courseId) : [];
   let material = resolveMaterial(question, titles);
@@ -93,7 +122,8 @@ export async function retrieveChunks(
 
   throwIfCancelled(input.signal);
   const threshold = material ? -1 : minScore;
-  const hits = await ports.vectors.search({ courseId, vector, topK, minScore: threshold,
+  const hits = await ports.vectors.search({ courseId, vector, topK: candidateTopK,
+    minScore: codeIdentifiers.length ? -1 : threshold,
     ...(material ? { materialId: material.materialId } : {}),
   });
   if (!Array.isArray(hits))
@@ -112,7 +142,13 @@ export async function retrieveChunks(
       );
     }
   }
-  const selected = rankedHits(hits, topK, threshold).map(
+  const scoredHits = codeIdentifiers.length
+    ? hits.map((hit) => ({
+        ...hit,
+        lexicalMatchCount: countIdentifierMatches(hit.text, codeIdentifiers),
+      }))
+    : hits;
+  const selected = rankedHits(scoredHits, topK, threshold).map(
     ({ embedding: _, ...hit }) => hit,
   );
   if (material) {

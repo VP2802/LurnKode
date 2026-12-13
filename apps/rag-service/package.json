@@ -13,6 +13,7 @@
     "rag:check": "bun scripts/standalone.ts --check",
     "rag:ask": "bun scripts/standalone.ts",
     "rag:eval": "bun scripts/standalone.ts --eval",
+    "rag:eval:mixed:until-complete": "bun scripts/evaluateMixedTutorUntilComplete.ts",
     "integration:eval": "bun scripts/integration/evaluate.ts",
     "rag:judge": "bun scripts/autoJudge.ts"
   },

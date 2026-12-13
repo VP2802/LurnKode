@@ -73,6 +73,78 @@ test("each quote and evidence chunk is validated even when another quote is vali
     expect(diagnostics[0].outcome).toBe("invalid_evidence");
   }
 });
+test("a non-verbatim quote is regenerated once and accepted only after exact validation", async () => {
+  const mismatched: GeneratedAnswer = {
+    ...candidate,
+    evidence: [
+      candidate.evidence[0],
+      { chunkId: hit.id, quote: "hubo.drop_beepers()" },
+    ],
+  };
+  const generated = [mismatched, candidate];
+  const questions: string[] = [];
+  const answer = await answerCourseQuestion(
+    { learnerId: courseId, courseId, question: "Why one beeper?" },
+    {
+      retrieval: {
+        retrieve: async () => ({
+          courseId,
+          question: "Why one beeper?",
+          hits: [hit],
+        }),
+      },
+      generator: {
+        generate: async (input) => {
+          questions.push(input.question);
+          return generated.shift()!;
+        },
+      },
+    },
+  );
+
+  expect(answer.status).toBe("answered");
+  expect(answer.citations[0].quotes).toEqual(
+    candidate.evidence.map((item) => item.quote),
+  );
+  expect(questions).toHaveLength(2);
+  expect(questions[1]).toContain("copy the source quote exactly");
+});
+test("invalid evidence remains refused when the single quote-repair retry fails", async () => {
+  const mismatched: GeneratedAnswer = {
+    ...candidate,
+    evidence: [{ chunkId: hit.id, quote: "hubo.drop_beepers()" }],
+  };
+  let calls = 0;
+  const diagnostics: AnswerDiagnostic[] = [];
+  const answer = await answerCourseQuestion(
+    {
+      learnerId: courseId,
+      courseId,
+      question: "Why one beeper?",
+      onDiagnostic: (event) => diagnostics.push(event),
+    },
+    {
+      retrieval: {
+        retrieve: async () => ({
+          courseId,
+          question: "Why one beeper?",
+          hits: [hit],
+        }),
+      },
+      generator: {
+        generate: async () => {
+          calls++;
+          return mismatched;
+        },
+      },
+    },
+  );
+
+  expect(answer.status).toBe("out_of_scope");
+  expect(answer.citations).toEqual([]);
+  expect(calls).toBe(2);
+  expect(diagnostics.at(-1)?.outcome).toBe("invalid_evidence");
+});
 test("diagnostics distinguish empty retrieval and model refusal", async () => {
   expect((await run(candidate, [])).diagnostics).toEqual([
     { outcome: "no_hits" },
@@ -177,4 +249,56 @@ test("a refusal on a named material is retried once with a hint and a genuine re
   );
   expect(still.status).toBe("out_of_scope");
   expect(calls).toHaveLength(2);
+});
+
+test("the current question selects the refusal language for empty hits, refusals and invalid evidence", async () => {
+  for (const [question, prefix] of [
+    ["Hàm `move_straight` dừng khi nào?", "Mình chưa"],
+    ["Ham nay chay the nao?", "Mình chưa"],
+    ["When does the function stop?", "I could not"],
+  ]) {
+    for (const scenario of ["no_hits", "model_refusal", "invalid_evidence"]) {
+      const result = await answerCourseQuestion(
+        { courseId, learnerId: courseId, question, history: [{ role: "assistant", content: "Previous turn." }] },
+        {
+          retrieval: { retrieve: async () => ({ courseId, question, hits: scenario === "no_hits" ? [] : [hit] }) },
+          generator: { generate: async () => scenario === "model_refusal"
+            ? { ...candidate, status: "out_of_scope" } : { ...candidate, evidence: [] } },
+        },
+      );
+      expect(result.answer.startsWith(prefix)).toBe(true);
+      expect(result.citations).toEqual([]);
+    }
+  }
+});
+
+test("a wrong-language explanation is retried once and its evidence checked again", async () => {
+  const question = "Robot làm gì sau khi gọi hàm này?";
+  const calls: boolean[] = [];
+  const answer = await answerCourseQuestion({ courseId, learnerId: courseId, question }, {
+    retrieval: { retrieve: async () => ({ courseId, question, hits: [hit] }) },
+    generator: { generate: async input => {
+      expect(input.question).toBe(question);
+      expect(input.replyLanguage).toBe("vi");
+      calls.push(Boolean(input.repairLanguage));
+      return input.repairLanguage ? { ...candidate, answer: "Robot được tạo với một beeper rồi thả nó." } : candidate;
+    } },
+  });
+  expect(calls).toEqual([false, true]);
+  expect(answer.answer).toContain("được tạo");
+  expect(answer.citations[0].snippet).toBe(candidate.evidence[0].quote);
+});
+
+test("an English question cannot publish a Vietnamese correction after language repair", async () => {
+  const question = "What does the robot do?";
+  let calls = 0;
+  await expect(answerCourseQuestion({ courseId, learnerId: courseId, question }, {
+    retrieval: { retrieve: async () => ({ courseId, question, hits: [hit] }) },
+    generator: { generate: async input => {
+      expect(input.replyLanguage).toBe("en");
+      calls++;
+      return { ...candidate, correction: "Hàm này gọi lệnh thả beeper." };
+    } },
+  })).rejects.toThrow("wrong language");
+  expect(calls).toBe(2);
 });

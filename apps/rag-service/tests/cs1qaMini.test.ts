@@ -53,6 +53,31 @@ test("a missing or wrong-material gold source cannot pass corpus validation", as
   expect(() => validateCorpus(dataset, [...corpus, corpus[0]])).toThrow();
 });
 
+test("code-reading probes are a balanced ten-case test set with grounded evidence", async () => {
+  const dataset = parseDataset(
+    JSON.parse(
+      await readFile(new URL("code-reading-probes.json", folder), "utf8"),
+    ),
+  );
+  const corpus = JSON.parse(
+    await readFile(new URL("corpus.json", folder), "utf8"),
+  );
+  expect(dataset.cases).toHaveLength(10);
+  expect(dataset.cases.every((item) => item.split === "test")).toBe(true);
+  expect(
+    dataset.cases.filter((item) => item.expectedStatus === "answered"),
+  ).toHaveLength(6);
+  expect(
+    dataset.cases.filter((item) => item.expectedStatus === "out_of_scope"),
+  ).toHaveLength(4);
+  expect(
+    dataset.cases.every(
+      (item) => !/cs1qa-(?:dev|test)-\d{6}/i.test(item.question),
+    ),
+  ).toBe(true);
+  expect(() => validateCorpus(dataset, corpus)).not.toThrow();
+});
+
 test("the small corpus needs only twelve code chunks and preserves every gold quote", async () => {
   const { chunkMarkdown } =
     await import("../src/infra/chunkers/documentChunker.ts");

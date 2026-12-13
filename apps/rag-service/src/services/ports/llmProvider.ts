@@ -19,6 +19,8 @@ export interface LLMProvider {
   generate(
     input: {
       question: string;
+      replyLanguage?: "vi" | "en";
+      repairLanguage?: boolean;
       contexts: readonly RetrievedChunk[];
       selectedMaterialTitle?: string;
       history?: readonly ConversationTurn[];

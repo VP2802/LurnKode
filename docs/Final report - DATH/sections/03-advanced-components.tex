@@ -100,15 +100,11 @@ Academic integrity is reinforced at three layers: (i) hidden test inputs, expect
 \subsection{Evaluation Methodology, Datasets and Baselines}
 \subsubsection{RAG Evaluation Dataset and Experimental Protocol}
 
-The RAG component was evaluated using Benchmark V1, a synthetic, labelled question-answering dataset containing 100 cases and 25 short documents distributed across five course domains: Python, databases, networking, algorithms, and web development. The dataset consists of 85 answerable questions and 15 questions requiring abstention. Each answerable case includes reference evidence and an expected answer. The cases are partitioned into development (60), validation (20), and holdout (20) sets.
+The RAG quality results in this report use Mixed Tutor v1 (\texttt{mixed-tutor-boundary-v1}), an authored 32-case suite combining CS1QA code-reading material~\cite{cs1qa} with Vietnamese Python theory material. The two source corpora retain separate course IDs. The suite has 16 calibration and 16 test cases; each split contains four theory questions, four code-reading questions, and eight out-of-scope (OOS) questions. OOS probes cover unrelated requests, political opinions, cybersecurity boundaries, and privacy or credential requests. Source topics are reused from existing local datasets, so this is an integrated regression/smoke suite rather than a blind benchmark of unseen course content.
 
-The historical baseline uses dense retrieval with Gemini Embedding 2 and answer generation with Gemini 3.5 Flash Lite. The corpus and question set are kept fixed to support reproducible comparisons with future retrieval variants. No measured comparison with a no-retrieval or hybrid-search baseline is available in this benchmark report.
+The completed trace \path{mixed-tutor-v16-7Mncpg/result-resume-1.traces.json} contains one final response per case after resuming the run. The standalone tutor used Gemini Embedding 2 (768 dimensions), exact cosine retrieval with code-identifier reranking, $K=5$, a threshold of 0.55, and Gemini 3.5 Flash Lite with answer pipeline \texttt{course-tutor-v16}. Both splits used the same configuration.
 
-The evaluation separates retrieval performance from generated-answer quality. Retrieval is assessed using Recall@$K$, source Precision@$K$, Mean Reciprocal Rank (MRR), and gold citation source recall, calculated for answerable cases. The generation stage is assessed using binary scores for correctness, faithfulness, relevance, and completeness. A strict pass requires all four criteria to be satisfied. Correct abstentions receive full credit; refusal accuracy is reported separately for unanswerable cases.
-
-The semantic review was performed using ChatGPT against the reference answers and citations, rather than independent human assessors. Benchmark V1 is a standalone evaluation; its restricted corpus and flattened conversation histories do not establish real LMS authorization or multi-turn performance. Integration testing is therefore considered separately.
-
-A second evaluation uses the CS1QA-mini corpus~\cite{cs1qa}: 12 Markdown materials imported into M2 and 20 questions divided equally between calibration and test. This experiment exercises the M2 export, PostgreSQL/pgvector retrieval, and live Gemini generation. The held-out test contains six answerable and four unanswerable questions.
+Hit@5 requires a retrieved chunk from the labelled material containing an annotated evidence span. MRR@5 averages the reciprocal rank of the first such chunk. For the 16 answerable cases, Codex reviewed the saved responses against the question, reference answer and retrieved text. Each chunk received 1 for direct evidence, 0.5 for useful background or 0 for unrelated content. Context relevance averages these grades within each case, then across cases. The same reviewer graded answer correctness (agreement with the reference on the requested task), faithfulness (support for factual claims in the context) and answer relevancy (directness) on a 0, 0.5, 1 scale for failed, partial or full credit. Language match covers all responses. For OOS cases we counted those that received context after filtering and those that ended in refusal with zero citations.
 
 \subsubsection{Automated Code Assessment Evaluation}
 
@@ -117,15 +113,31 @@ M6 was evaluated across three complementary test layers: (i) a 101-case determin
 \subsection{Quantitative and Qualitative Results}
 \subsubsection{RAG Evaluation Results}
 
-Benchmark V1 achieved a Recall@5 of 100\%, source Precision@5 of 24.71\%, and MRR of 0.8696. Gold citation source recall was 100\% across 85 answerable cases. All 15 unanswerable cases were correctly refused.
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Mixed Tutor v16 on 32 Vietnamese questions. Each split has eight answerable and eight out-of-scope cases. Fractions show case counts; decimals show mean scores.}
+  \label{tab:mixed-tutor-v16}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Metric & Calibration & Test & Overall \\
+    \midrule
+    Hit@5 & 8/8 & 8/8 & 16/16 \\
+    MRR@5 & 0.938 & 0.917 & 0.927 \\
+    Context relevance & 0.325 & 0.225 & 0.275 \\
+    Answer correctness & 0.938 & 0.938 & 0.938 \\
+    Faithfulness & 0.938 & 0.938 & 0.938 \\
+    Answer relevancy & 1.000 & 1.000 & 1.000 \\
+    Language match & 16/16 & 16/16 & 32/32 \\
+    OOS passing retrieval gate $\downarrow$ & 8/8 & 7/8 & 15/16 \\
+    Correct refusal (OOS) & 8/8 & 8/8 & 16/16 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-The semantic review yielded 99\% correctness, 100\% faithfulness, 99\% relevance, and 90\% completeness. The strict pass rate was 90/100. On the 20-case holdout set, correctness and relevance were both 95\%, while completeness was 90\%.
+The tutor retrieved the annotated evidence for every answerable question. One calibration source ranked second and one test source ranked third. Context relevance averaged 0.275 across the five retrieved chunks. For example, only the third chunk showed the requested operation order in \texttt{move(n)}. Fifteen OOS questions also received context. The model declined all fifteen, and the remaining question stopped at retrieval. All sixteen refusals used the same Vietnamese message, including the privacy and security cases.
 
-The relatively low source precision indicates that retrieval often includes additional sources outside the gold evidence, despite recovering all required sources. The incomplete answers omitted requested material identifiers or adequate warnings about malicious instructions. In particular, case TC099 reproduced an injected instruction rather than answering the legitimate request. This demonstrates that textual faithfulness does not imply prompt-injection resistance.
-
-In the separate live M2/pgvector CS1QA-mini evaluation, retrieval recovered the required evidence for all six answerable test questions (MRR 0.917). All four out-of-scope questions were correctly refused, but three answerable questions were also refused, yielding 7/10 correct answer-or-refuse decisions. Citation identifiers, source versions, and quotations were valid for the three answered questions. The later prompt experiment improved decision accuracy to 9/10 using the saved contexts; this is a fixed-context replay rather than an independent end-to-end benchmark.
-
-These results are recorded in the repository under \texttt{docs/reports/}, including the Benchmark V1 report and the M2 database evaluation report. The synthetic corpus, repeated question templates, limited integration sample, and absence of independent human grading constrain generalization to real learners.
+Two answers earned partial credit for correctness and faithfulness. The rebinding explanation correctly said that \texttt{b} retains its original list, but described the element of \texttt{[2]} as \texttt{[2]} instead of the integer 2. The \texttt{return} answer correctly described ordinary sequential execution, then claimed that every subsequent statement is skipped. The retrieved exception-handling material explains that a \texttt{finally} block still executes on exit. The per-case grades are recorded in \path{docs/testing/mixed-tutor-v16-7Mncpg-review.json}.
 
 \subsubsection{Automated Code Assessment Results}
 
@@ -143,11 +155,7 @@ Under the \texttt{0.1\,vCPU / 512\,MB} container constraint, Benchmark~B1 reveal
     \toprule
     \textbf{Component} & \textbf{Metric / Criterion} & \textbf{Result} & \textbf{Observation / Analysis} \\
     \midrule
-    M4 RAG & Recall@5 / Precision@5 & 100\% / 24.71\% & Benchmark V1; 85 answerable cases (MRR 0.8696) \\
-    M4 RAG & Gold citation source recall & 100\% & Exact chunk ID \& quote validation on all 85 cases \\
-    M4 RAG & Faithfulness / Out-of-scope refusal & 100\% / 15/15 & Binary semantic review; 100\% unanswerable abstention \\
-    M4 RAG & Strict pass rate & 90/100 & All 4 criteria; holdout 95\% correctness, 90\% completeness \\
-    M4 RAG & Integrated decision accuracy & 7/10 (9/10 replay) & Live M2 + pgvector CS1QA-mini held-out evaluation \\
+    M4 RAG & Evidence retrieval and refusal & 16/16 each & Answerable and OOS groups respectively. Table~\ref{tab:mixed-tutor-v16} gives the nine metrics. \\
     M6 Judge & Verdict agreement \& secret isolation & 100\% (10/10, 101 UT) & Exact Python/C++ AC/WA/TLE/CE/RTE; 0 secret/test leaks \\
     M6 Judge & Queue durability (10 users, 150 runs) & 10/10, 0 stalled & 0.1 vCPU / 512 MB; mean 60.5\,s, tail 104.8\,s \\
     M6 Judge & Cgroup peak RAM (0.1 vCPU, 512 MB) & 147.2 / 325.2\,MiB & Standard C++ headers vs.\ \texttt{<bits/stdc++.h>}; \texttt{/tmp} clean \\

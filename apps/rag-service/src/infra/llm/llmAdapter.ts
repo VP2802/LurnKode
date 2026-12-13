@@ -85,6 +85,15 @@ export class GeminiLlmAdapter implements LLMProvider {
     const instruction = asksForCourseOverview(question) && /môn|khóa|khoá|học phần|mon hoc|khoa hoc/iu.test(question)
       ? SYSTEM_INSTRUCTION + "\nUse the same language as the current question for the course overview. Give a short bullet for each evidenced topic and suggest an order for revision. Keep evidence quotes in their original language."
       : SYSTEM_INSTRUCTION;
+    const languageInstruction = input.replyLanguage
+      ? "Write all explanatory prose and corrections in " + (input.replyLanguage === "vi" ? "Vietnamese." : "English.")
+      : "Identify the language from the student’s natural-language question.";
+    const systemInstruction = [
+      instruction,
+      languageInstruction,
+      "Keep identifiers and evidence quotes verbatim, even when their language differs from the explanation.",
+      input.repairLanguage && "The previous explanation used the wrong language. Regenerate the explanation in the requested language.",
+    ].filter(Boolean).join("\n");
     const parts = [
       { text: JSON.stringify({ selectedMaterialTitle: input.selectedMaterialTitle, history }) },
       ...sources.map((source, index) => ({ text: "Course source " + JSON.stringify({ chunkId: String(index + 1), title: source.materialTitle }) + "\n" + source.text })),
@@ -103,7 +112,7 @@ export class GeminiLlmAdapter implements LLMProvider {
           "x-goog-api-key": this.apiKey,
         },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: instruction }] },
+          systemInstruction: { parts: [{ text: systemInstruction }] },
           contents: [
             {
               role: "user",

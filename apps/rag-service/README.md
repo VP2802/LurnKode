@@ -104,6 +104,11 @@ Model nhận câu hỏi gốc và lịch sử riêng; chỉ chunk vừa retrieve
 bằng chứng và citation. Đây là heuristic, chưa phải bộ giải quyết tham chiếu
 đầy đủ; hội thoại dài hoặc đổi chủ đề mơ hồ nên nhắc lại tên snippet.
 
+Trước khi trả lời, [answerService](./src/services/answerService.ts) kiểm tra
+quote evidence có khớp nguyên văn với chunk đã retrieve hay không. Nếu chunk ID
+hợp lệ nhưng quote sai chính tả, service yêu cầu model thử sửa đúng một lần;
+quote vẫn không khớp thì từ chối an toàn với `out_of_scope` và không tạo citation.
+
 ## API
 
 API local cho một người dùng, không yêu cầu Bearer token. Dùng API hội thoại
@@ -151,6 +156,8 @@ chính thức. Có 12 câu tự soạn: 8 câu có nguồn và 4 câu thiếu b�
 split calibration/test có 6 câu. Không index câu hỏi/đáp án chuẩn. Đây là bộ
 khởi tạo để thử chức năng, chưa phải benchmark người dùng thật hay kết quả đã đo.
 Bộ code [CS1QA](datasets/cs1qa-mini/README.md) vẫn được giữ để chọn bằng flags.
+Cho một lượt đánh giá kết hợp code, lý thuyết và ranh giới ngoài phạm vi, xem
+[Mixed Tutor Evaluation v1](datasets/mixed-tutor-v1/README.md).
 
 ```bash
 # Đổi corpus và kiểm tra mà không gọi model

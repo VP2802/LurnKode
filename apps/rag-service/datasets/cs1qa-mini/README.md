@@ -76,6 +76,22 @@ references and provenance must never be indexed as course content. Use only the
 12 code documents in `corpus.json`. Missing-source negatives remain absent from
 that corpus. No official CS1QA score is claimed for this derived tiny subset.
 
+## Questions without snippet IDs
+
+`code-reading-probes.json` is an authored 10-case test set: 6 answerable code
+questions and 4 questions that require evidence not present in the course
+materials. Questions do not name a snippet ID. All cases stay in the test split;
+do not use this set to tune the retrieval threshold. It reuses the 12-document
+corpus, so it tests question phrasing and evidence boundaries rather than
+generalization to unseen materials.
+
+Check its schema and gold evidence without model calls:
+
+```bash
+bun run rag:check --corpus datasets/cs1qa-mini/corpus.json \
+  --dataset datasets/cs1qa-mini/code-reading-probes.json
+```
+
 ## Correction challenge
 
 `correction-challenge-v1.json` is a separate, authored set of 10 answerable test

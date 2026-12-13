@@ -71,7 +71,8 @@ test("Vietnamese course overview requests explicitly ask Gemini for a Vietnamese
     instruction = JSON.parse(String(init.body)).systemInstruction.parts[0].text;
     return Response.json({candidates:[{finishReason:"STOP", content:{parts:[{text:JSON.stringify({status:"out_of_scope",answer:"",evidence:[]})}]}}]});
   });
-  await adapter.generate({question:"Tổng hợp kiến thức môn học", contexts:[{id:"one",text:"def merge(): pass"} as any]});
+  await adapter.generate({replyLanguage:"vi", question:"Tổng hợp kiến thức môn học", contexts:[{id:"one",text:"def merge(): pass"} as any]});
+  expect(instruction).toContain("explanatory prose and corrections in Vietnamese");
   expect(instruction).toContain("same language as the current question for the course overview");
 });
 
