@@ -150,7 +150,7 @@ export function QuizSubmissionsDialog({
                 Assessment: <span className="font-semibold text-foreground">{title}</span>
                 {liveAssessment && (
                   <span className="ml-2 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    Live M3
+                    Live
                   </span>
                 )}
               </p>
@@ -236,7 +236,7 @@ export function QuizSubmissionsDialog({
 
           {isLoading ? (
             <div className="py-10 text-center text-xs text-muted-foreground">
-              Loading live assessment attempts from M3...
+              Loading assessment attempts...
             </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-xl border border-dashed py-10 text-center text-xs text-muted-foreground">

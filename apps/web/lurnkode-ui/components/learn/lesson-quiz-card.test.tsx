@@ -309,7 +309,7 @@ describe("LessonQuizCard", () => {
     await waitFor(
       () => {
         expect(screen.getByText(/Result: PASSED/i)).toBeTruthy();
-        expect(screen.getByText(/M6 Judge Verdict: AC/i)).toBeTruthy();
+        expect(screen.getByText(/Judge Verdict: AC/i)).toBeTruthy();
         expect(screen.getByText(/Test Case Breakdown/i)).toBeTruthy();
         expect(screen.getByText(/2 \/ 2 passed/i)).toBeTruthy();
         expect(screen.getByText(/Hidden test case — input & expected output are protected/i)).toBeTruthy();

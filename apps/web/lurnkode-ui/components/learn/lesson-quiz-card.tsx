@@ -131,7 +131,7 @@ function LessonQuizCardContent({
           course_id: courseId,
           lesson_id: lessonId,
           title: detail.title,
-          description: detail.description || "Live Assessment managed by M3 Microservice.",
+          description: detail.description || "Automated course assessment.",
           time_limit_minutes: Math.round((detail.timeLimitSec || 3600) / 60),
           passing_score_percentage: 70,
           max_attempts: detail.maxAttempts || 3,
@@ -377,7 +377,7 @@ function LessonQuizCardContent({
               max_points: maxPts,
               explanation: isPending
                 ? `Still grading... (Status: ${verdict})`
-                : `M6 Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
+                : `Judge Verdict: ${verdict} (${pts}/${maxPts} pts)${timeSuffix}${sub.error ? ` — ${sub.error}` : ""}`,
               compile_message: sub.compileMessage ?? null,
               test_results: sub.testResults ?? [],
             });
@@ -709,7 +709,7 @@ function LessonQuizCardContent({
               {isLiveM3 && (
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live M3 Microservice
+                  Live Assessment
                 </div>
               )}
             </div>
@@ -877,7 +877,7 @@ function LessonQuizCardContent({
                   </span>
                 </div>
                 <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <Terminal className="h-3 w-3" /> M6 Sandbox Automated Judge
+                  <Terminal className="h-3 w-3" /> Automated Code Judge
                 </span>
               </div>
 
@@ -904,7 +904,7 @@ function LessonQuizCardContent({
               {/* Sample Test Cases */}
               {currentQuestion.programming_payload?.sample_test_cases && currentQuestion.programming_payload.sample_test_cases.length > 0 && (
                 <div className="space-y-2">
-                  <span className="text-xs font-semibold text-foreground">Sample Test Cases (Visible in Spec):</span>
+                  <span className="text-xs font-semibold text-foreground">Sample Test Cases:</span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {currentQuestion.programming_payload.sample_test_cases.map((tc, idx) => (
                       <div key={tc.id || idx} className="rounded-lg border bg-muted/30 p-2.5 text-xs font-mono space-y-1">
@@ -1250,12 +1250,12 @@ function LessonQuizCardContent({
                                 }`}
                               >
                                 {isCorrect
-                                  ? "✓ Automated M6 Sandbox Evaluation Passed"
+                                  ? "✓ Automated Code Evaluation Passed"
                                   : isPendingJudge
-                                  ? "⏳ Still grading in M6 Sandbox — click Refresh Result above"
+                                  ? "⏳ Still grading — click Refresh Result above"
                                   : testResults.length > 0
-                                  ? `✗ Automated M6 Sandbox Evaluation Failed (${passedTests}/${testResults.length} test cases passed)`
-                                  : "✗ Automated M6 Sandbox Evaluation Failed"}
+                                  ? `✗ Automated Code Evaluation Failed (${passedTests}/${testResults.length} test cases passed)`
+                                  : "✗ Automated Code Evaluation Failed"}
                               </span>
                             </div>
                           </div>
