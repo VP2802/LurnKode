@@ -93,7 +93,7 @@ export function UserMenu() {
           {getInitials(user.fullName || "User")}
         </div>
 
-        <div className="flex flex-col items-start text-left leading-tight gap-0.5">
+        <div className="hidden sm:flex flex-col items-start text-left leading-tight gap-0.5">
           <span className="text-xs font-semibold text-foreground max-w-[140px] truncate">
             {user.fullName}
           </span>

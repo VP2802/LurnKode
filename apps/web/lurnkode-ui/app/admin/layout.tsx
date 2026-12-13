@@ -14,11 +14,11 @@ export default function AdminLayout({
       <Suspense fallback={<div className="h-16 w-full border-b border-border bg-card/90" />}>
         <Header />
       </Suspense>
-      <div className="flex flex-1">
-        <Suspense fallback={<aside className="w-56 shrink-0 border-r border-border bg-card/50 p-4" />}>
+      <div className="flex flex-1 min-w-0">
+        <Suspense fallback={<aside className="hidden md:block w-56 shrink-0 border-r border-border bg-card/50 p-4" />}>
           <Sidebar />
         </Suspense>
-        <main className="flex-1 overflow-y-auto p-6 md:p-8">
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:p-8">
           <div className="mx-auto max-w-6xl">
             <div className="mb-6 flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div>

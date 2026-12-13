@@ -318,4 +318,98 @@ describe("LessonQuizCard", () => {
     );
     expect(pollCalls).toBe(2);
   }, 12_000);
+
+  test("shows 'Resume Quiz' button and notice when an in_progress attempt exists on reload", async () => {
+    const startedAt = new Date(Date.now() - 120_000).toISOString();
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/learner/assessments/course/")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "asm-resume",
+              courseId: "c1",
+              title: "Resume Quiz Test",
+              status: "published",
+              timeLimitSec: 1800,
+              maxAttempts: 3,
+            },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/learner/assessments/asm-resume")) {
+        return new Response(
+          JSON.stringify({
+            id: "asm-resume",
+            courseId: "c1",
+            title: "Resume Quiz Test",
+            status: "published",
+            timeLimitSec: 1800,
+            maxAttempts: 3,
+            items: [
+              {
+                id: "q-res-1",
+                assessmentId: "asm-resume",
+                type: "mcq",
+                title: "Q1",
+                prompt: "Pick the right complexity",
+                points: 10,
+                sortOrder: 1,
+                mcqPayload: {
+                  mcqType: "single",
+                  options: [
+                    { id: "o1", text: "O(1)" },
+                    { id: "o2", text: "O(log n)" },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/active-attempt")) {
+        return new Response(
+          JSON.stringify({
+            attempt: {
+              id: "att-active-1",
+              assessmentId: "asm-resume",
+              userId: "u1",
+              status: "in_progress",
+              score: 0,
+              maxScore: 10,
+              startedAt,
+            },
+            items: [
+              {
+                id: "q-res-1",
+                assessmentId: "asm-resume",
+                type: "mcq",
+                title: "Q1",
+                prompt: "Pick the right complexity",
+                points: 10,
+                sortOrder: 1,
+                mcqPayload: {
+                  mcqType: "single",
+                  options: [
+                    { id: "o1", text: "O(1)" },
+                    { id: "o2", text: "O(log n)" },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as unknown as typeof fetch;
+
+    render(<LessonQuizCard courseId="c1" lessonId="l1" lessonTitle="Resume Test" />);
+
+    const resumeBtn = await screen.findByRole("button", { name: /Resume Quiz/i });
+    expect(resumeBtn).toBeTruthy();
+    expect(screen.getByText(/in-progress attempt/i)).toBeTruthy();
+  });
 });

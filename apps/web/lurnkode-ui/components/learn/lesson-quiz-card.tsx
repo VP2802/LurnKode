@@ -94,6 +94,7 @@ function LessonQuizCardContent({
     createdAt?: string;
   } | null>(null);
   const [liveAttemptId, setLiveAttemptId] = useState<string | null>(null);
+  const [hasActiveAttempt, setHasActiveAttempt] = useState<boolean>(false);
   const [isLiveM3, setIsLiveM3] = useState<boolean>(false);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
   const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
@@ -137,6 +138,13 @@ function LessonQuizCardContent({
           created_at: detail.createdAt || new Date().toISOString(),
           questions: mappedQuestions,
         });
+        if (typeof assessmentsApi.getActiveAttempt === "function") {
+          const existing = await assessmentsApi.getActiveAttempt(detail.id).catch(() => null);
+          if (active && existing?.attempt && existing.attempt.status === "in_progress") {
+            setLiveAttemptId(existing.attempt.id);
+            setHasActiveAttempt(true);
+          }
+        }
       })
       .catch(() => {});
 
@@ -296,6 +304,7 @@ function LessonQuizCardContent({
 
         let finishRes = await assessmentsApi.finishAttempt(liveAttemptId);
         clearDraftAnswers(liveAttemptId);
+        setHasActiveAttempt(false);
 
         // Smart-poll M3 DB until M6 Judge callback completes asynchronous grading:
         // - Reads only from M3 DB (never proxies to M6)
@@ -761,13 +770,20 @@ function LessonQuizCardContent({
           </div>
 
           {/* Action button */}
-          <div className="flex justify-end pt-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+            {hasActiveAttempt ? (
+              <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                You have an in-progress attempt — your remaining timer and saved answers will be restored.
+              </p>
+            ) : (
+              <span />
+            )}
             <Button
               onClick={handleStartQuiz}
               size="lg"
               className="gap-2 px-6 font-semibold"
             >
-              <span>Start Quiz</span>
+              <span>{hasActiveAttempt ? "Resume Quiz" : "Start Quiz"}</span>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>

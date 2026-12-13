@@ -162,7 +162,7 @@ cd apps/rag-service && bun run typecheck
 ```
 
 ### Kết quả kiểm thử hồi quy mới nhất (nhánh `develop`)
-- **Automated Unit & DB Integration Tests:** **419 / 419 PASS (100%)** (`apps/api`: 202, `assessment-service`: 80, `lurnkode-ui`: 36, `m6-judge`: 101).
+- **Automated Unit & DB Integration Tests:** **420 / 420 PASS (100%)** (`apps/api`: 202, `assessment-service`: 80, `lurnkode-ui`: 37, `m6-judge`: 101).
 - **Static Checks:** **0 lỗi TypeScript** trên cả 5 package; **0 lỗi ESLint** ở M5 UI.
 - **E2E & Security (Chrome + API):** Pass đầy đủ 3 vai trò (**Learner / Instructor / Admin**), RBAC/IDOR (`403`), chống rò rỉ đáp án/hidden testcase, XSS/SQLi/Prompt Injection cơ bản, `0 console.error`, `0 pageerror`, `0` lỗi `5xx`.
 - **Benchmark M6 sát Render Free (`--cpus="0.1" --memory="512m"`):** Chạy tải 10 học viên nộp đồng thời × 15 testcases (150 lượt thực thi) đạt **10/10** đúng verdict, `0 stalled`, `memory.peak = 147.2 MiB / 512 MiB`, `/tmp` sạch 100%, Breaking Point của cửa sổ poll `60s` ở mức ~5 bài nộp đồng thời (các bài sau tự chuyển sang `"Still grading..."` + `"Refresh Result"`).
