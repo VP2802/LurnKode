@@ -122,7 +122,7 @@ Data ownership follows strict service boundaries: even when sharing a single Pos
     \node[draw=hcmutblue, circle, fill=blue!8, inner sep=1.5pt, font=\tiny\bfseries] (isa) at (2.0, 0) {d};
 
     % M2 Course hierarchy
-    \node[ent] (cat) at (7.2, 2.4) {\textbf{categories} (M2)\\\texttt{PK id}, \texttt{name}, \texttt{slug}};
+    \node[ent] (cat) at (7.2, 2.4) {\textbf{categories} (M2)\\\texttt{PK id}, \texttt{name (UQ)}};
     \node[ent] (course) at (7.2, 0.5) {\textbf{courses} (M2)\\\texttt{PK id}, \texttt{FK instructor\_id}\\\texttt{FK category\_id (SET NULL)}\\\texttt{prerequisites}, \texttt{status}};
     \node[ent] (chap) at (11.1, 0.5) {\textbf{chapters}\\\texttt{PK id}, \texttt{FK course\_id}\\\texttt{order\_index}};
     \node[ent] (less) at (11.1, -1.4) {\textbf{lessons}\\\texttt{PK id}, \texttt{FK chapter\_id}\\\texttt{order\_index}};

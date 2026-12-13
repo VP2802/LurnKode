@@ -29,7 +29,7 @@ Before processing a question, M4 verifies the learner's access to the selected c
 
 \begin{equation}
     s(q,d_i) = \frac{\mathbf{q} \cdot \mathbf{d}_i}
-    {\|\mathbf{q}\|_2 \|\mathbf{d}_i\|_2}
+    {\|\mathbf{q}\|_2 \, \|\mathbf{d}_i\|_2}
 \end{equation}
 
 where $\mathbf{q}$ is the query embedding and $\mathbf{d}_i$ is the embedding of the $i$-th document chunk. By default, the system selects up to five chunks ($K=5$) with a minimum similarity score of $0.55$. Both parameters are configurable. For course-overview questions, a separate retrieval strategy selects course content in material order rather than relying solely on semantic similarity.
