@@ -2,8 +2,10 @@
 
 The suite has 40 English questions with English reference answers. Each split
 (calibration and test) has six Python theory questions, six code-reading
-questions and eight out-of-scope questions. The 32 translated cases retain
-their v1 IDs for comparison. Each split adds two theory and two code questions.
+questions, four original CS1QA-mini missing-snippet cases, and four topical
+refusal cases (one each for off-topic requests, politics, cybersecurity and
+privacy). The missing-snippet cases preserve the original English prompts,
+IDs and references so that a different code sample cannot satisfy the request.
 
 The suite uses the [v1 corpus](../mixed-tutor-v1/corpus.json). The theory
 materials are in Vietnamese and evidence quotes preserve the source language.

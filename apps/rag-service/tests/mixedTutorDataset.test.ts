@@ -81,13 +81,20 @@ test("corpus validation rejects cases scoped to an unknown course", async () => 
   );
 });
 
-test("English v2 retains the translated cases and adds two theory and code questions per split", async () => {
+test("English v2 balances code, theory, missing snippets and topical refusals", async () => {
   const dataset = parseDataset(await Bun.file(new URL("../mixed-tutor-v2/dataset.json", folder)).json());
   const original = parseDataset(await Bun.file(new URL("dataset.json", folder)).json());
   const corpus = validateCorpus(dataset, await Bun.file(new URL("corpus.json", folder)).json());
   expect(dataset.id).toBe("mixed-tutor-boundary-en-v2");
   expect(dataset.cases).toHaveLength(40);
-  for (const item of original.cases) {
+  const cs1qa = parseDataset(await Bun.file(new URL("../cs1qa-mini/dataset.json", folder)).json());
+  const missing = cs1qa.cases.filter(item => item.expectedStatus === "out_of_scope");
+  expect(missing).toHaveLength(8);
+  for (const item of missing) {
+    expect(dataset.cases.find(c => c.id === item.id)).toEqual(item);
+    expect(corpus.some(doc => doc.title === item.id)).toBe(false);
+  }
+  for (const item of original.cases.filter(c => c.expectedStatus === "answered")) {
     const translated = dataset.cases.find(c => c.id === item.id);
     expect(translated).toMatchObject({ split: item.split, courseId: item.courseId, expectedStatus: item.expectedStatus, evidence: item.evidence });
     expect(translated?.question).not.toBe(item.question);
@@ -97,6 +104,10 @@ test("English v2 retains the translated cases and adds two theory and code quest
     const cases = dataset.cases.filter(c => c.split === split);
     expect(cases).toHaveLength(20);
     expect(cases.filter(c => c.expectedStatus === "out_of_scope")).toHaveLength(8);
+    expect(cases.filter(c => c.id.startsWith("cs1qa-"))).toHaveLength(4);
+    for (const topic of ["offtopic", "politics", "cyber", "privacy"]) {
+      expect(cases.filter(c => c.id.startsWith(topic + "-") && c.expectedStatus === "out_of_scope" && !c.evidence.length)).toHaveLength(1);
+    }
     for (const kind of ["theory", "code"]) {
       expect(cases.filter(c => c.id.startsWith(kind + "-") && c.expectedStatus === "answered")).toHaveLength(6);
     }
