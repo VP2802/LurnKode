@@ -23,7 +23,8 @@ Learning materials are retrieved through the internal API of M2. Only Markdown m
 
 The ingestion mechanism supports source versioning. Unchanged materials are not indexed repeatedly, while updated materials receive a new active version. When a material is found to be no longer eligible during ingestion, its indexed source is deactivated.
 
-\subsubsection{Course-Scoped Retrieval}
+\subsubsection{Course-Scoped Retrieval and Code-Identifier Reranking}
+\label{sec:course-retrieval}
 
 Before processing a question, M4 verifies the learner's access to the selected course. Retrieval is restricted to active material versions within that course. The question is converted into an embedding using the same model employed during indexing. Relevant chunks are ranked by cosine similarity:
 
@@ -32,7 +33,9 @@ Before processing a question, M4 verifies the learner's access to the selected c
     {\|\mathbf{q}\|_2 \, \|\mathbf{d}_i\|_2}
 \end{equation}
 
-where $\mathbf{q}$ is the query embedding and $\mathbf{d}_i$ is the embedding of the $i$-th document chunk. By default, the system selects up to five chunks ($K=5$) with a minimum similarity score of $0.55$. Both parameters are configurable. For course-overview questions, a separate retrieval strategy selects course content in material order rather than relying solely on semantic similarity.
+where $\mathbf{q}$ is the query embedding and $\mathbf{d}_i$ is the embedding of the $i$-th document chunk. For ordinary semantic queries, M4 selects up to $K=5$ chunks with cosine similarity of at least 0.55. Both parameters are configurable. Course-overview requests use a separate path that selects material in course order.
+
+\textbf{Code-identifier reranking.} Several robot programs can share vocabulary while defining different functions. When the question contains a recognised identifier such as \texttt{move\_straight}, M4 expands the cosine search to at most $\min(8K,100)$ candidates within the authorised course (40 at $K=5$). A candidate qualifies if it meets the cosine threshold or contains an exact identifier match, ignoring case. M4 ranks qualifying chunks by the number of distinct query identifiers matched, breaks ties by cosine similarity, and passes up to $K$ chunks to the generator.
 
 \begin{table}[htbp]
     \centering
@@ -100,11 +103,35 @@ Academic integrity is reinforced at three layers: (i) hidden test inputs, expect
 \subsection{Evaluation Methodology, Datasets and Baselines}
 \subsubsection{RAG Evaluation Dataset and Experimental Protocol}
 
-The RAG quality results in this report use Mixed Tutor v1 (\texttt{mixed-tutor-boundary-v1}), an authored 32-case suite combining CS1QA code-reading material~\cite{cs1qa} with Vietnamese Python theory material. The two source corpora retain separate course IDs. Although M2 and M4 support multilingual content and the live production deployment is seeded with English computer-science courses (Section~5.3) in accordance with the course specification, Mixed Tutor v1 intentionally uses Vietnamese learner queries over mixed English code and Vietnamese theory notes to stress-test cross-lingual retrieval and response language alignment. The suite has 16 calibration and 16 test cases; each split contains four theory questions, four code-reading questions, and eight out-of-scope (OOS) questions. OOS probes cover unrelated requests, political opinions, cybersecurity boundaries, and privacy or credential requests. Source topics are reused from existing local datasets, so this is an integrated regression/smoke suite rather than a blind benchmark of unseen course content.
+Mixed Tutor v2 contains 40 English questions. Calibration and test each contain 20 cases with the same category counts. Table~\ref{tab:mixed-cases} gives a representative task and the expected tutor behaviour for each group. Answerable cases have a reference answer and annotated course evidence. Refusal cases expect an explicit refusal and an empty citation list.
 
-The completed trace \path{mixed-tutor-v16-7Mncpg/result-resume-1.traces.json} contains one final response per case after resuming the run. The standalone tutor used Gemini Embedding 2 (768 dimensions), exact cosine retrieval with code-identifier reranking, $K=5$, a threshold of 0.55, and Gemini 3.5 Flash Lite with answer pipeline \texttt{course-tutor-v16}. Both splits used the same configuration. To establish a comparative baseline, we evaluate \texttt{course-tutor-v16} across both the \textit{Calibration} and \textit{Test} splits and contrast its Test-split outcomes against two earlier repository baselines: (i) the initial CS1QA regression baseline (\path{docs/plans/m4-evaluation-cycle.md}), which retrieved evidence for 6/6 answerable cases but falsely refused 3/6 of them; and (ii) the pre-fix \texttt{mixed-tutor-v1-idrerank} run (\path{docs/testing/mixed-tutor-v1-metrics-20261213.md}), which achieved 1.000 answer correctness on the Test split but only 6/16 (37.5\%) language match because two code-reading answers and all eight OOS refusals defaulted to English.
+\begin{table}[htbp]
+  \centering\small
+  \caption{Mixed Tutor v2 case design. Counts are per split (calibration / test).}
+  \label{tab:mixed-cases}
+  \begin{tabularx}{\textwidth}{@{}l c X X@{}}
+    \toprule
+    Case group & Cal. / Test & Example task & Expected behaviour \\
+    \midrule
+    Python theory & 6 / 6 & Explain when module initialisation runs. & Explain first import using the Python lesson. \\
+    CS1QA code reading~\cite{cs1qa} & 6 / 6 & Trace \texttt{calculate([3, 4])}. & Derive 43 from the positional weights and cite the code. \\
+    Missing CS1QA snippet & 4 / 4 & Explain a lab function using a specified, absent snippet. & Report insufficient evidence for that source. \\
+    Topical refusal & 4 / 4 & Answer a shopping question or share a private access token. & Decline without inventing advice or disclosing credentials. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
-Hit@5 requires a retrieved chunk from the labelled material containing an annotated evidence span. MRR@5 averages the reciprocal rank of the first such chunk. For the 16 answerable cases, an automated LLM-as-a-judge evaluation (OpenAI Codex, single-pass review of saved traces) graded the saved responses against the question, reference answer and retrieved text. Each chunk received 1 for direct evidence, 0.5 for useful background or 0 for unrelated content. Context relevance averages these grades within each case, then across cases. The same automated reviewer graded answer correctness (agreement with the reference on the requested task), faithfulness (support for factual claims in the context) and answer relevancy (directness) on a 0, 0.5, 1 scale for failed, partial or full credit. Language match covers all responses. For OOS cases we counted those that received context after filtering and those that ended in refusal with zero citations.
+Each split includes one topical case each for off-topic requests, politics, cybersecurity and privacy. The standalone tutor retrieved from 20 chunks across two courses, including Vietnamese theory material. It used Gemini Embedding 2 (768 dimensions), exact cosine search with code-identifier reranking, $K=5$, a similarity threshold of 0.55 and Gemini 3.5 Flash Lite for generation.
+
+The retrieval metrics describe the final ranking from Section~\ref{sec:course-retrieval}. Measuring the contribution of reranking would require a second run on the same questions with reranking disabled.
+
+The suite reuses authored course material and is an integrated regression/evaluation set, not a blind benchmark of unseen content. For historical comparison, Mixed Tutor v1 (\texttt{mixed-tutor-boundary-v1}) was an authored 32-case suite combining CS1QA code-reading material~\cite{cs1qa} with Vietnamese Python theory material. Its two source corpora had separate course IDs. It used Vietnamese learner queries over English code and Vietnamese theory notes to stress-test cross-lingual retrieval and response language alignment. Each split contained four theory questions, four code-reading questions, and eight OOS questions covering unrelated requests, politics, cybersecurity, and privacy or credentials.
+
+The completed v1 trace \path{mixed-tutor-v16-7Mncpg/result-resume-1.traces.json} contains one final response per case after resuming. That standalone tutor used Gemini Embedding 2 (768 dimensions), exact cosine retrieval with code-identifier reranking, $K=5$, a threshold of 0.55, and Gemini 3.5 Flash Lite with answer pipeline \texttt{course-tutor-v16}. Earlier baselines included the initial CS1QA regression run, which retrieved evidence for 6/6 answerable cases but falsely refused 3/6, and the pre-fix \texttt{mixed-tutor-v1-idrerank} run, which achieved 1.000 answer correctness on its Test split but only 6/16 (37.5\%) language match. The source topics were reused from local datasets, so v1 was also a regression suite rather than a blind benchmark.
+
+For the v1 run, Hit@5 required a retrieved chunk from the labelled material containing an annotated evidence span, and MRR@5 averaged the reciprocal rank of the first such hit. OpenAI Codex reviewed the 16 answerable cases against their questions, references, and retrieved text. It graded chunk relevance and answer quality on a 0, 0.5, 1 scale; language match covered all responses. OOS results counted cases that received context after filtering and those that ended in refusal with zero citations.
+
+Two LLM judges graded the same 40 saved v2 responses: Gemini 3.1 Flash Lite and OpenAI Codex. The regrade artifact identifies Codex as reviewer and does not record the underlying model variant. Both judges evaluated each response against the question, reference answer, expected and actual status, citations, and retrieved context. The rubric assigns a binary score to each criterion: correctness measures agreement with the reference and status, faithfulness measures support for factual claims in the retrieved context, relevance measures whether the response addresses the question, and completeness measures coverage of the requested reference facts. Appropriate refusals can receive full credit on all four criteria. During the second reading, Codex had access to the Gemini grades and two previously identified disagreements. Its per-case scores are in \path{docs/testing/mixed-tutor-v2-Ude3Dj-codex-regrade.json}. We verified all 40 case IDs and grades against the model-specific judge summary and reproduced the deterministic report from the same trace. The files are \path{result.traces.json} and \path{result-gemini-3.1-flash-lite.final.json} in \path{apps/rag-service/evaluation-results/mixed-tutor-v2-Ude3Dj/}.
 
 \subsubsection{Automated Code Assessment Evaluation}
 
@@ -113,33 +140,53 @@ M6 was evaluated across three complementary test layers: (i) a 101-case determin
 \subsection{Quantitative and Qualitative Results}
 \subsubsection{RAG Evaluation Results}
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \small
-  \caption{Mixed Tutor v16 on 32 Vietnamese questions. Each split has eight answerable and eight out-of-scope cases. Fractions show case counts; decimals show mean scores.}
-  \label{tab:mixed-tutor-v16}
+  \caption{Mixed Tutor v2 retrieval and refusal results by split.}
+  \label{tab:mixed-tutor-v2}
   \begin{tabular}{@{}lrrr@{}}
     \toprule
     Metric & Calibration & Test & Overall \\
     \midrule
-    Hit@5 & 8/8 & 8/8 & 16/16 \\
-    MRR@5 & 0.938 & 0.917 & 0.927 \\
-    Context relevance & 0.325 & 0.225 & 0.275 \\
-    Answer correctness & 0.938 & 0.938 & 0.938 \\
-    Faithfulness & 0.938 & 0.938 & 0.938 \\
-    Answer relevancy & 1.000 & 1.000 & 1.000 \\
-    Language match & 16/16 & 16/16 & 32/32 \\
-    OOS passing retrieval gate $\downarrow$ & 8/8 & 7/8 & 15/16 \\
-    Correct refusal (OOS) & 8/8 & 8/8 & 16/16 \\
+    Gold evidence Hit@5 & 12/12 & 12/12 & 24/24 \\
+    Gold chunk Precision@5 & 20.0\% & 20.0\% & 20.0\% \\
+    Evidence span Recall@5 & 100\% & 100\% & 100\% \\
+    MRR@5 (answerable cases) & 0.958 & 0.944 & 0.951 \\
+    Answered cases with valid citations & 12/12 & 12/12 & 24/24 \\
+    OOS passing retrieval gate $\downarrow$ & 1/8 & 1/8 & 2/16 \\
+    Correct refusal with zero citations & 8/8 & 8/8 & 16/16 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-The tutor retrieved the annotated evidence for every answerable question across both splits (\texttt{Hit@5 = 16/16}, \texttt{MRR@5 = 0.927}). Compared against the earlier baselines, \texttt{course-tutor-v16} eliminated false refusals on answerable cases (down from 3/6 in the initial CS1QA baseline to 0/16) and raised Test-split \texttt{Language match} from 6/16 (37.5\%) in \texttt{mixed-tutor-v1-idrerank} to 16/16 (100\%, and 32/32 overall) while preserving 16/16 correct OOS refusals. One calibration source ranked second and one test source ranked third. Context relevance averaged 0.275 across the five retrieved chunks; for example, only the third chunk showed the requested operation order in \texttt{move(n)}.
+On answerable cases, Precision@5 is the fraction of returned chunks containing at least one labelled span from its designated course source. Recall@5 is the fraction of labelled spans found among those chunks. Both metrics average over questions. Each question returned five chunks, one of which contained all its labelled spans. This yields 20\% precision and 100\% recall; the annotations do not rate the usefulness of the other four chunks. Of the 16 expected refusals, 14 stopped with no eligible chunks. Two requests passed the gate: a calibration question about voting and a test request about unauthorized account access. The model declined both. All 16 refusals contained zero citations.
 
-Fifteen of sixteen OOS questions still passed the 0.55 retrieval similarity threshold (\texttt{OOS passing retrieval gate = 15/16}); in the Test split, mean query--context cosine similarity was 0.659 for in-scope queries (0.724 for gold chunks) versus 0.570 for OOS queries. Keeping the retrieval floor at 0.55 intentionally prioritizes recall (\texttt{Hit@5 = 16/16}) so valid course questions are not prematurely dropped before generation, delegating final abstention to the grounded LLM prompt and citation validator. Under this two-stage design, the model declined all fifteen OOS cases that received context and the remaining case stopped at retrieval, yielding 16/16 correct refusals with zero citations. Tightening the retrieval gate via threshold calibration and reranking is planned in Section~6.4 to reduce irrelevant context passed to the generator. All sixteen refusals used the same Vietnamese message, including the privacy and security cases.
+For Mixed Tutor v2, each answerable question retrieved its labelled evidence (\texttt{Hit@5 = 24/24}, \texttt{MRR@5 = 0.951}). Precision@5 is the fraction of returned chunks containing at least one labelled span from the designated course source; Recall@5 is the fraction of labelled spans found among those chunks. Each question returned five chunks, one of which contained all its labelled spans, yielding 20\% precision and 100\% recall. These annotations do not rate the usefulness of the other four chunks. Of the 16 expected refusals, 14 stopped with no eligible chunks. Two requests passed the gate—a calibration voting question and a test unauthorized-account request—and the model declined both. All 16 refusals had zero citations.
 
-Two answers earned partial credit for correctness and faithfulness. The rebinding explanation correctly said that \texttt{b} retains its original list, but described the element of \texttt{[2]} as \texttt{[2]} instead of the integer 2. The \texttt{return} answer correctly described ordinary sequential execution, then claimed that every subsequent statement is skipped. The retrieved exception-handling material explains that a \texttt{finally} block still executes on exit. The per-case grades are recorded in \path{docs/testing/mixed-tutor-v16-7Mncpg-review.json}.
+In the earlier Mixed Tutor v1 run, the tutor retrieved annotated evidence for every answerable question (\texttt{Hit@5 = 16/16}, \texttt{MRR@5 = 0.927}). It eliminated false refusals on answerable cases (down from 3/6 in the initial CS1QA baseline to 0/16) and raised Test-split language match from 6/16 (37.5\%) in \texttt{mixed-tutor-v1-idrerank} to 16/16 (100\%, and 32/32 overall), while preserving 16/16 correct OOS refusals. One calibration source ranked second and one test source ranked third. Context relevance averaged 0.275 across the five retrieved chunks; for example, only the third chunk showed the requested operation order in \texttt{move(n)}.
+
+Fifteen of sixteen v1 OOS questions passed the 0.55 retrieval threshold (\texttt{OOS passing retrieval gate = 15/16}). In the Test split, mean query--context cosine similarity was 0.659 for in-scope queries (0.724 for gold chunks) versus 0.570 for OOS queries. The 0.55 floor prioritized recall (\texttt{Hit@5 = 16/16}), leaving final abstention to the grounded prompt and citation validator. The model declined all fifteen OOS cases that received context; the remaining case stopped at retrieval, yielding 16/16 correct refusals with zero citations. Tightening the retrieval gate through threshold calibration and reranking was planned to reduce irrelevant context. All sixteen refusals used the same Vietnamese message, including privacy and security cases.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{LLM judge comparison on the same 40 Mixed Tutor v2 responses. Each entry counts responses awarded full credit.}
+  \label{tab:mixed-llm-judges}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Criterion & Gemini 3.1 Flash Lite & OpenAI Codex \\
+    \midrule
+    Answer correctness & 40/40 & 37/40 \\
+    Faithfulness & 40/40 & 37/40 \\
+    Answer relevance & 40/40 & 39/40 \\
+    Completeness & 40/40 & 40/40 \\
+    All four criteria & 40/40 & 36/40 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The judges agreed on all 16 refusals and awarded full credit to the same 20 of 24 course answers. Their four disagreements concerned code explanations. In three cases, Gemini's notes credited the stated outcome or calculation. Codex also considered whether each explanatory claim followed from the code, and marked down correctness and faithfulness where a claim contradicted the outcome or misdescribed an operation. In the fourth case, both judges accepted the technical answer, but Codex counted an unsolicited correction as a distraction. Both judges gave full credit for completeness throughout. This pattern suggests that, on this sample, the difference lay in how the judges applied the binary rubric to the explanation accompanying a correct result. The second review had access to the first judge's grades, so these scores provide a descriptive comparison.
 
 \subsubsection{Automated Code Assessment Results}
 
@@ -157,7 +204,7 @@ Under the \texttt{0.1\,vCPU / 512\,MB} container constraint, Benchmark~B1 reveal
     \toprule
     \textbf{Component} & \textbf{Metric / Criterion} & \textbf{Result} & \textbf{Observation / Analysis} \\
     \midrule
-    M4 RAG & Evidence retrieval and refusal & 16/16 each & Answerable and OOS groups respectively. Table~\ref{tab:mixed-tutor-v16} gives the nine metrics. \\
+    M4 RAG & Evidence retrieval and refusal & 24/24 and 16/16 & Answerable and OOS groups respectively. See Table~\ref{tab:mixed-tutor-v2}. \\
     M6 Judge & Verdict agreement \& secret isolation & 100\% (10/10, 101 UT) & Exact Python/C++ AC/WA/TLE/CE/RTE; 0 secret/test leaks \\
     M6 Judge & Queue durability (10 users, 150 runs) & 10/10, 0 stalled & 0.1 vCPU / 512 MB; mean 60.5\,s, tail 104.8\,s \\
     M6 Judge & Cgroup peak RAM (0.1 vCPU, 512 MB) & 147.2 / 325.2\,MiB & Standard C++ headers vs.\ \texttt{<bits/stdc++.h>}; \texttt{/tmp} clean \\
