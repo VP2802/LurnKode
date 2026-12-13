@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Folder, BookOpen, BarChart3, Tags, ShieldAlert, X } from "lucide-react";
+import { Folder, BookOpen, BarChart3, Tags, ShieldAlert, FolderGit2, X } from "lucide-react";
 import { cn } from "cn";
 import { useAuth } from "@/lib/auth-context";
 
@@ -24,6 +24,7 @@ const adminNavItems: NavItem[] = [
   { name: "Admin Stats", href: "/admin", icon: BarChart3 },
   { name: "Categories", href: "/admin/categories", icon: Tags },
   { name: "Reports", href: "/admin/reports", icon: ShieldAlert },
+  { name: "Instructor Studio", href: "/studio/courses", icon: FolderGit2 },
 ];
 
 export function Sidebar() {

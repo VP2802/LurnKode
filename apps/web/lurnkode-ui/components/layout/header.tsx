@@ -236,8 +236,8 @@ export function Header() {
         {/* Notification Bell */}
         <NotificationBell />
 
-        {/* Creator Studio Shortcut for Instructors */}
-        {isInstructor && (
+        {/* Creator Studio Shortcut for Instructors & Admins */}
+        {(isInstructor || isAdmin) && (
           <Link href="/studio/courses">
             <Button
               variant="outline"
@@ -245,7 +245,7 @@ export function Header() {
               className="gap-1.5 rounded-lg border-purple-300 bg-purple-50 px-2 sm:px-3 font-semibold text-purple-700 hover:bg-purple-100 hover:text-purple-800 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
             >
               <FolderGit2 className="size-3.5 text-purple-600 dark:text-purple-400" />
-              <span className="hidden sm:inline">Studio</span>
+              <span className="hidden sm:inline">Instructor Studio</span>
             </Button>
           </Link>
         )}

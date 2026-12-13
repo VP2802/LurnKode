@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { BarChart3, Tags, ShieldAlert } from "lucide-react";
+import { BarChart3, Tags, ShieldAlert, FolderGit2 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Sidebar } from "@/components/layout/sidebar";
 
@@ -50,6 +50,13 @@ export default function AdminLayout({
                 >
                   <ShieldAlert className="size-4" />
                   <span>Moderation Reports</span>
+                </Link>
+                <Link
+                  href="/studio/courses"
+                  className="inline-flex items-center gap-2 rounded-md border border-purple-300 bg-purple-50 px-3 py-1.5 text-sm font-semibold text-purple-700 transition-colors hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
+                >
+                  <FolderGit2 className="size-4" />
+                  <span>Instructor Studio</span>
                 </Link>
               </nav>
             </div>

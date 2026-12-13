@@ -2,15 +2,19 @@
 
 import Link from "next/link";
 import {
-  Sparkles,
   ChevronRight,
   GraduationCap,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/layout/user-menu";
 import { NotificationBell } from "@/components/layout/notification-bell";
+import { useAuth } from "@/lib/auth-context";
 
 export function StudioHeader() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "Admin";
+
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border bg-card/90 backdrop-blur-sm px-6">
       {/* Left section: Logo + Studio Badge + Breadcrumbs */}
@@ -38,8 +42,21 @@ export function StudioHeader() {
         </div>
       </div>
 
-      {/* Right section: Notifications & User Profile */}
+      {/* Right section: Admin Portal Switch (Admin only), Notifications & User Profile */}
       <div className="flex items-center gap-3">
+        {isAdmin && (
+          <Link href="/admin">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 rounded-lg border-amber-300 bg-amber-50 px-3 font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+            >
+              <ShieldCheck className="size-3.5" />
+              <span>Admin Portal</span>
+            </Button>
+          </Link>
+        )}
+
         {/* Notification Bell */}
         <NotificationBell />
 
