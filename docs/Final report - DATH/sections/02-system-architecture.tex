@@ -114,30 +114,30 @@ Data ownership follows strict service boundaries: even when sharing a single Pos
   ]
     % M1 Identity
     \node[ent] (users) at (0, 0) {\textbf{users} (M1)\\\texttt{PK id}, \texttt{email (UQ)}\\\texttt{role}, \texttt{status}};
-    \node[ent] (sess) at (0, 2.0) {\textbf{refresh\_sessions} (M1)\\\texttt{PK id}, \texttt{FK user\_id}\\\texttt{family\_id}, \texttt{token\_hash}};
+    \node[ent] (sess) at (0, 2.2) {\textbf{refresh\_sessions} (M1)\\\texttt{PK id}, \texttt{FK user\_id}\\\texttt{family\_id}, \texttt{token\_hash}};
 
     % Specialization (ISA)
-    \node[ent, minimum width=2.2cm] (inst) at (3.6, 1.2) {\textbf{instructors}\\\texttt{PK/FK id}};
-    \node[ent, minimum width=2.2cm] (learn) at (3.6, -1.2) {\textbf{learners}\\\texttt{PK/FK id}};
+    \node[ent, minimum width=2.2cm] (inst) at (3.7, 1.3) {\textbf{instructors}\\\texttt{PK/FK id}};
+    \node[ent, minimum width=2.2cm] (learn) at (3.7, -1.3) {\textbf{learners}\\\texttt{PK/FK id}};
     \node[draw=hcmutblue, circle, fill=blue!8, inner sep=1.5pt, font=\tiny\bfseries] (isa) at (2.0, 0) {d};
 
     % M2 Course hierarchy
-    \node[ent] (cat) at (7.2, 2.4) {\textbf{categories} (M2)\\\texttt{PK id}, \texttt{name (UQ)}};
-    \node[ent] (course) at (7.2, 0.5) {\textbf{courses} (M2)\\\texttt{PK id}, \texttt{FK instructor\_id}\\\texttt{FK category\_id (SET NULL)}\\\texttt{prerequisites}, \texttt{status}};
-    \node[ent] (chap) at (11.1, 0.5) {\textbf{chapters}\\\texttt{PK id}, \texttt{FK course\_id}\\\texttt{order\_index}};
-    \node[ent] (less) at (11.1, -1.4) {\textbf{lessons}\\\texttt{PK id}, \texttt{FK chapter\_id}\\\texttt{order\_index}};
-    \node[ent] (mat) at (11.1, -3.3) {\textbf{materials}\\\texttt{PK id}, \texttt{FK lesson\_id}\\\texttt{type}, \texttt{is\_rag\_source}};
+    \node[ent] (cat) at (7.6, 2.5) {\textbf{categories} (M2)\\\texttt{PK id}, \texttt{name (UQ)}};
+    \node[ent] (course) at (7.6, 0.5) {\textbf{courses} (M2)\\\texttt{PK id}, \texttt{FK instructor\_id}\\\texttt{FK category\_id (SET NULL)}\\\texttt{prerequisites}, \texttt{status}};
+    \node[ent] (chap) at (12.0, 0.5) {\textbf{chapters}\\\texttt{PK id}, \texttt{FK course\_id}\\\texttt{order\_index}};
+    \node[ent] (less) at (12.0, -1.6) {\textbf{lessons}\\\texttt{PK id}, \texttt{FK chapter\_id}\\\texttt{order\_index}};
+    \node[ent] (mat) at (12.0, -3.7) {\textbf{materials}\\\texttt{PK id}, \texttt{FK lesson\_id}\\\texttt{type}, \texttt{is\_rag\_source}};
 
     % M2 Enrollments, Discussions, Reports, Notifications
-    \node[ent] (enr) at (7.2, -1.6) {\textbf{enrollments}\\\texttt{PK id}, \texttt{UQ(learner,course)}\\\texttt{last\_accessed\_lesson\_id}};
-    \node[ent] (disc) at (7.2, -3.5) {\textbf{discussions}\\\texttt{PK id}, \texttt{FK lesson\_id}\\\texttt{FK user\_id}, \texttt{FK parent\_id}};
-    \node[ent] (rep) at (3.6, -3.5) {\textbf{content\_reports}\\\texttt{PK id}, \texttt{FK reporter/resolved\_by}\\\texttt{target\_type}, \texttt{target\_id}, \texttt{status}};
-    \node[ent] (notif) at (0, -2.3) {\textbf{notifications}\\\texttt{PK id}, \texttt{FK user\_id}\\\texttt{title}, \texttt{is\_read}};
+    \node[ent] (enr) at (7.6, -1.6) {\textbf{enrollments}\\\texttt{PK id}, \texttt{UQ(learner,course)}\\\texttt{last\_accessed\_lesson\_id}};
+    \node[ent] (disc) at (7.6, -3.7) {\textbf{discussions}\\\texttt{PK id}, \texttt{FK lesson\_id}\\\texttt{FK user\_id}, \texttt{FK parent\_id}};
+    \node[ent] (rep) at (3.2, -3.7) {\textbf{content\_reports}\\\texttt{PK id}, \texttt{FK reporter\_id}\\\texttt{FK resolved\_by}, \texttt{status}\\\texttt{target\_type}, \texttt{target\_id}};
+    \node[ent] (notif) at (0, -2.5) {\textbf{notifications}\\\texttt{PK id}, \texttt{FK user\_id}\\\texttt{title}, \texttt{is\_read}};
 
     % Cross-service logical boundaries (M3, M4, M6)
-    \node[ext] (m3) at (15.1, 0.5) {\textbf{M3 Assessment}\\\texttt{assessments}, \texttt{items}\\\texttt{attempts}, \texttt{answers}\\\texttt{code\_submissions}};
-    \node[ext] (m4) at (15.1, -3.3) {\textbf{M4 RAG (\texttt{m4\_rag})}\\\texttt{sources}, \texttt{chunks(768)}\\\texttt{conversations}, \texttt{messages}};
-    \node[ext] (m6) at (15.1, -1.4) {\textbf{M6 Judge}\\\texttt{judge\_submissions}\\\texttt{judge\_outbox}, \texttt{results}\\\texttt{judge\_events}};
+    \node[ext] (m3) at (16.8, 0.5) {\textbf{M3 Assessment}\\\texttt{assessments}, \texttt{items}\\\texttt{attempts}, \texttt{answers}\\\texttt{code\_submissions}};
+    \node[ext] (m4) at (16.8, -3.7) {\textbf{M4 RAG (\texttt{m4\_rag})}\\\texttt{sources}, \texttt{chunks(768)}\\\texttt{conversations}, \texttt{messages}};
+    \node[ext] (m6) at (16.8, -1.6) {\textbf{M6 Judge}\\\texttt{judge\_submissions}\\\texttt{judge\_outbox}, \texttt{results}\\\texttt{judge\_events}};
 
     % Relationships
     \draw[rel] (users.north) -- node[right, font=\tiny]{1:N} (sess.south);
